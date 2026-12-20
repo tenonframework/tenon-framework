@@ -1,0 +1,112 @@
+package org.tenonframework.app;
+
+import org.tenonframework.context.AppContext;
+import org.tenonframework.context.DefaultAppContext;
+import org.tenonframework.context.env.StandardEnvironment;
+import org.tenonframework.context.event.ApplicationEventMulticaster;
+import org.tenonframework.core.log.Log;
+import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.ioc.bind.BeanDefinition;
+import org.tenonframework.ioc.bind.ClassPathScanner;
+import org.tenonframework.ioc.bind.GuiceBeanFactory;
+import org.tenonframework.ioc.bind.TenonModule;
+import org.tenonframework.log.config.LoggingConfig;
+import org.tenonframework.log.logback.LogbackConfigurator;
+import org.tenonframework.web.TenonServer;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Application bootstrap facade. Calling {@link #start(Class)} assembles the Tenon
+ * container, reads {@code config.yml} and starts the embedded HTTP server.
+ *
+ * <p>Typical usage from an application main class:</p>
+ * <pre>
+ * public class Main {
+ *     public static void main(String[] args) {
+ *         App.start(Main.class);
+ *     }
+ * }
+ * </pre>
+ *
+ * @author Tang
+ */
+public final class App {
+
+    private static final Log LOG = LogFactory.getLog(App.class);
+
+    /**
+     * Prevents instantiation of this utility facade.
+     */
+    private App() {
+    }
+
+    /**
+     * Starts the application using the package of the given class as the component scan root.
+     * @param mainClass the application entry class
+     * @return the fully refreshed application context
+     */
+    public static AppContext start(Class<?> mainClass) {
+        if (mainClass == null) {
+            throw new IllegalArgumentException("mainClass must not be null");
+        }
+        AppConfig config = ConfigLoader.load();
+        LoggingConfig loggingConfig = ConfigLoader.loadLogging();
+        configureLogging(loggingConfig, config.getName());
+        String basePackage = resolveBasePackage(mainClass);
+
+        LOG.info("Starting Tenon app '" + config.getName() + "' in [" + config.getEnv()
+                + "] mode, scanning package '" + basePackage + "'");
+
+        Set<BeanDefinition> definitions = new ClassPathScanner().scan(basePackage);
+        GuiceBeanFactory beanFactory = new GuiceBeanFactory(definitions, new TenonModule(basePackage));
+
+        StandardEnvironment environment = createEnvironment(config);
+        DefaultAppContext context = new DefaultAppContext(
+                beanFactory, environment, new ApplicationEventMulticaster(), null);
+        context.refresh();
+
+        try {
+            new TenonServer(config.getPort(), context).start();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Tenon server interrupted", e);
+        }
+        return context;
+    }
+
+    /**
+     * Applies the logging configuration resolved from {@code config.yml}.
+     * @param loggingConfig the logging configuration
+     * @param appName the application name used to resolve log file placeholders
+     */
+    private static void configureLogging(LoggingConfig loggingConfig, String appName) {
+        Map<String, String> properties = Collections.singletonMap("app.name", appName);
+        LogbackConfigurator.configure(loggingConfig, properties);
+    }
+
+    /**
+     * Resolves the component scan root from the entry class.
+     * @param mainClass the application entry class
+     * @return the package name
+     */
+    private static String resolveBasePackage(Class<?> mainClass) {
+        Package pkg = mainClass.getPackage();
+        return pkg == null || pkg.getName().isEmpty() ? "" : pkg.getName();
+    }
+
+    /**
+     * Builds the environment with the application properties exposed as configuration keys.
+     * @param config the application configuration
+     * @return the populated environment
+     */
+    private static StandardEnvironment createEnvironment(AppConfig config) {
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.setProperty("app.name", config.getName());
+        environment.setProperty("app.port", String.valueOf(config.getPort()));
+        environment.setProperty("app.env", config.getEnv());
+        return environment;
+    }
+}

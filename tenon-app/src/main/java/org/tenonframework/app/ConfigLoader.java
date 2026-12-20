@@ -1,0 +1,293 @@
+package org.tenonframework.app;
+
+import org.tenonframework.core.log.Log;
+import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.log.config.ConsoleAppenderConfig;
+import org.tenonframework.log.config.FileAppenderConfig;
+import org.tenonframework.log.config.LoggerConfig;
+import org.tenonframework.log.config.LoggingConfig;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+
+import java.io.InputStream;
+import java.util.Collections;
+import java.util.Map;
+
+/**
+ * Loads {@code config.yml} from the classpath and maps it to application settings.
+ *
+ * <p>Both the standard nested form and a flat form are accepted for the {@code app} section:</p>
+ * <pre>
+ * app:
+ *   name: demo
+ *   port: 8080
+ *   env: dev
+ * </pre>
+ *
+ * <p>The optional {@code logging} section configures logger levels and appenders:</p>
+ * <pre>
+ * logging:
+ *   logger:
+ *     "root":
+ *       level: INFO
+ *     "com.example":
+ *       level: DEBUG
+ *   appender:
+ *     console:
+ *       level: INFO
+ *       enable: true
+ *     file:
+ *       name: "logs/${app.name}"
+ *       level: INFO
+ *       enable: true
+ *       extension: ".log"
+ *       maxFileSize: "10 MB"
+ *       maxHistory: "7"
+ * </pre>
+ *
+ * @author Tang
+ */
+public final class ConfigLoader {
+
+    private static final Log LOG = LogFactory.getLog(ConfigLoader.class);
+    private static final String CONFIG_RESOURCE = "config.yml";
+    private static final String KEY_APP = "app";
+    private static final String KEY_NAME = "name";
+    private static final String KEY_PORT = "port";
+    private static final String KEY_ENV = "env";
+    private static final String KEY_LOGGING = "logging";
+    private static final String KEY_LOGGER = "logger";
+    private static final String KEY_APPENDER = "appender";
+    private static final String KEY_ROOT = "root";
+    private static final String KEY_CONSOLE = "console";
+    private static final String KEY_FILE = "file";
+    private static final String KEY_LEVEL = "level";
+    private static final String KEY_ENABLE = "enable";
+    private static final String KEY_EXTENSION = "extension";
+    private static final String KEY_MAX_FILE_SIZE = "maxFileSize";
+    private static final String KEY_MAX_HISTORY = "maxHistory";
+
+    /**
+     * Prevents instantiation of this utility class.
+     */
+    private ConfigLoader() {
+    }
+
+    /**
+     * Loads the application configuration from the {@code config.yml} classpath resource.
+     * @return the resolved configuration
+     */
+    public static AppConfig load() {
+        InputStream in = openResource();
+        if (in == null) {
+            LOG.warn("config.yml not found on classpath; using defaults");
+            return new AppConfig();
+        }
+        try (InputStream stream = in) {
+            Object loaded = new Yaml(new SafeConstructor()).load(stream);
+            AppConfig config = new AppConfig();
+            if (loaded instanceof Map) {
+                apply(config, asMap(loaded));
+            } else {
+                LOG.warn("config.yml root is not a map; using defaults");
+            }
+            return config;
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to parse config.yml", e);
+        }
+    }
+
+    /**
+     * Loads the logging configuration from the {@code config.yml} classpath resource.
+     * @return the resolved logging configuration, never {@code null}
+     */
+    public static LoggingConfig loadLogging() {
+        InputStream in = openResource();
+        if (in == null) {
+            LOG.warn("config.yml not found on classpath; using default logging settings");
+            return new LoggingConfig();
+        }
+        try (InputStream stream = in) {
+            Object loaded = new Yaml(new SafeConstructor()).load(stream);
+            LoggingConfig config = new LoggingConfig();
+            if (loaded instanceof Map) {
+                applyLogging(config, asMap(loaded));
+            } else {
+                LOG.warn("config.yml root is not a map; using default logging settings");
+            }
+            return config;
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to parse logging settings from config.yml", e);
+        }
+    }
+
+    /**
+     * Opens the config resource from the context or system class loader.
+     * @return the input stream, or {@code null} when the resource is absent
+     */
+    private static InputStream openResource() {
+        ClassLoader context = Thread.currentThread().getContextClassLoader();
+        InputStream in = context != null ? context.getResourceAsStream(CONFIG_RESOURCE) : null;
+        if (in == null) {
+            in = ConfigLoader.class.getClassLoader().getResourceAsStream(CONFIG_RESOURCE);
+        }
+        return in;
+    }
+
+    /**
+     * Applies the parsed root map to the given configuration object.
+     * @param config the target configuration
+     * @param root the parsed root map
+     */
+    @SuppressWarnings("unchecked")
+    private static void apply(AppConfig config, Map<?, ?> root) {
+        Object appValue = root.get(KEY_APP);
+        Map<?, ?> section = appValue instanceof Map ? (Map<?, ?>) appValue : root;
+        config.setName(readString(section, KEY_NAME));
+        config.setPort(readInt(section, KEY_PORT));
+        config.setEnv(readString(section, KEY_ENV));
+    }
+
+    /**
+     * Applies the {@code logging} section of the parsed root map.
+     * @param config the target logging configuration
+     * @param root the parsed root map
+     */
+    private static void applyLogging(LoggingConfig config, Map<?, ?> root) {
+        Map<?, ?> logging = sectionOf(root, KEY_LOGGING);
+
+        Map<?, ?> loggers = sectionOf(logging, KEY_LOGGER);
+        for (Map.Entry<?, ?> entry : loggers.entrySet()) {
+            Object key = entry.getKey();
+            if (key == null) {
+                continue;
+            }
+            String name = String.valueOf(key).trim();
+            if (name.isEmpty()) {
+                continue;
+            }
+            Map<?, ?> values = entry.getValue() instanceof Map
+                    ? (Map<?, ?>) entry.getValue() : Collections.emptyMap();
+            String level = readString(values, KEY_LEVEL);
+            if (KEY_ROOT.equalsIgnoreCase(name)) {
+                config.setRootLevel(level != null ? level : LoggingConfig.DEFAULT_ROOT_LEVEL);
+            } else {
+                LoggerConfig loggerConfig = new LoggerConfig();
+                loggerConfig.setLevel(level);
+                config.addLogger(name, loggerConfig);
+            }
+        }
+
+        Map<?, ?> appenders = sectionOf(logging, KEY_APPENDER);
+        applyConsole(config.getConsole(), sectionOf(appenders, KEY_CONSOLE));
+        applyFile(config.getFile(), sectionOf(appenders, KEY_FILE));
+    }
+
+    /**
+     * Applies the console appender settings.
+     * @param config the target console settings
+     * @param section the parsed console section
+     */
+    private static void applyConsole(ConsoleAppenderConfig config, Map<?, ?> section) {
+        if (section.isEmpty()) {
+            return;
+        }
+        config.setEnabled(readBoolean(section, KEY_ENABLE, true));
+        config.setLevel(readString(section, KEY_LEVEL));
+    }
+
+    /**
+     * Applies the file appender settings.
+     * @param config the target file settings
+     * @param section the parsed file section
+     */
+    private static void applyFile(FileAppenderConfig config, Map<?, ?> section) {
+        if (section.isEmpty()) {
+            return;
+        }
+        config.setEnabled(readBoolean(section, KEY_ENABLE, true));
+        config.setLevel(readString(section, KEY_LEVEL));
+        config.setName(readString(section, KEY_NAME));
+        config.setExtension(readString(section, KEY_EXTENSION));
+        config.setMaxFileSize(readString(section, KEY_MAX_FILE_SIZE));
+        config.setMaxHistory(readInt(section, KEY_MAX_HISTORY));
+    }
+
+    /**
+     * Returns a nested map section, or an empty map when absent.
+     * @param parent the parent map
+     * @param key the section key
+     * @return the section map
+     */
+    private static Map<?, ?> sectionOf(Map<?, ?> parent, String key) {
+        Object value = parent.get(key);
+        return value instanceof Map ? (Map<?, ?>) value : Collections.emptyMap();
+    }
+
+    /**
+     * Reads a string value from a map.
+     * @param map the source map
+     * @param key the key
+     * @return the value, or {@code null} when absent
+     */
+    private static String readString(Map<?, ?> map, String key) {
+        Object value = map.get(key);
+        return value == null ? null : String.valueOf(value);
+    }
+
+    /**
+     * Reads an integer value from a map.
+     * @param map the source map
+     * @param key the key
+     * @return the parsed value, or {@code 0} when absent or invalid
+     */
+    private static int readInt(Map<?, ?> map, String key) {
+        Object value = map.get(key);
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        if (value != null) {
+            try {
+                return Integer.parseInt(String.valueOf(value).trim());
+            } catch (NumberFormatException ignored) {
+                LOG.warn("Invalid integer for '" + key + "': " + value);
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Reads a boolean value from a map.
+     * @param map the source map
+     * @param key the key
+     * @param defaultValue the value used when absent or invalid
+     * @return the parsed value
+     */
+    private static boolean readBoolean(Map<?, ?> map, String key, boolean defaultValue) {
+        Object value = map.get(key);
+        if (value instanceof Boolean) {
+            return (Boolean) value;
+        }
+        if (value != null) {
+            String text = String.valueOf(value).trim();
+            if ("true".equalsIgnoreCase(text)) {
+                return true;
+            }
+            if ("false".equalsIgnoreCase(text)) {
+                return false;
+            }
+            LOG.warn("Invalid boolean for '" + key + "': " + value);
+        }
+        return defaultValue;
+    }
+
+    /**
+     * Casts an object to a generic map.
+     * @param value the object
+     * @return the map view
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<?, ?> asMap(Object value) {
+        return (Map<?, ?>) value;
+    }
+}

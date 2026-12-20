@@ -1,0 +1,172 @@
+# Tenon Framework
+
+一个基于 Guice + AspectJ + Netty 的轻量级应用框架。
+
+## 模块结构
+
+| 模块 | 包 | 职责 |
+|---|---|---|
+| tenon-core | `org.tenonframework.core` | 资源访问 / 类型转换 / 日志适配 / 工具类 |
+| tenon-log-logback | `org.tenonframework.log` | Logback 后端：YAML 驱动的日志级别与滚动文件 |
+| tenon-ioc | `org.tenonframework.ioc` | IOC 核心（Guice），构件扫描、作用域、生命周期 |
+| tenon-context | `org.tenonframework.context` | AppContext、事件、i18n、环境、JNDI |
+| tenon-aop | `org.tenonframework.aop` | AOP（AspectJ LTW）：事务 / 日志 / 权限 |
+| tenon-web | `org.tenonframework.web` | Web 服务（JAX-RS2 + Netty4），支持 Request / Response / Context 参数绑定 |
+| tenon-test | `org.tenonframework.test` | JUnit5 / TestNG 整合与 Mock |
+| tenon-app | `org.tenonframework.app` | 启动模块：通过 `App.start(Class)` 从 `config.yml` 启动服务 |
+
+示例模块（位于 `examples/` 下）：
+| 模块 | 职责 |
+|---|---|
+| example-mvc | MVC 示例（Main + Controller + Service），由 `tenon-app` 引导启动 |
+
+依赖方向：`core ← log-logback`、`core ← ioc ← context ← aop / web`，`test` 依赖 context，`app` 依赖 web（及 log-logback / ioc / context / core）。
+
+## 注解体系（最终约定）
+
+Tenon 自定义注解：
+- `@Component`（构件标记，org.tenonframework.ioc.mark）
+- `@Config`、`@Init`、`@Destroy`（ioc.mark）
+- `@TenonTest`（test.mark）
+
+沿用 Spring 名字但由 Tenon 自定义（切断 Spring jar 依赖）：
+- `@Bean`、`@Value`、`@RequestScope`（ioc.mark）
+- `@Transactional`、`@Order`、`@Loggable`、`@RequiresRole`、`@Wirable`（aop.mark）
+- `@Controller`（web.mark）
+
+保留的 JSR 标准注解：`@Inject`（JSR-330）、`@Path/@GET/@POST/@PathParam/@QueryParam`（JAX-RS 2.1）、Guice 原生 `@Singleton`。
+
+作用域与构件标记正交：`@Component` 只负责标记构件，`@Singleton` / `@RequestScope` 决定生命周期。
+
+## 关键设计决策（均已采用推荐项）
+
+1. AOP 织入：LTW，运行需加 `-javaagent:path/to/aspectjweaver-1.9.22.jar`，配置见 `tenon-aop/src/main/resources/META-INF/aop.xml`。
+2. 事务边界：自建 `TransactionManager` SPI（`AbstractTransactionManager` 模板），对接数据源时实现 `doBegin/doCommit/doRollback`。
+3. Web 拿上下文：静态 `AppContextHolder` 桥接，切面与 Handler 通过它取 AppContext。
+4. `@RequestScope`：扫描器识别并注册自定义 Guice Scope，请求进出由 `RequestScopeContext.begin()/end()` 管理。
+5. 单例加载：默认 lazy（`Scopes.SINGLETON`），热点 Bean 可改 `asEagerSingleton()`。
+6. MVC：纯 JSON API + 轻量视图（`ModelAndView`）。
+7. JAX-RS：常用注解子集（Path/Verb/Param/Consumes/Produces）。
+
+## 编译
+
+需要 JDK 17 + Maven 3.8+（本机当前未安装）。
+
+```bash
+cd tenon-framework
+mvn clean install -DskipTests
+```
+
+模块按依赖顺序自动构建。
+
+## 快速开始
+
+在 `src/main/resources/config.yml` 中配置：
+
+```yaml
+app:
+  name: example-mvc
+  port: 8080
+  env: dev
+
+logging:
+  logger:
+    "root":
+      level: INFO
+    "com.zaxxer.hikari":
+      level: WARN
+  appender:
+    console:
+      level: INFO
+      enable: true
+    file:
+      name: "logs/${app.name}"
+      level: INFO
+      enable: true
+      extension: ".log"
+      maxFileSize: "10 MB"
+      maxHistory: "7"
+```
+
+定义构件与控制器，然后用一个 Main 类启动：
+
+```java
+@Component
+public class UserService { /* ... */ }
+
+@Controller
+@Path("/users")
+public class UserController {
+    @Inject
+    public UserController(UserService userService) { /* ... */ }
+
+    @GET
+    @Path("/{id}")
+    public User get(@PathParam("id") long id) { /* ... */ }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        App.start(Main.class);
+    }
+}
+```
+
+`App.start(Main.class)` 会读取 `config.yml`、扫描 `Main` 所在包下的构件、刷新 AppContext 并启动内嵌 Netty 服务。完整可运行示例见 `examples/example-mvc`（运行 `com.example.mvc.Main`）。
+
+## 日志
+
+`tenon-app` 在容器启动前应用可选的 `logging` 配置：`logger.root.level` 设置根日志级别，其余 `logger` 项设置指定包的级别，`appender.console` 与 `appender.file` 控制启用的输出目标及其阈值。文件输出用 `name` + `extension` 作为当前文件，按 `maxFileSize` 滚动并保留 `maxHistory` 个文件，`${app.name}` 会从 `app` 段解析。未配置 `logging` 时仅启用 INFO 级别的控制台输出；未配置 `file` 段时不生成日志文件。
+
+业务代码通过后端无关的日志门面获取日志对象：
+
+```java
+private static final Log LOG = LogFactory.getLog(MyService.class);
+```
+
+门面由 `tenon-core` 提供，运行时经 `tenon-log-logback` 委托给 Logback。
+
+## Web 上下文
+
+Controller 方法可声明 `Context`、`Request`、`Response` 参数，框架按类型自动绑定当前请求；在请求线程的任意位置调用 `Context.current()` 得到的也是当前上下文。`Context` 通过 `request()` 与 `response()` 暴露当前的请求与响应：
+
+```java
+@GET
+@Path("/{id}")
+public User get(@PathParam("id") long id, Context ctx, Request request, Response response) {
+    Context ctx2 = Context.current(); // ctx == ctx2
+    response.header("X-Request-Id", request.pathParam("id"));
+    return userService.find(id);
+}
+```
+
+`Request` 提供方法、路径、查询参数、请求头、路径参数、原始 body 与请求级属性，并补充 HTTP 元信息：`uri()`（含查询串的完整 URI）、`protocol()`（如 `HTTP/1.1`）、`contentType()`、`remoteAddress()`、`realIp()`、`cookies()`、`stream()`（返回可重复读取的原始请求体字节流 `InputStream`）及 `isGet()` / `isPost()` 辅助方法；`realIp()` 从代理头（`X-Forwarded-For`、`X-Real-IP` 等）解析客户端真实 IP，缺省回退到 socket 地址；`Response.status(int)`、`Response.header(...)`、`Response.body(...)` 用于设置响应，显式设置的 body 会覆盖方法返回值。
+
+## 文件上传
+
+`multipart/form-data` 上传由 Netty 的 post request decoder 解析。小于 1 MB 的文件留在内存，较大的文件写入临时目录并在请求结束后删除；聚合请求上限为 8 MB。
+
+Controller 可通过 `@UploadFile` 参数绑定或 `Request` 访问器获取文件：
+
+```java
+@POST
+@Path("/upload")
+public Object upload(@UploadFile("file") UploadedFile file, Request request) {
+    String note = request.formField("note");
+    byte[] content = file.bytes();
+    file.transferTo(new File("/data/" + file.originalName()));
+    return Collections.singletonMap("size", file.size());
+}
+```
+
+`Request` 另提供 `isMultipart()`、`formFields()`、`formField(name)`、`files()`、`files(name)` 与 `file(name)`。`UploadedFile` 提供 `name()`、`originalName()`、`contentType()`、`size()`、`bytes()`、`inputStream()`、`transferTo(File)` 与 `delete()`。用 `@UploadFile` 标注的 `List<UploadedFile>` 参数会接收该字段下的全部文件。
+
+## 已知骨架待扩展项
+
+以下是为保证骨架可编译而留的简化点，生产化时需补全：
+1. `@Bean` 方法级构件绑定（Provider 方法）尚未在 TenonModule 中实现。
+2. `TenonBeanConfigurerAspect` 的 `percflow` 构造拦截建议改为 `src/main/aspect` 下的 `.aj` 文件用 ajc 编译。
+3. `ClassPathScanner` 仅扫描文件目录，未扫描 jar 内的 class。
+4. `AbstractTransactionManager` 的 `REQUIRES_NEW` 挂起逻辑为简化版，未保存挂起资源。
+5. `aop.xml` 的织入包 `com.example..*` 需按实际业务包名调整。
+6. `@Value` 字段注入的 Environment 联动尚未在生命周期监听中实现。

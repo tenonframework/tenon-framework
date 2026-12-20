@@ -1,0 +1,196 @@
+# Tenon Framework
+
+A lightweight application framework built on Guice + AspectJ + Netty.
+
+## Module Structure
+
+| Module | Package | Responsibility |
+|---|---|---|
+| tenon-core | `org.tenonframework.core` | Resource access / type conversion / logging adapters / utilities |
+| tenon-log-logback | `org.tenonframework.log` | Logback backend: YAML-driven logger levels and rolling appenders |
+| tenon-ioc | `org.tenonframework.ioc` | IOC core (Guice): component scanning, scopes, lifecycle |
+| tenon-context | `org.tenonframework.context` | AppContext, events, i18n, environment, JNDI |
+| tenon-aop | `org.tenonframework.aop` | AOP (AspectJ LTW): transactions / logging / security |
+| tenon-web | `org.tenonframework.web` | Web server (JAX-RS 2 + Netty 4) with Request / Response / Context binding |
+| tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG integration and mocking |
+| tenon-app | `org.tenonframework.app` | Bootstrap: starts the server from `config.yml` via `App.start(Class)` |
+
+Examples (Maven modules under `examples/`):
+| Module | Responsibility |
+|---|---|
+| example-mvc | MVC example (Main + Controller + Service) bootstrapped by `tenon-app` |
+
+Dependency direction: `core ← log-logback` and `core ← ioc ← context ← aop / web`, with `test` depending on `context`, and `app` depending on `web` (+ `log-logback` / `ioc` / `context` / `core`).
+
+## Annotation System (Final Convention)
+
+Tenon-defined annotations:
+- `@Component` (component marker, `org.tenonframework.ioc.mark`)
+- `@Config`, `@Init`, `@Destroy` (`ioc.mark`)
+- `@TenonTest` (`test.mark`)
+
+Annotations that keep Spring-style names but are defined by Tenon itself (to eliminate the Spring jar dependency):
+- `@Bean`, `@Value`, `@RequestScope` (`ioc.mark`)
+- `@Transactional`, `@Order`, `@Loggable`, `@RequiresRole`, `@Wirable` (`aop.mark`)
+- `@Controller` (`web.mark`)
+
+Retained JSR standard annotations: `@Inject` (JSR-330), `@Path` / `@GET` / `@POST` / `@PathParam` / `@QueryParam` (JAX-RS 2.1), and Guice's native `@Singleton`.
+
+Scope and component marking are orthogonal: `@Component` only marks a component, while `@Singleton` / `@RequestScope` determine its lifecycle.
+
+## Key Design Decisions (All Recommended Options Adopted)
+
+1. AOP weaving: LTW. At runtime add `-javaagent:path/to/aspectjweaver-1.9.22.jar`; see `tenon-aop/src/main/resources/META-INF/aop.xml` for configuration.
+2. Transaction boundary: a self-built `TransactionManager` SPI (with the `AbstractTransactionManager` template). To connect a data source, implement `doBegin` / `doCommit` / `doRollback`.
+3. Context access from the web layer: bridged through the static `AppContextHolder`; aspects and handlers obtain the AppContext through it.
+4. `@RequestScope`: the scanner recognizes and registers a custom Guice Scope; request entry/exit is managed by `RequestScopeContext.begin()` / `end()`.
+5. Singleton loading: lazy by default (`Scopes.SINGLETON`); hot beans can be switched to `asEagerSingleton()`.
+6. MVC: pure JSON API plus lightweight views (`ModelAndView`).
+7. JAX-RS: a common annotation subset (Path / Verb / Param / Consumes / Produces).
+
+## Building
+
+Requires JDK 17 + Maven 3.8+ (not installed on the current machine).
+
+```bash
+cd tenon-framework
+mvn clean install -DskipTests
+```
+
+Modules are built automatically in dependency order.
+
+## Quick Start
+
+Add `src/main/resources/config.yml`:
+
+```yaml
+app:
+  name: example-mvc
+  port: 8080
+  env: dev
+
+logging:
+  logger:
+    "root":
+      level: INFO
+    "com.zaxxer.hikari":
+      level: WARN
+  appender:
+    console:
+      level: INFO
+      enable: true
+    file:
+      name: "logs/${app.name}"
+      level: INFO
+      enable: true
+      extension: ".log"
+      maxFileSize: "10 MB"
+      maxHistory: "7"
+```
+
+Define a component and a controller, then start with a single main class:
+
+```java
+@Component
+public class UserService { /* ... */ }
+
+@Controller
+@Path("/users")
+public class UserController {
+    @Inject
+    public UserController(UserService userService) { /* ... */ }
+
+    @GET
+    @Path("/{id}")
+    public User get(@PathParam("id") long id) { /* ... */ }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        App.start(Main.class);
+    }
+}
+```
+
+`App.start(Main.class)` reads `config.yml`, scans the package of `Main` for components,
+refreshes the AppContext and starts the embedded Netty server. A complete runnable
+example lives in `examples/example-mvc` (run its `com.example.mvc.Main`).
+
+## Logging
+
+`tenon-app` applies the optional `logging` block before the container starts. `logger.root.level`
+sets the root level, each additional `logger` entry sets a named logger level, and `appender.console`
+/ `appender.file` control the enabled appenders and their threshold levels. The file appender uses
+`name` + `extension` for the active file, rotates on `maxFileSize`, keeps `maxHistory` files, and
+resolves `${app.name}` from the `app` section. Without a `logging` block only the console appender
+at `INFO` is active; with no `file` section no log file is created.
+
+Obtain a logger through the backend-neutral facade:
+
+```java
+private static final Log LOG = LogFactory.getLog(MyService.class);
+```
+
+The facade is provided by `tenon-core` and delegates to Logback at runtime through
+`tenon-log-logback`.
+
+## Web Context
+
+Controller methods can declare `Context`, `Request` and `Response` parameters. Tenon binds the
+current exchange by type, and `Context.current()` returns the active context anywhere on the
+request thread. `Context` exposes the current request and response through `request()` and
+`response()`:
+
+```java
+@GET
+@Path("/{id}")
+public User get(@PathParam("id") long id, Context ctx, Request request, Response response) {
+    Context ctx2 = Context.current(); // ctx == ctx2
+    response.header("X-Request-Id", request.pathParam("id"));
+    return userService.find(id);
+}
+```
+
+`Request` exposes the method, path, query parameters, headers, path parameters, raw body and
+request-scoped attributes, plus HTTP metadata: `uri()` (full URI with query string),
+`protocol()` (e.g. `HTTP/1.1`), `contentType()`, `remoteAddress()`, `realIp()`, `cookies()`,
+`stream()` (a fresh, repeatable `InputStream` over the raw body bytes) and the
+`isGet()` / `isPost()` helpers. `realIp()` resolves the client IP from proxy headers
+(`X-Forwarded-For`, `X-Real-IP`, ...) and falls back to the socket address. `Response.status(int)`, `Response.header(...)` and
+`Response.body(...)` shape the outgoing response; an explicit body overrides the method return value.
+
+## File Upload
+
+`multipart/form-data` uploads are parsed by Netty's post request decoder. Uploads below 1 MB stay
+in memory; larger ones are spooled to a temporary directory and deleted after the request.
+The aggregated request limit is 8 MB.
+
+A controller can receive a file either through `@UploadFile` parameter binding or through the
+`Request` accessors:
+
+```java
+@POST
+@Path("/upload")
+public Object upload(@UploadFile("file") UploadedFile file, Request request) {
+    String note = request.formField("note");
+    byte[] content = file.bytes();
+    file.transferTo(new File("/data/" + file.originalName()));
+    return Collections.singletonMap("size", file.size());
+}
+```
+
+`Request` also exposes `isMultipart()`, `formFields()`, `formField(name)`, `files()`,
+`files(name)` and `file(name)`. `UploadedFile` provides `name()`, `originalName()`,
+`contentType()`, `size()`, `bytes()`, `inputStream()`, `transferTo(File)` and `delete()`.
+A `List<UploadedFile>` parameter annotated with `@UploadFile` receives every file under that field.
+
+## Known Skeleton Items to Extend
+
+The following are deliberate simplifications made to keep the skeleton compilable; they need to be completed for production use:
+
+1. Method-level `@Bean` component binding (provider methods) is not yet implemented in `TenonModule`.
+2. The `percflow` construction interception in `TenonBeanConfigurerAspect` should be implemented as a `.aj` file under `src/main/aspect` and compiled with ajc.
+3. `ClassPathScanner` only scans file directories, not classes inside jars.
+4. The `REQUIRES_NEW` suspension logic in `AbstractTransactionManager` is simplified and does not save suspended resources.
+5. The weaving package `com.example..*` in `aop.xml` must be adjusted to the actual business package names.
+6. The Environment integration for `@Value` field injection is not yet implemented in the lifecycle listener.
