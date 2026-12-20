@@ -12,10 +12,13 @@ import io.netty.handler.codec.http.HttpServerCodec;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.codec.HttpHandler;
+import org.tenonframework.web.intercept.Interceptor;
 import org.tenonframework.web.route.ResourceScanner;
 import org.tenonframework.web.route.RouteTrie;
 import org.tenonframework.context.AppContext;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -74,6 +77,8 @@ public final class TenonServer {
      */
     public void start() throws InterruptedException {
         RouteTrie routes = new ResourceScanner(appContext).buildRoutes();
+        List<Interceptor> interceptors = appContext.getBeansOfType(Interceptor.class);
+        interceptors.sort(Comparator.comparingInt(Interceptor::order));
         ExecutorService businessPool = Executors.newFixedThreadPool(bizThreads, namedFactory());
 
         EventLoopGroup boss = new NioEventLoopGroup(1);
@@ -94,7 +99,7 @@ public final class TenonServer {
                             ch.pipeline()
                                     .addLast(new HttpServerCodec())
                                     .addLast(new HttpObjectAggregator(8 * 1024 * 1024))
-                                    .addLast(new HttpHandler(routes, businessPool));
+                                    .addLast(new HttpHandler(routes, businessPool, interceptors));
                         }
                     });
             bootstrap.bind(port).sync();

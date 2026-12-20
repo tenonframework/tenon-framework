@@ -6,6 +6,7 @@ import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.web.Context;
 import org.tenonframework.web.Request;
 import org.tenonframework.web.Response;
 import org.tenonframework.web.adapt.ArgumentResolver;
@@ -15,11 +16,15 @@ import org.tenonframework.web.context.DefaultContext;
 import org.tenonframework.web.context.DefaultRequest;
 import org.tenonframework.web.context.DefaultResponse;
 import org.tenonframework.web.context.WebContextHolder;
+import org.tenonframework.web.intercept.Interceptor;
+import org.tenonframework.web.intercept.InterceptorChain;
 import org.tenonframework.web.route.RouteMatch;
 import org.tenonframework.web.route.RouteTrie;
 import org.tenonframework.ioc.scope.RequestScopeContext;
 
 import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 
 /**
@@ -34,15 +39,27 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     private final RouteTrie routes;
     private final ArgumentResolver argumentResolver = new ArgumentResolver();
     private final ExecutorService businessPool;
+    private final List<Interceptor> interceptors;
 
     /**
-     * Creates a new HttpHandler.
+     * Creates a new HttpHandler without interceptors.
      * @param routes the routes
      * @param businessPool the businessPool
      */
     public HttpHandler(RouteTrie routes, ExecutorService businessPool) {
+        this(routes, businessPool, Collections.emptyList());
+    }
+
+    /**
+     * Creates a new HttpHandler with interceptors.
+     * @param routes the routes
+     * @param businessPool the businessPool
+     * @param interceptors the interceptors
+     */
+    public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors) {
         this.routes = routes;
         this.businessPool = businessPool;
+        this.interceptors = interceptors == null ? Collections.emptyList() : interceptors;
     }
 
     /**
@@ -75,21 +92,36 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     private void handleBusiness(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
                                 RequestContext request, RouteMatch match) {
         RequestScopeContext.begin(); // Start the request scope.
+        Response webResponse = new DefaultResponse();
         try {
             Request webRequest = new DefaultRequest(request, match.getPathParams());
-            Response webResponse = new DefaultResponse();
-            WebContextHolder.set(new DefaultContext(webRequest, webResponse));
+            Context context = new DefaultContext(webRequest, webResponse);
+            WebContextHolder.set(context);
 
-            Method method = match.getRoute().getMethod();
-            Object controller = match.getRoute().getController();
-            Object[] args = argumentResolver.resolve(method, request, match.getPathParams());
-            Object result = method.invoke(controller, args);
+            InterceptorChain chain = new InterceptorChain(interceptors, context, match.getRoute());
+            Object result = null;
+            Throwable failure = null;
+            try {
+                if (chain.beforeHandle()) {
+                    Method method = match.getRoute().getMethod();
+                    Object controller = match.getRoute().getController();
+                    Object[] args = argumentResolver.resolve(method, request, match.getPathParams());
+                    result = method.invoke(controller, args);
+                    chain.afterHandle(result);
+                }
+            } catch (Throwable t) {
+                failure = t;
+                throw t;
+            } finally {
+                chain.finalProcess(failure);
+            }
+
             Object body = webResponse.hasBody() ? webResponse.body() : result;
             HttpResponseStatus status = HttpResponseStatus.valueOf(webResponse.status());
             ResponseWriter.writeJson(ctx, nettyRequest, status, body, webResponse.headers());
         } catch (Throwable t) {
             LOG.error("Request handling failed: " + request.getMethod() + " " + request.getPath(), t);
-            ResponseWriter.writeError(ctx, nettyRequest, t);
+            ResponseWriter.writeError(ctx, nettyRequest, t, webResponse.headers());
         } finally {
             WebContextHolder.clear(); // Remove the thread-local context to prevent leaks.
             RequestScopeContext.end(); // End the request scope to prevent ThreadLocal leaks.

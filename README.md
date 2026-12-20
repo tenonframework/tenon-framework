@@ -184,6 +184,34 @@ public Object upload(@UploadFile("file") UploadedFile file, Request request) {
 `contentType()`, `size()`, `bytes()`, `inputStream()`, `transferTo(File)` and `delete()`.
 A `List<UploadedFile>` parameter annotated with `@UploadFile` receives every file under that field.
 
+## Interceptors
+
+Interceptors wrap the controller invocation on the request thread. Implement `Interceptor` and
+mark it `@Component`; Tenon discovers beans by type and applies them in ascending `order()`:
+
+```java
+@Component
+public class AuthInterceptor implements Interceptor {
+    public boolean matches(Context context, Route route) {
+        return route.getPath().startsWith("/users/secure");
+    }
+    public boolean beforeHandle(Context context, Route route) {
+        if (context.request().header("X-Auth-Token") == null) {
+            context.response().status(401);
+            context.response().body(Collections.singletonMap("error", "unauthorized"));
+            return false; // short-circuit, skip controller
+        }
+        return true;
+    }
+    public int order() { return 20; }
+}
+```
+
+Hooks: `matches` filters per request, `beforeHandle` runs forward (returning `false` short-circuits),
+`afterHandle` runs in reverse after a successful invocation, and `finalProcess` always runs in
+reverse in a finally block, receiving the error or `null`. All hooks take `Context`, so request and
+response are reached through `context.request()` and `context.response()`.
+
 ## Known Skeleton Items to Extend
 
 The following are deliberate simplifications made to keep the skeleton compilable; they need to be completed for production use:

@@ -151,6 +151,20 @@ public class UserController {
     }
 
     /**
+     * Secure endpoint used to demonstrate interceptor matching and short-circuiting.
+     * @param context the web context
+     * @return the secure payload
+     */
+    @GET
+    @Path("/secure")
+    public Object secure(Context context) {
+        java.util.Map<String, Object> info = new java.util.LinkedHashMap<>();
+        info.put("secure", true);
+        info.put("auth", context.request().header("X-Auth-Token"));
+        return info;
+    }
+
+    /**
      * Reads the request body through the Request stream accessor.
      * @param request the request
      * @return the stream reading result

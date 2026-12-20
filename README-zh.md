@@ -161,6 +161,30 @@ public Object upload(@UploadFile("file") UploadedFile file, Request request) {
 
 `Request` 另提供 `isMultipart()`、`formFields()`、`formField(name)`、`files()`、`files(name)` 与 `file(name)`。`UploadedFile` 提供 `name()`、`originalName()`、`contentType()`、`size()`、`bytes()`、`inputStream()`、`transferTo(File)` 与 `delete()`。用 `@UploadFile` 标注的 `List<UploadedFile>` 参数会接收该字段下的全部文件。
 
+## 拦截器
+
+拦截器在请求线程上环绕 Controller 调用。实现 `Interceptor` 并标注 `@Component`，Tenon 会按类型发现构件并按 `order()` 升序执行：
+
+```java
+@Component
+public class AuthInterceptor implements Interceptor {
+    public boolean matches(Context context, Route route) {
+        return route.getPath().startsWith("/users/secure");
+    }
+    public boolean beforeHandle(Context context, Route route) {
+        if (context.request().header("X-Auth-Token") == null) {
+            context.response().status(401);
+            context.response().body(Collections.singletonMap("error", "unauthorized"));
+            return false; // 短路，跳过 Controller
+        }
+        return true;
+    }
+    public int order() { return 20; }
+}
+```
+
+钩子说明：`matches` 按请求过滤，`beforeHandle` 正序执行（返回 `false` 短路），`afterHandle` 在成功调用后倒序执行，`finalProcess` 在 finally 中始终倒序执行并接收异常或 `null`。所有钩子都以 `Context` 为参数，请求与响应分别通过 `context.request()` 与 `context.response()` 获取。
+
 ## 已知骨架待扩展项
 
 以下是为保证骨架可编译而留的简化点，生产化时需补全：
