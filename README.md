@@ -68,6 +68,12 @@ app:
   name: example-mvc
   port: 8080
   env: dev
+  multipart:
+    enabled: true
+    max-file-size: 1MB
+    max-request-size: 10MB
+    file-size-threshold: 0
+    location: /tmp/tenon-upload
 
 logging:
   logger:
@@ -161,9 +167,26 @@ request-scoped attributes, plus HTTP metadata: `uri()` (full URI with query stri
 
 ## File Upload
 
-`multipart/form-data` uploads are parsed by Netty's post request decoder. Uploads below 1 MB stay
-in memory; larger ones are spooled to a temporary directory and deleted after the request.
-The aggregated request limit is 8 MB.
+`multipart/form-data` uploads are parsed by Netty's post request decoder. Parsing is deferred
+until a form field or file accessor is called, so requests that do not use uploads create no
+temporary files. Multipart requests do not build a decoded body string. Temporary files are
+removed after the request, including 404 and rejected requests.
+
+Uploads are configured under `app.multipart`:
+
+```yaml
+app:
+  multipart:
+    enabled: true                # accept uploads, default true
+    max-file-size: 1MB           # one file, default 1MB
+    max-request-size: 10MB       # total uploaded files, default 10MB
+    file-size-threshold: 0       # spool threshold, default 0 (all files on disk)
+    location: /tmp/tenon-upload  # temporary directory
+```
+
+`max-request-size` is also applied to the Netty request aggregator. A file over `max-file-size`
+or files totaling over `max-request-size` are rejected with HTTP 413; multipart requests received
+while `enabled` is `false` are rejected with HTTP 400.
 
 A controller can receive a file either through `@UploadFile` parameter binding or through the
 `Request` accessors:
@@ -173,7 +196,9 @@ A controller can receive a file either through `@UploadFile` parameter binding o
 @Path("/upload")
 public Object upload(@UploadFile("file") UploadedFile file, Request request) {
     String note = request.formField("note");
-    byte[] content = file.bytes();
+    try (InputStream in = file.inputStream()) {
+        byte[] content = in.readAllBytes();
+    }
     file.transferTo(new File("/data/" + file.originalName()));
     return Collections.singletonMap("size", file.size());
 }
@@ -182,6 +207,7 @@ public Object upload(@UploadFile("file") UploadedFile file, Request request) {
 `Request` also exposes `isMultipart()`, `formFields()`, `formField(name)`, `files()`,
 `files(name)` and `file(name)`. `UploadedFile` provides `name()`, `originalName()`,
 `contentType()`, `size()`, `bytes()`, `inputStream()`, `transferTo(File)` and `delete()`.
+Use `inputStream()` or `transferTo(File)` for large files; `bytes()` reads the whole file into memory.
 A `List<UploadedFile>` parameter annotated with `@UploadFile` receives every file under that field.
 
 ## Interceptors

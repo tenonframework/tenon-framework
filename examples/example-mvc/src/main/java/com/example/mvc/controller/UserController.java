@@ -118,8 +118,8 @@ public class UserController {
             info.put("originalName", file.originalName());
             info.put("contentType", file.contentType());
             info.put("size", file.size());
-            try {
-                info.put("content", new String(file.bytes(), java.nio.charset.StandardCharsets.UTF_8));
+            try (java.io.InputStream in = file.inputStream()) {
+                info.put("content", new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
             } catch (java.io.IOException e) {
                 throw new IllegalStateException("Cannot read uploaded file", e);
             }

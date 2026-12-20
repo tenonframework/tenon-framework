@@ -85,8 +85,21 @@ public final class ResponseWriter {
      */
     public static void writeError(ChannelHandlerContext ctx, FullHttpRequest request,
                                   Throwable t, Map<String, String> headers) {
-        writeJson(ctx, request, HttpResponseStatus.INTERNAL_SERVER_ERROR,
-                java.util.Collections.singletonMap("error", String.valueOf(t.getMessage())), headers);
+        writeError(ctx, request, HttpResponseStatus.INTERNAL_SERVER_ERROR, t, headers);
+    }
+
+    /**
+     * Writes an error response with an explicit status and additional response headers.
+     * @param ctx the ctx
+     * @param request the request
+     * @param status the status
+     * @param t the t
+     * @param headers the headers collected during request processing
+     */
+    public static void writeError(ChannelHandlerContext ctx, FullHttpRequest request,
+                                  HttpResponseStatus status, Throwable t, Map<String, String> headers) {
+        writeJson(ctx, request, status,
+                Collections.singletonMap("error", String.valueOf(t.getMessage())), headers);
     }
 
     /**

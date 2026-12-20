@@ -4,6 +4,8 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpResponseStatus;
+import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
+import io.netty.util.ReferenceCountUtil;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.Context;
@@ -12,12 +14,14 @@ import org.tenonframework.web.Response;
 import org.tenonframework.web.adapt.ArgumentResolver;
 import org.tenonframework.web.adapt.RequestContext;
 import org.tenonframework.web.adapt.ResponseWriter;
+import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.context.DefaultContext;
 import org.tenonframework.web.context.DefaultRequest;
 import org.tenonframework.web.context.DefaultResponse;
 import org.tenonframework.web.context.WebContextHolder;
 import org.tenonframework.web.intercept.Interceptor;
 import org.tenonframework.web.intercept.InterceptorChain;
+import org.tenonframework.web.multipart.MultipartException;
 import org.tenonframework.web.route.RouteMatch;
 import org.tenonframework.web.route.RouteTrie;
 import org.tenonframework.ioc.scope.RequestScopeContext;
@@ -40,46 +44,88 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     private final ArgumentResolver argumentResolver = new ArgumentResolver();
     private final ExecutorService businessPool;
     private final List<Interceptor> interceptors;
+    private final MultipartConfig multipartConfig;
 
     /**
-     * Creates a new HttpHandler without interceptors.
+     * Creates a new HttpHandler without interceptors and with default multipart settings.
      * @param routes the routes
      * @param businessPool the businessPool
      */
     public HttpHandler(RouteTrie routes, ExecutorService businessPool) {
-        this(routes, businessPool, Collections.emptyList());
+        this(routes, businessPool, Collections.emptyList(), new MultipartConfig());
     }
 
     /**
-     * Creates a new HttpHandler with interceptors.
+     * Creates a new HttpHandler with default multipart settings.
      * @param routes the routes
      * @param businessPool the businessPool
      * @param interceptors the interceptors
      */
     public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors) {
+        this(routes, businessPool, interceptors, new MultipartConfig());
+    }
+
+    /**
+     * Creates a new HttpHandler.
+     * @param routes the routes
+     * @param businessPool the businessPool
+     * @param interceptors the interceptors
+     * @param multipartConfig the multipart upload configuration
+     */
+    public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
+                       MultipartConfig multipartConfig) {
+        super(false);
         this.routes = routes;
         this.businessPool = businessPool;
         this.interceptors = interceptors == null ? Collections.emptyList() : interceptors;
+        this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
     }
 
     /**
      * Handles an inbound HTTP request on the Netty event loop.
+     *
+     * <p>The Netty request is released explicitly because business logic runs on a separate
+     * thread pool and multipart parsing may happen there.</p>
+     *
      * @param ctx the ctx
      * @param nettyRequest the nettyRequest
      */
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest nettyRequest) {
-        String remoteAddress = ctx.channel().remoteAddress() == null
-                ? null : ctx.channel().remoteAddress().toString();
-        RequestContext request = new RequestContext(nettyRequest, remoteAddress);
-        RouteMatch match = routes.match(request.getMethod(), request.getPath());
-        if (match == null) {
-            ResponseWriter.writeJson(ctx, nettyRequest, HttpResponseStatus.NOT_FOUND,
-                    java.util.Collections.singletonMap("error", "not found"));
-            return;
+        RequestContext request = null;
+        try {
+            if (!multipartConfig.isEnabled() && HttpPostRequestDecoder.isMultipart(nettyRequest)) {
+                MultipartException error = new MultipartException(400, "Multipart uploads are disabled");
+                ResponseWriter.writeError(ctx, nettyRequest, HttpResponseStatus.BAD_REQUEST,
+                        error, Collections.emptyMap());
+                ReferenceCountUtil.release(nettyRequest);
+                return;
+            }
+            String remoteAddress = ctx.channel().remoteAddress() == null
+                    ? null : ctx.channel().remoteAddress().toString();
+            request = new RequestContext(nettyRequest, remoteAddress, multipartConfig);
+            RouteMatch match = routes.match(request.getMethod(), request.getPath());
+            if (match == null) {
+                ResponseWriter.writeJson(ctx, nettyRequest, HttpResponseStatus.NOT_FOUND,
+                        Collections.singletonMap("error", "not found"));
+                request.cleanup();
+                ReferenceCountUtil.release(nettyRequest);
+                return;
+            }
+            // Dispatch business logic to an isolated pool so slow code never blocks the event loop.
+            RequestContext activeRequest = request;
+            businessPool.execute(() -> handleBusiness(ctx, nettyRequest, activeRequest, match));
+        } catch (Throwable t) {
+            LOG.error("Request handling failed before dispatch: " + nettyRequest.uri(), t);
+            HttpResponseStatus status = t instanceof MultipartException
+                    ? HttpResponseStatus.valueOf(((MultipartException) t).status())
+                    : HttpResponseStatus.INTERNAL_SERVER_ERROR;
+            ResponseWriter.writeError(ctx, nettyRequest, status, t, Collections.emptyMap());
+            if (request != null) {
+                request.cleanup();
+            }
+            ReferenceCountUtil.release(nettyRequest);
         }
-        // Dispatch business logic to an isolated pool so slow code never blocks the event loop.
-        businessPool.execute(() -> handleBusiness(ctx, nettyRequest, request, match));
     }
 
     /**
@@ -121,11 +167,15 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             ResponseWriter.writeJson(ctx, nettyRequest, status, body, webResponse.headers());
         } catch (Throwable t) {
             LOG.error("Request handling failed: " + request.getMethod() + " " + request.getPath(), t);
-            ResponseWriter.writeError(ctx, nettyRequest, t, webResponse.headers());
+            HttpResponseStatus status = t instanceof MultipartException
+                    ? HttpResponseStatus.valueOf(((MultipartException) t).status())
+                    : HttpResponseStatus.INTERNAL_SERVER_ERROR;
+            ResponseWriter.writeError(ctx, nettyRequest, status, t, webResponse.headers());
         } finally {
             WebContextHolder.clear(); // Remove the thread-local context to prevent leaks.
             RequestScopeContext.end(); // End the request scope to prevent ThreadLocal leaks.
             request.cleanup(); // Remove temporary files created by multipart parsing.
+            ReferenceCountUtil.release(nettyRequest); // Balance the retained aggregated request.
         }
     }
 }

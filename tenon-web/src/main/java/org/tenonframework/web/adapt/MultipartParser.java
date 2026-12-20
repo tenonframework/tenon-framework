@@ -6,12 +6,11 @@ import io.netty.handler.codec.http.multipart.DefaultHttpDataFactory;
 import io.netty.handler.codec.http.multipart.FileUpload;
 import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
 import io.netty.handler.codec.http.multipart.InterfaceHttpData;
-import org.tenonframework.core.log.Log;
-import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.UploadedFile;
+import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.context.DefaultUploadedFile;
+import org.tenonframework.web.multipart.MultipartException;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,50 +23,81 @@ import java.util.UUID;
 /**
  * Parses {@code multipart/form-data} requests using Netty's post request decoder.
  *
- * <p>Uploads up to {@link #MEMORY_THRESHOLD} are kept in memory; larger ones are spooled to a
- * temporary directory. Temporary files are removed through {@link MultipartData#cleanup()}.</p>
+ * <p>Files at or above the configured threshold are spooled to the configured temporary
+ * directory by Netty and then copied to a framework-owned temporary file. All temporary files
+ * are removed through {@link MultipartData#cleanup()}; the parser does not rely on
+ * {@code deleteOnExit}.</p>
  *
  * @author Tang
  */
 public final class MultipartParser {
 
-    /** Uploads smaller than this size (1 MB) are kept in memory. */
-    public static final long MEMORY_THRESHOLD = 1024L * 1024L;
-
-    private static final Log LOG = LogFactory.getLog(MultipartParser.class);
-    private static final String TEMP_DIR = System.getProperty("java.io.tmpdir")
-            + File.separator + "tenon-upload";
-
     private MultipartParser() {
+    }
+
+    /**
+     * Parses the given request using the default multipart configuration.
+     * @param request the aggregated request
+     * @return the multipart data
+     */
+    public static MultipartData parse(FullHttpRequest request) {
+        return parse(request, new MultipartConfig());
     }
 
     /**
      * Parses the given request. Non-multipart requests produce an empty snapshot.
      * @param request the aggregated request
+     * @param config the multipart configuration
      * @return the multipart data
+     * @throws MultipartException when uploads are disabled or a size limit is exceeded
      */
-    public static MultipartData parse(FullHttpRequest request) {
+    public static MultipartData parse(FullHttpRequest request, MultipartConfig config) {
         boolean multipart = HttpPostRequestDecoder.isMultipart(request);
         MultipartData data = new MultipartData(multipart);
         if (!multipart) {
             return data;
         }
-        DefaultHttpDataFactory factory = new DefaultHttpDataFactory(MEMORY_THRESHOLD,
+        if (!config.isEnabled()) {
+            throw new MultipartException(400, "Multipart uploads are disabled");
+        }
+        Path directory = Paths.get(config.getLocation());
+        try {
+            Files.createDirectories(directory);
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot create multipart temp directory: " + directory, e);
+        }
+
+        DefaultHttpDataFactory factory = new DefaultHttpDataFactory(config.getFileSizeThreshold(),
                 StandardCharsets.UTF_8);
-        factory.setBaseDir(tempDirectory());
-        factory.setDeleteOnExit(true);
+        factory.setBaseDir(directory.toString());
         HttpPostRequestDecoder decoder = new HttpPostRequestDecoder(factory, request,
                 StandardCharsets.UTF_8);
+        long totalFileSize = 0L;
         try {
             List<InterfaceHttpData> items = decoder.getBodyHttpDatas();
             for (InterfaceHttpData item : items) {
                 if (item.getHttpDataType() == InterfaceHttpData.HttpDataType.Attribute) {
                     handleAttribute(data, (Attribute) item);
                 } else if (item.getHttpDataType() == InterfaceHttpData.HttpDataType.FileUpload) {
-                    handleFile(data, (FileUpload) item);
+                    FileUpload upload = (FileUpload) item;
+                    long size = upload.length();
+                    if (config.getMaxFileSize() > 0 && size > config.getMaxFileSize()) {
+                        throw new MultipartException(413, "File '" + safeFileName(upload.getFilename())
+                                + "' exceeds max-file-size " + config.getMaxFileSize());
+                    }
+                    totalFileSize += size;
+                    if (totalFileSize > config.getMaxRequestSize()) {
+                        throw new MultipartException(413,
+                                "Uploaded files exceed max-request-size " + config.getMaxRequestSize());
+                    }
+                    handleFile(data, upload, config);
                 }
             }
+        } catch (MultipartException e) {
+            data.cleanup();
+            throw e;
         } catch (IOException e) {
+            data.cleanup();
             throw new IllegalStateException("Cannot parse multipart request", e);
         } finally {
             decoder.destroy();
@@ -89,9 +119,11 @@ public final class MultipartParser {
      * Adds an uploaded file to the snapshot, copying disk-backed files to a framework-owned temp file.
      * @param data the snapshot
      * @param upload the uploaded file data
+     * @param config the multipart configuration
      * @throws IOException when the content cannot be read or copied
      */
-    private static void handleFile(MultipartData data, FileUpload upload) throws IOException {
+    private static void handleFile(MultipartData data, FileUpload upload, MultipartConfig config)
+            throws IOException {
         String fieldName = upload.getName();
         String originalName = safeFileName(upload.getFilename());
         String contentType = upload.getContentType();
@@ -99,7 +131,7 @@ public final class MultipartParser {
         if (upload.isInMemory()) {
             file = new DefaultUploadedFile(fieldName, originalName, contentType, upload.get());
         } else {
-            Path target = Paths.get(tempDirectory(), UUID.randomUUID() + "_" + originalName);
+            Path target = Paths.get(config.getLocation(), UUID.randomUUID() + "_" + originalName);
             Files.copy(upload.getFile().toPath(), target, StandardCopyOption.REPLACE_EXISTING);
             file = new DefaultUploadedFile(fieldName, originalName, contentType, target.toFile());
         }
@@ -119,17 +151,5 @@ public final class MultipartParser {
         int slash = normalized.lastIndexOf('/');
         String base = slash >= 0 ? normalized.substring(slash + 1) : normalized;
         return base.isEmpty() ? "upload.bin" : base;
-    }
-
-    /**
-     * Returns the temporary directory, creating it when necessary.
-     * @return the directory path
-     */
-    private static String tempDirectory() {
-        File dir = new File(TEMP_DIR);
-        if (!dir.exists() && !dir.mkdirs()) {
-            LOG.warn("Cannot create multipart temp directory: " + TEMP_DIR);
-        }
-        return TEMP_DIR;
     }
 }

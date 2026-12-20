@@ -68,6 +68,12 @@ app:
   name: example-mvc
   port: 8080
   env: dev
+  multipart:
+    enabled: true
+    max-file-size: 1MB
+    max-request-size: 10MB
+    file-size-threshold: 0
+    location: /tmp/tenon-upload
 
 logging:
   logger:
@@ -144,7 +150,21 @@ public User get(@PathParam("id") long id, Context ctx, Request request, Response
 
 ## 文件上传
 
-`multipart/form-data` 上传由 Netty 的 post request decoder 解析。小于 1 MB 的文件留在内存，较大的文件写入临时目录并在请求结束后删除；聚合请求上限为 8 MB。
+`multipart/form-data` 上传由 Netty 的 post request decoder 解析。解析是延迟的：只有调用表单字段或文件访问器时才执行，因此不使用上传的请求不会创建临时文件；multipart 请求也不会构造解码后的 body 字符串。临时文件在请求结束后删除，404 与被拒绝的请求同样会清理。
+
+上传配置位于 `app.multipart` 节点：
+
+```yaml
+app:
+  multipart:
+    enabled: true                # 开启上传，默认 true
+    max-file-size: 1MB           # 单个文件最大大小，默认 1MB
+    max-request-size: 10MB       # 单次请求文件总大小，默认 10MB
+    file-size-threshold: 0       # 超过阈值落盘，默认 0，即所有文件都落盘
+    location: /tmp/tenon-upload  # 临时目录
+```
+
+`max-request-size` 同时作用于 Netty 请求聚合器。单个文件超过 `max-file-size` 或文件总和超过 `max-request-size` 时返回 HTTP 413；`enabled` 为 `false` 时收到 multipart 请求返回 HTTP 400。
 
 Controller 可通过 `@UploadFile` 参数绑定或 `Request` 访问器获取文件：
 
@@ -153,13 +173,15 @@ Controller 可通过 `@UploadFile` 参数绑定或 `Request` 访问器获取文�
 @Path("/upload")
 public Object upload(@UploadFile("file") UploadedFile file, Request request) {
     String note = request.formField("note");
-    byte[] content = file.bytes();
+    try (InputStream in = file.inputStream()) {
+        byte[] content = in.readAllBytes();
+    }
     file.transferTo(new File("/data/" + file.originalName()));
     return Collections.singletonMap("size", file.size());
 }
 ```
 
-`Request` 另提供 `isMultipart()`、`formFields()`、`formField(name)`、`files()`、`files(name)` 与 `file(name)`。`UploadedFile` 提供 `name()`、`originalName()`、`contentType()`、`size()`、`bytes()`、`inputStream()`、`transferTo(File)` 与 `delete()`。用 `@UploadFile` 标注的 `List<UploadedFile>` 参数会接收该字段下的全部文件。
+`Request` 另提供 `isMultipart()`、`formFields()`、`formField(name)`、`files()`、`files(name)` 与 `file(name)`。`UploadedFile` 提供 `name()`、`originalName()`、`contentType()`、`size()`、`bytes()`、`inputStream()`、`transferTo(File)` 与 `delete()`。大文件建议使用 `inputStream()` 或 `transferTo(File)`；`bytes()` 会把整个文件读入内存。用 `@UploadFile` 标注的 `List<UploadedFile>` 参数会接收该字段下的全部文件。
 
 ## 拦截器
 

@@ -12,6 +12,7 @@ import io.netty.handler.codec.http.HttpServerCodec;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.codec.HttpHandler;
+import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.intercept.Interceptor;
 import org.tenonframework.web.route.ResourceScanner;
 import org.tenonframework.web.route.RouteTrie;
@@ -36,14 +37,36 @@ public final class TenonServer {
     private final int port;
     private final AppContext appContext;
     private final int bizThreads;
+    private final MultipartConfig multipartConfig;
+
+    /**
+     * Creates a new TenonServer with default multipart settings.
+     * @param port the port
+     * @param appContext the appContext
+     */
+    public TenonServer(int port, AppContext appContext) {
+        this(port, appContext, Runtime.getRuntime().availableProcessors() * 2,
+                new MultipartConfig());
+    }
+
+    /**
+     * Creates a new TenonServer with default multipart settings.
+     * @param port the port
+     * @param appContext the appContext
+     * @param bizThreads the bizThreads
+     */
+    public TenonServer(int port, AppContext appContext, int bizThreads) {
+        this(port, appContext, bizThreads, new MultipartConfig());
+    }
 
     /**
      * Creates a new TenonServer.
      * @param port the port
      * @param appContext the appContext
+     * @param multipartConfig the multipart upload configuration
      */
-    public TenonServer(int port, AppContext appContext) {
-        this(port, appContext, Runtime.getRuntime().availableProcessors() * 2);
+    public TenonServer(int port, AppContext appContext, MultipartConfig multipartConfig) {
+        this(port, appContext, Runtime.getRuntime().availableProcessors() * 2, multipartConfig);
     }
 
     /**
@@ -51,11 +74,14 @@ public final class TenonServer {
      * @param port the port
      * @param appContext the appContext
      * @param bizThreads the bizThreads
+     * @param multipartConfig the multipart upload configuration
      */
-    public TenonServer(int port, AppContext appContext, int bizThreads) {
+    public TenonServer(int port, AppContext appContext, int bizThreads,
+                       MultipartConfig multipartConfig) {
         this.port = port;
         this.appContext = appContext;
         this.bizThreads = bizThreads;
+        this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
     }
 
     /**
@@ -80,6 +106,8 @@ public final class TenonServer {
         List<Interceptor> interceptors = appContext.getBeansOfType(Interceptor.class);
         interceptors.sort(Comparator.comparingInt(Interceptor::order));
         ExecutorService businessPool = Executors.newFixedThreadPool(bizThreads, namedFactory());
+        int maxRequestSize = (int) Math.min(multipartConfig.getMaxRequestSize(), Integer.MAX_VALUE);
+        LOG.info("Multipart settings: " + multipartConfig);
 
         EventLoopGroup boss = new NioEventLoopGroup(1);
         EventLoopGroup worker = new NioEventLoopGroup();
@@ -98,8 +126,9 @@ public final class TenonServer {
                         protected void initChannel(SocketChannel ch) {
                             ch.pipeline()
                                     .addLast(new HttpServerCodec())
-                                    .addLast(new HttpObjectAggregator(8 * 1024 * 1024))
-                                    .addLast(new HttpHandler(routes, businessPool, interceptors));
+                                    .addLast(new HttpObjectAggregator(maxRequestSize))
+                                    .addLast(new HttpHandler(routes, businessPool, interceptors,
+                                            multipartConfig));
                         }
                     });
             bootstrap.bind(port).sync();

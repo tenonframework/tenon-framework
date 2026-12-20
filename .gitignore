@@ -8,6 +8,7 @@ release/
 !**/src/test/**
 *.log
 .docs/
+.DS_Store
 
 app-dev.yml
 

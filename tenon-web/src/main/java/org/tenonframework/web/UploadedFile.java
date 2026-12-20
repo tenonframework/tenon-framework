@@ -7,8 +7,10 @@ import java.io.InputStream;
 /**
  * A file received through a {@code multipart/form-data} request.
  *
- * <p>Small files are kept in memory while large ones are spooled to a temporary file by the
- * framework. The {@link #bytes()} and {@link #inputStream()} methods work for both storage modes.</p>
+ * <p>Files at or above the configured {@code file-size-threshold} are spooled to a temporary file
+ * by the framework; a threshold of zero means every file is spooled. The {@link #bytes()} and
+ * {@link #inputStream()} methods work for both storage modes, but {@link #bytes()} loads the
+ * whole content into memory and should be used only for small files.</p>
  *
  * @author Tang
  */

@@ -1,5 +1,7 @@
 package org.tenonframework.app;
 
+import org.tenonframework.web.config.MultipartConfig;
+
 /**
  * Application configuration resolved from {@code config.yml}.
  *
@@ -10,6 +12,7 @@ public final class AppConfig {
     private String name = "tenon-app";
     private int port = 8080;
     private String env = "dev";
+    private final MultipartConfig multipart = new MultipartConfig();
 
     /**
      * Returns the application name.
@@ -66,11 +69,20 @@ public final class AppConfig {
     }
 
     /**
+     * Returns the multipart upload configuration.
+     * @return the multipart configuration, never {@code null}
+     */
+    public MultipartConfig getMultipart() {
+        return multipart;
+    }
+
+    /**
      * Returns a readable representation of this configuration.
      * @return the result
      */
     @Override
     public String toString() {
-        return "AppConfig{name='" + name + "', port=" + port + ", env='" + env + "'}";
+        return "AppConfig{name='" + name + "', port=" + port + ", env='" + env
+                + "', multipart=" + multipart + "}";
     }
 }

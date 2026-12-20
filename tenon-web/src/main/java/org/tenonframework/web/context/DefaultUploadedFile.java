@@ -94,7 +94,8 @@ public final class DefaultUploadedFile implements UploadedFile {
     }
 
     /**
-     * Returns the file content as a byte array.
+     * Returns the file content as a byte array. For disk-backed uploads this reads the whole
+     * temporary file into memory; prefer {@link #inputStream()} for large files.
      * @return the content
      * @throws IOException when a disk-backed file cannot be read
      */

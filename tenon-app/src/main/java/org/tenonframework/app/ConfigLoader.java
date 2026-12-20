@@ -2,10 +2,12 @@ package org.tenonframework.app;
 
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.core.tool.SizeUtils;
 import org.tenonframework.log.config.ConsoleAppenderConfig;
 import org.tenonframework.log.config.FileAppenderConfig;
 import org.tenonframework.log.config.LoggerConfig;
 import org.tenonframework.log.config.LoggingConfig;
+import org.tenonframework.web.config.MultipartConfig;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
@@ -22,6 +24,12 @@ import java.util.Map;
  *   name: demo
  *   port: 8080
  *   env: dev
+ *   multipart:
+ *     enabled: true
+ *     max-file-size: 1MB
+ *     max-request-size: 10MB
+ *     file-size-threshold: 0
+ *     location: /tmp/tenon-upload
  * </pre>
  *
  * <p>The optional {@code logging} section configures logger levels and appenders:</p>
@@ -55,6 +63,12 @@ public final class ConfigLoader {
     private static final String KEY_NAME = "name";
     private static final String KEY_PORT = "port";
     private static final String KEY_ENV = "env";
+    private static final String KEY_MULTIPART = "multipart";
+    private static final String KEY_ENABLED = "enabled";
+    private static final String KEY_MULTIPART_MAX_FILE_SIZE = "max-file-size";
+    private static final String KEY_MULTIPART_MAX_REQUEST_SIZE = "max-request-size";
+    private static final String KEY_FILE_SIZE_THRESHOLD = "file-size-threshold";
+    private static final String KEY_LOCATION = "location";
     private static final String KEY_LOGGING = "logging";
     private static final String KEY_LOGGER = "logger";
     private static final String KEY_APPENDER = "appender";
@@ -146,6 +160,25 @@ public final class ConfigLoader {
         config.setName(readString(section, KEY_NAME));
         config.setPort(readInt(section, KEY_PORT));
         config.setEnv(readString(section, KEY_ENV));
+        applyMultipart(config.getMultipart(), sectionOf(section, KEY_MULTIPART));
+    }
+
+    /**
+     * Applies the {@code app.multipart} section of the parsed root map.
+     * @param config the target multipart configuration
+     * @param section the parsed multipart section
+     */
+    private static void applyMultipart(MultipartConfig config, Map<?, ?> section) {
+        if (section.isEmpty()) {
+            return;
+        }
+        config.setEnabled(readBoolean(section, KEY_ENABLED, config.isEnabled()));
+        config.setMaxFileSize(readSize(section, KEY_MULTIPART_MAX_FILE_SIZE, config.getMaxFileSize()));
+        config.setMaxRequestSize(readSize(section, KEY_MULTIPART_MAX_REQUEST_SIZE,
+                config.getMaxRequestSize()));
+        config.setFileSizeThreshold(readSize(section, KEY_FILE_SIZE_THRESHOLD,
+                config.getFileSizeThreshold()));
+        config.setLocation(readString(section, KEY_LOCATION));
     }
 
     /**
@@ -254,6 +287,30 @@ public final class ConfigLoader {
             }
         }
         return 0;
+    }
+
+    /**
+     * Reads a byte size from a map. Values may be plain bytes or a number followed by
+     * {@code B}, {@code KB}, {@code MB} or {@code GB}.
+     * @param map the source map
+     * @param key the key
+     * @param defaultValue the value used when absent or invalid
+     * @return the parsed size in bytes
+     */
+    private static long readSize(Map<?, ?> map, String key, long defaultValue) {
+        Object value = map.get(key);
+        if (value == null) {
+            return defaultValue;
+        }
+        try {
+            if (value instanceof Number) {
+                return ((Number) value).longValue();
+            }
+            return SizeUtils.parseSize(String.valueOf(value));
+        } catch (IllegalArgumentException e) {
+            LOG.warn("Invalid size for '" + key + "': " + value + ", using " + defaultValue);
+            return defaultValue;
+        }
     }
 
     /**

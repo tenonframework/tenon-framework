@@ -69,7 +69,7 @@ public final class App {
         context.refresh();
 
         try {
-            new TenonServer(config.getPort(), context).start();
+            new TenonServer(config.getPort(), context, config.getMultipart()).start();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Tenon server interrupted", e);
