@@ -1,6 +1,8 @@
 package com.example.mvc.controller;
 
+import com.example.mvc.aop.Audit;
 import com.example.mvc.model.User;
+import com.example.mvc.service.AuditService;
 import com.example.mvc.service.UserService;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
@@ -30,7 +32,10 @@ public class UserController {
 
     @Inject
     private UserService userService;
-    
+
+    @Inject
+    private AuditService auditService;
+
 
     /**
      * Returns all users.
@@ -185,6 +190,19 @@ public class UserController {
         info.put("length", first.length);
         info.put("content", new String(first, java.nio.charset.StandardCharsets.UTF_8));
         info.put("repeatable", java.util.Arrays.equals(first, second));
+        return info;
+    }
+
+    /**
+     * Demonstrates a custom annotation on a controller method and on a service class.
+     * @return the audited payload
+     */
+    @GET
+    @Path("/audited")
+    @Audit("method-level")
+    public Object audited() {
+        java.util.Map<String, Object> info = new java.util.LinkedHashMap<>();
+        info.put("service", auditService.describe());
         return info;
     }
 

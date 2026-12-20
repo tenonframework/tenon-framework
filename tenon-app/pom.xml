@@ -27,6 +27,10 @@
         </dependency>
         <dependency>
             <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-aop</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
             <artifactId>tenon-context</artifactId>
         </dependency>
         <dependency>

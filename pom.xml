@@ -33,6 +33,7 @@
         <!-- Dependency version baseline -->
         <guice.version>7.0.0</guice.version>
         <aspectj.version>1.9.22</aspectj.version>
+        <aspectj.plugin.version>1.15.0</aspectj.plugin.version>
         <netty.version>4.1.107.Final</netty.version>
         <jackson.version>2.17.2</jackson.version>
         <jaxrs.version>2.1.1</jaxrs.version>
@@ -97,11 +98,6 @@
             <dependency>
                 <groupId>org.aspectj</groupId>
                 <artifactId>aspectjrt</artifactId>
-                <version>${aspectj.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.aspectj</groupId>
-                <artifactId>aspectjweaver</artifactId>
                 <version>${aspectj.version}</version>
             </dependency>
             <dependency>
@@ -173,6 +169,37 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.2.5</version>
+                </plugin>
+                <!-- Compile-time weaving (CTW): ajc compiles and weaves aspects at build time. -->
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>aspectj-maven-plugin</artifactId>
+                    <version>${aspectj.plugin.version}</version>
+                    <configuration>
+                        <source>17</source>
+                        <target>17</target>
+                        <complianceLevel>17</complianceLevel>
+                        <encoding>UTF-8</encoding>
+                        <showWeaveInfo>false</showWeaveInfo>
+                        <verbose>false</verbose>
+                        <Xlint>ignore</Xlint>
+                    </configuration>
+                    <dependencies>
+                        <!-- Override the plugin's default (1.9.7) so Java 17 bytecode is supported. -->
+                        <dependency>
+                            <groupId>org.aspectj</groupId>
+                            <artifactId>aspectjtools</artifactId>
+                            <version>${aspectj.version}</version>
+                        </dependency>
+                    </dependencies>
+                    <executions>
+                        <execution>
+                            <goals>
+                                <goal>compile</goal>
+                                <goal>test-compile</goal>
+                            </goals>
+                        </execution>
+                    </executions>
                 </plugin>
             </plugins>
         </pluginManagement>

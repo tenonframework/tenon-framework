@@ -10,7 +10,7 @@ A lightweight application framework built on Guice + AspectJ + Netty.
 | tenon-log-logback | `org.tenonframework.log` | Logback backend: YAML-driven logger levels and rolling appenders |
 | tenon-ioc | `org.tenonframework.ioc` | IOC core (Guice): component scanning, scopes, lifecycle |
 | tenon-context | `org.tenonframework.context` | AppContext, events, i18n, environment, JNDI |
-| tenon-aop | `org.tenonframework.aop` | AOP (AspectJ LTW): transactions / logging / security |
+| tenon-aop | `org.tenonframework.aop` | AOP (AspectJ CTW): transactions / logging / security |
 | tenon-web | `org.tenonframework.web` | Web server (JAX-RS 2 + Netty 4) with Request / Response / Context binding |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG integration and mocking |
 | tenon-app | `org.tenonframework.app` | Bootstrap: starts the server from `config.yml` via `App.start(Class)` |
@@ -40,7 +40,7 @@ Scope and component marking are orthogonal: `@Component` only marks a component,
 
 ## Key Design Decisions (All Recommended Options Adopted)
 
-1. AOP weaving: LTW. At runtime add `-javaagent:path/to/aspectjweaver-1.9.22.jar`; see `tenon-aop/src/main/resources/META-INF/aop.xml` for configuration.
+1. AOP weaving: CTW (compile-time weaving). The `aspectj-maven-plugin` weaves aspects with `ajc` at build time; no runtime `-javaagent` is required.
 2. Transaction boundary: a self-built `TransactionManager` SPI (with the `AbstractTransactionManager` template). To connect a data source, implement `doBegin` / `doCommit` / `doRollback`.
 3. Context access from the web layer: bridged through the static `AppContextHolder`; aspects and handlers obtain the AppContext through it.
 4. `@RequestScope`: the scanner recognizes and registers a custom Guice Scope; request entry/exit is managed by `RequestScopeContext.begin()` / `end()`.
@@ -238,6 +238,45 @@ Hooks: `matches` filters per request, `beforeHandle` runs forward (returning `fa
 reverse in a finally block, receiving the error or `null`. All hooks take `Context`, so request and
 response are reached through `context.request()` and `context.response()`.
 
+## Custom Annotation AOP
+
+AOP uses AspectJ compile-time weaving (CTW). Aspects are woven into the business classes by `ajc`
+during the build, so the application starts with a plain JVM and needs no `-javaagent`:
+
+```bash
+java -cp ... com.example.mvc.Main
+```
+
+To enable weaving in your own module, apply the `aspectj-maven-plugin` and list `tenon-aop` as an
+aspect library (see `examples/example-mvc/pom.xml`). Only classes compiled by `ajc` in that module
+are woven; dependencies on the classpath are not re-woven.
+
+`tenon-aop` ships a generic `AnnotationDrivenAspect`. Any runtime-retained annotation can be used as
+a pointcut by registering an `AnnotationAdvice` for it. Mark the advice `@Component` so the Tenon
+container discovers it, or expose it through `META-INF/services/org.tenonframework.aop.advice.AnnotationAdvice`:
+
+```java
+@Documented
+@Target({ElementType.TYPE, ElementType.METHOD})
+@Retention(RetentionPolicy.RUNTIME)
+public @interface Audit { String value() default ""; }
+
+@Component
+public class AuditAdvice implements AnnotationAdvice<Audit> {
+    public Class<Audit> annotationType() { return Audit.class; }
+    public Object around(ProceedingJoinPoint point, Audit annotation) throws Throwable {
+        System.out.println("audit " + annotation.value());
+        return point.proceed(); // continue the chain
+    }
+    public int order() { return 20; }
+}
+```
+
+The annotation may be placed on a method or on a class. Several advices are invoked in ascending
+`order()`; each one must call `proceed()` to continue. The built-in `@Transactional`,
+`@RequiresRole` and `@Loggable` aspects keep their own fixed pointcuts and are woven the same way
+at build time. See `example-mvc` for a working `@Audit` annotation and advice.
+
 ## Known Skeleton Items to Extend
 
 The following are deliberate simplifications made to keep the skeleton compilable; they need to be completed for production use:
@@ -246,5 +285,4 @@ The following are deliberate simplifications made to keep the skeleton compilabl
 2. The `percflow` construction interception in `TenonBeanConfigurerAspect` should be implemented as a `.aj` file under `src/main/aspect` and compiled with ajc.
 3. `ClassPathScanner` only scans file directories, not classes inside jars.
 4. The `REQUIRES_NEW` suspension logic in `AbstractTransactionManager` is simplified and does not save suspended resources.
-5. The weaving package `com.example..*` in `aop.xml` must be adjusted to the actual business package names.
-6. The Environment integration for `@Value` field injection is not yet implemented in the lifecycle listener.
+5. The Environment integration for `@Value` field injection is not yet implemented in the lifecycle listener.

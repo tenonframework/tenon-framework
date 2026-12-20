@@ -10,7 +10,7 @@
     </parent>
     <artifactId>tenon-aop</artifactId>
     <name>Tenon AOP</name>
-    <description>Cross-cutting weaving: transactions, logging, security (based on AspectJ LTW)</description>
+    <description>Cross-cutting weaving: transactions, logging, security (based on AspectJ CTW)</description>
 
     <dependencies>
         <dependency>
@@ -29,9 +29,15 @@
             <groupId>org.aspectj</groupId>
             <artifactId>aspectjrt</artifactId>
         </dependency>
-        <dependency>
-            <groupId>org.aspectj</groupId>
-            <artifactId>aspectjweaver</artifactId>
-        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Compile the aspects with ajc so they expose aspectOf() and can be used as an aspect library. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>aspectj-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>

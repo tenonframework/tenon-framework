@@ -10,7 +10,7 @@
 | tenon-log-logback | `org.tenonframework.log` | Logback 后端：YAML 驱动的日志级别与滚动文件 |
 | tenon-ioc | `org.tenonframework.ioc` | IOC 核心（Guice），构件扫描、作用域、生命周期 |
 | tenon-context | `org.tenonframework.context` | AppContext、事件、i18n、环境、JNDI |
-| tenon-aop | `org.tenonframework.aop` | AOP（AspectJ LTW）：事务 / 日志 / 权限 |
+| tenon-aop | `org.tenonframework.aop` | AOP（AspectJ CTW）：事务 / 日志 / 权限 |
 | tenon-web | `org.tenonframework.web` | Web 服务（JAX-RS2 + Netty4），支持 Request / Response / Context 参数绑定 |
 | tenon-test | `org.tenonframework.test` | JUnit5 / TestNG 整合与 Mock |
 | tenon-app | `org.tenonframework.app` | 启动模块：通过 `App.start(Class)` 从 `config.yml` 启动服务 |
@@ -40,7 +40,7 @@ Tenon 自定义注解：
 
 ## 关键设计决策（均已采用推荐项）
 
-1. AOP 织入：LTW，运行需加 `-javaagent:path/to/aspectjweaver-1.9.22.jar`，配置见 `tenon-aop/src/main/resources/META-INF/aop.xml`。
+1. AOP 织入：CTW（编译期织入），构建时由 `aspectj-maven-plugin` 调用 `ajc` 完成，运行时无需 `-javaagent`。
 2. 事务边界：自建 `TransactionManager` SPI（`AbstractTransactionManager` 模板），对接数据源时实现 `doBegin/doCommit/doRollback`。
 3. Web 拿上下文：静态 `AppContextHolder` 桥接，切面与 Handler 通过它取 AppContext。
 4. `@RequestScope`：扫描器识别并注册自定义 Guice Scope，请求进出由 `RequestScopeContext.begin()/end()` 管理。
@@ -207,6 +207,37 @@ public class AuthInterceptor implements Interceptor {
 
 钩子说明：`matches` 按请求过滤，`beforeHandle` 正序执行（返回 `false` 短路），`afterHandle` 在成功调用后倒序执行，`finalProcess` 在 finally 中始终倒序执行并接收异常或 `null`。所有钩子都以 `Context` 为参数，请求与响应分别通过 `context.request()` 与 `context.response()` 获取。
 
+## 自定义注解 AOP
+
+AOP 采用 AspectJ 编译期织入（CTW）。切面在构建时由 `ajc` 织入业务 class，应用用普通 JVM 启动即可，无需 `-javaagent`：
+
+```bash
+java -cp ... com.example.mvc.Main
+```
+
+在自己的模块中启用织入时，应用 `aspectj-maven-plugin` 并把 `tenon-aop` 声明为 aspect library（见 `examples/example-mvc/pom.xml`）。只有该模块中经 `ajc` 编译的类会被织入，classpath 上的依赖不会重新织入。
+
+`tenon-aop` 提供通用 `AnnotationDrivenAspect`。只要为某个运行时注解注册 `AnnotationAdvice`，该注解即可作为切点。把 advice 标记为 `@Component` 由容器发现，也可通过 `META-INF/services/org.tenonframework.aop.advice.AnnotationAdvice` 暴露：
+
+```java
+@Documented
+@Target({ElementType.TYPE, ElementType.METHOD})
+@Retention(RetentionPolicy.RUNTIME)
+public @interface Audit { String value() default ""; }
+
+@Component
+public class AuditAdvice implements AnnotationAdvice<Audit> {
+    public Class<Audit> annotationType() { return Audit.class; }
+    public Object around(ProceedingJoinPoint point, Audit annotation) throws Throwable {
+        System.out.println("audit " + annotation.value());
+        return point.proceed(); // 继续执行后续 advice 与目标方法
+    }
+    public int order() { return 20; }
+}
+```
+
+注解可标注在方法或类上。多个 advice 按 `order()` 升序执行，每个 advice 必须调用 `proceed()` 才会继续。内置 `@Transactional`、`@RequiresRole`、`@Loggable` 仍使用各自的固定切点，同样在构建期织入。`example-mvc` 中提供了可运行的 `@Audit` 示例。
+
 ## 已知骨架待扩展项
 
 以下是为保证骨架可编译而留的简化点，生产化时需补全：
@@ -214,5 +245,4 @@ public class AuthInterceptor implements Interceptor {
 2. `TenonBeanConfigurerAspect` 的 `percflow` 构造拦截建议改为 `src/main/aspect` 下的 `.aj` 文件用 ajc 编译。
 3. `ClassPathScanner` 仅扫描文件目录，未扫描 jar 内的 class。
 4. `AbstractTransactionManager` 的 `REQUIRES_NEW` 挂起逻辑为简化版，未保存挂起资源。
-5. `aop.xml` 的织入包 `com.example..*` 需按实际业务包名调整。
-6. `@Value` 字段注入的 Environment 联动尚未在生命周期监听中实现。
+5. `@Value` 字段注入的 Environment 联动尚未在生命周期监听中实现。
