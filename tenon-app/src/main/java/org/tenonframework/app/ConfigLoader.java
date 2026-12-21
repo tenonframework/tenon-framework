@@ -2,6 +2,7 @@ package org.tenonframework.app;
 
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.core.tool.PlaceholderResolver;
 import org.tenonframework.core.tool.SizeUtils;
 import org.tenonframework.log.config.ConsoleAppenderConfig;
 import org.tenonframework.log.config.FileAppenderConfig;
@@ -17,6 +18,10 @@ import java.util.Map;
 
 /**
  * Loads {@code config.yml} from the classpath and maps it to application settings.
+ *
+ * <p>String values support {@code ${key}} and {@code ${key:defaultValue}} placeholders. Scalar
+ * leaves can also be overridden implicitly by a same-name system property or environment variable,
+ * using the dotted configuration path with dots and dashes normalized to underscores.</p>
  *
  * <p>Both the standard nested form and a flat form are accepted for the {@code app} section.
  * Web-layer settings such as uploads are read from the {@code web} section:</p>
@@ -108,7 +113,7 @@ public final class ConfigLoader {
             Object loaded = new Yaml(new SafeConstructor()).load(stream);
             AppConfig config = new AppConfig();
             if (loaded instanceof Map) {
-                apply(config, asMap(loaded));
+                apply(config, resolveRoot(asMap(loaded)));
             } else {
                 LOG.warn("config.yml root is not a map; using defaults");
             }
@@ -132,7 +137,7 @@ public final class ConfigLoader {
             Object loaded = new Yaml(new SafeConstructor()).load(stream);
             LoggingConfig config = new LoggingConfig();
             if (loaded instanceof Map) {
-                applyLogging(config, asMap(loaded));
+                applyLogging(config, resolveRoot(asMap(loaded)));
             } else {
                 LOG.warn("config.yml root is not a map; using default logging settings");
             }
@@ -352,6 +357,15 @@ public final class ConfigLoader {
             LOG.warn("Invalid boolean for '" + key + "': " + value);
         }
         return defaultValue;
+    }
+
+    /**
+     * Applies same-name external overrides and resolves placeholders in the parsed root map.
+     * @param root the parsed root map
+     * @return a new root map with resolved values
+     */
+    private static Map<?, ?> resolveRoot(Map<?, ?> root) {
+        return PlaceholderResolver.resolveConfig(root);
     }
 
     /**

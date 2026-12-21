@@ -23,7 +23,7 @@ public interface Environment {
     String getProperty(String key, String defaultValue);
 
     /**
-     * Resolves {@code ${...}} placeholders contained in the given text.
+     * Resolves {@code ${key}} and {@code ${key:defaultValue}} placeholders contained in the given text.
      * @param text the text
      * @return the result
      */

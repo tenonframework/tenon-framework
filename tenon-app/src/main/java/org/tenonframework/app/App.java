@@ -6,6 +6,7 @@ import org.tenonframework.context.env.StandardEnvironment;
 import org.tenonframework.context.event.ApplicationEventMulticaster;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.core.tool.PlaceholderResolver;
 import org.tenonframework.ioc.bind.BeanDefinition;
 import org.tenonframework.ioc.bind.ClassPathScanner;
 import org.tenonframework.ioc.bind.GuiceBeanFactory;
@@ -31,7 +32,7 @@ import java.util.Set;
  * <pre>
  * public class Main {
  *     public static void main(String[] args) {
- *         App.start(Main.class);
+ *         App.start(Main.class, args);
  *     }
  * }
  * </pre>
@@ -49,14 +50,26 @@ public final class App {
     }
 
     /**
-     * Starts the application using the package of the given class as the component scan root.
+     * Starts the application without command line arguments.
      * @param mainClass the application entry class
      * @return the fully refreshed application context
      */
     public static AppContext start(Class<?> mainClass) {
+        return start(mainClass, new String[0]);
+    }
+
+    /**
+     * Starts the application using the package of the given class as the component scan root.
+     * Main method arguments are registered as the highest-priority configuration property source.
+     * @param mainClass the application entry class
+     * @param args the main method arguments, may be {@code null}
+     * @return the fully refreshed application context
+     */
+    public static AppContext start(Class<?> mainClass, String[] args) {
         if (mainClass == null) {
             throw new IllegalArgumentException("mainClass must not be null");
         }
+        PlaceholderResolver.setCommandLineArguments(args);
         AppConfig config = ConfigLoader.load();
         LoggingConfig loggingConfig = ConfigLoader.loadLogging();
         configureLogging(loggingConfig, config.getName());

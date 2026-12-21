@@ -2,6 +2,7 @@ package org.tenonframework.data.mybatis.config;
 
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.core.tool.PlaceholderResolver;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
@@ -13,6 +14,10 @@ import java.util.Map;
 
 /**
  * Loads named datasource settings and their nested MyBatis settings from {@code config.yml}.
+ *
+ * <p>String values support {@code ${key}} and {@code ${key:defaultValue}} placeholders. Scalar
+ * leaves can also be overridden implicitly by a same-name system property or environment variable,
+ * using the dotted configuration path with dots and dashes normalized to underscores.</p>
  *
  * <p>The preferred root-level form is:</p>
  * <pre>
@@ -71,7 +76,7 @@ public final class DataConfigLoader {
         try (InputStream stream = in) {
             Object loaded = new Yaml(new SafeConstructor()).load(stream);
             if (loaded instanceof Map) {
-                Map<?, ?> root = asMap(loaded);
+                Map<?, ?> root = resolveRoot(asMap(loaded));
                 applyDataSources(config, sectionOf(root, KEY_DATASOURCE));
             }
         } catch (Exception e) {
@@ -286,6 +291,15 @@ public final class DataConfigLoader {
             }
         }
         return result;
+    }
+
+    /**
+     * Applies same-name external overrides and resolves placeholders in the parsed root map.
+     * @param root the parsed root map
+     * @return a new root map with resolved values
+     */
+    private static Map<?, ?> resolveRoot(Map<?, ?> root) {
+        return PlaceholderResolver.resolveConfig(root);
     }
 
     @SuppressWarnings("unchecked")

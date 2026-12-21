@@ -138,7 +138,30 @@ public class Main {
 }
 ```
 
-`App.start(Main.class)` 会读取 `config.yml`、扫描 `Main` 所在包下的构件、刷新 AppContext 并启动内嵌 Netty 服务。完整可运行示例见 `examples/example-mvc`（运行 `com.example.mvc.Main`）。
+`App.start(Main.class, args)` 会读取 `config.yml`、扫描 `Main` 所在包下的构件、刷新 AppContext 并启动内嵌 Netty 服务。保留原来的 `App.start(Main.class)` 重载，供不需要命令行参数的应用使用。完整可运行示例见 `examples/example-mvc`（运行 `com.example.mvc.Main`）。
+
+### 配置占位符
+
+`config.yml` 中所有字符串值都支持 `${key}` 与 `${key:defaultValue}`。解析顺序为：main 方法参数、JVM 系统属性、环境变量（先精确匹配，再将 `db.host` 归一化匹配为 `DB_HOST`）、同一文件中其他标量配置值。默认值可以为空（`${key:}`），也可以嵌套其他占位符。没有默认值且无法解析的占位符会原样保留。
+
+```yaml
+app:
+  name: ${APP_NAME:example-mvc}
+  port: ${APP_PORT:8080}
+datasource:
+  db1:
+    password: ${DB1_PASSWORD:}
+```
+
+`app`、`web`、`logging` 与顶层 `datasource` 段都会应用同样的解析，因此文件路径、数据源 URL、账号密码和 Mapper 包都可以外部化配置。
+
+没有写占位符的标量值也支持同名外部值隐式覆盖。例如配置 `app.port: 8080` 时，设置环境变量 `APP_PORT=9090` 后实际端口为 `9090`。配置路径中的点号和中横线会归一化为下划线（`web.multipart.max-file-size` 对应 `WEB_MULTIPART_MAX_FILE_SIZE`）。main 方法参数优先于系统属性与环境变量，覆盖值会尽量转换回原标量类型。只有 `config.yml` 中已经存在的 key 会被覆盖。
+
+main 方法参数支持 `--key=value`、`--key value`、`-Dkey=value`、`-Dkey value` 与 `key=value` 形式；只有 key 没有 value 时按 `true` 处理。
+
+```bash
+java -jar app.jar --app.port=9090 --app.name demo --datasource.db1.password secret
+```
 
 ## 日志
 

@@ -1,9 +1,9 @@
 package org.tenonframework.context.env;
 
+import org.tenonframework.core.tool.PlaceholderResolver;
+
 import java.util.HashMap;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Standard Environment implementation over system properties, environment variables, and custom property sources.
@@ -11,8 +11,6 @@ import java.util.regex.Pattern;
  * @author Tang
  */
 public class StandardEnvironment implements Environment {
-
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]+)\\}");
 
     private final Map<String, String> custom = new HashMap<>();
 
@@ -40,11 +38,10 @@ public class StandardEnvironment implements Environment {
      */
     @Override
     public String getProperty(String key) {
-        String value = System.getProperty(key);
-        if (value != null) {
-            return value;
+        if (key == null) {
+            return null;
         }
-        value = System.getenv(key);
+        String value = PlaceholderResolver.externalValue(key);
         if (value != null) {
             return value;
         }
@@ -64,24 +61,13 @@ public class StandardEnvironment implements Environment {
     }
 
     /**
-     * Resolves {@code ${...}} placeholders contained in the given text.
+     * Resolves {@code ${...}} placeholders contained in the given text. Both {@code ${key}} and
+     * {@code ${key:defaultValue}} forms are supported.
      * @param text the text
      * @return the result
      */
     @Override
     public String resolvePlaceholders(String text) {
-        if (text == null) {
-            return null;
-        }
-        Matcher matcher = PLACEHOLDER.matcher(text);
-        StringBuffer sb = new StringBuffer();
-        while (matcher.find()) {
-            String key = matcher.group(1);
-            String value = getProperty(key);
-            String replacement = value != null ? value : matcher.group(0);
-            matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
-        }
-        matcher.appendTail(sb);
-        return sb.toString();
+        return PlaceholderResolver.resolve(text, this::getProperty);
     }
 }

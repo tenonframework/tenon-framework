@@ -139,9 +139,44 @@ public class Main {
 }
 ```
 
-`App.start(Main.class)` reads `config.yml`, scans the package of `Main` for components,
-refreshes the AppContext and starts the embedded Netty server. A complete runnable
-example lives in `examples/example-mvc` (run its `com.example.mvc.Main`).
+`App.start(Main.class, args)` reads `config.yml`, scans the package of `Main` for components,
+refreshes the AppContext and starts the embedded Netty server. The old
+`App.start(Main.class)` overload is kept for applications that do not need command line arguments.
+A complete runnable example lives in `examples/example-mvc` (run its `com.example.mvc.Main`).
+
+### Configuration placeholders
+
+Every string value in `config.yml` supports `${key}` and `${key:defaultValue}`. Keys are resolved
+in this order: main method arguments, JVM system properties, environment variables (exact name
+first, then the normalized `DB_HOST` form for `db.host`), and scalar values declared elsewhere in
+the same file. Defaults may be empty (`${key:}`) and may contain nested placeholders. Unresolved
+keys without a default are left unchanged.
+
+```yaml
+app:
+  name: ${APP_NAME:example-mvc}
+  port: ${APP_PORT:8080}
+datasource:
+  db1:
+    password: ${DB1_PASSWORD:}
+```
+
+The same resolution is applied to the `app`, `web`, `logging` and root-level `datasource` sections,
+so file paths, datasource URLs, credentials and mapper packages can all be externalized.
+
+Scalar leaves without placeholders are also overridden implicitly by same-name external values.
+For example, `app.port: 8080` becomes `9090` when `APP_PORT=9090` is set. Dots and dashes in the
+dotted path are normalized to underscores (`web.multipart.max-file-size` becomes
+`WEB_MULTIPART_MAX_FILE_SIZE`). Main method arguments take precedence over system properties and
+environment variables, and overridden values are converted back to the original scalar type when
+possible. Only keys already present in `config.yml` are overridden.
+
+Main method arguments accept `--key=value`, `--key value`, `-Dkey=value`, `-Dkey value` and
+`key=value` forms. A key without a value is treated as `true`.
+
+```bash
+java -jar app.jar --app.port=9090 --app.name demo --datasource.db1.password secret
+```
 
 ## Logging
 
