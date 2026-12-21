@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.tenonframework</groupId>
+        <artifactId>tenon-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>tenon-data-mybatis</artifactId>
+    <name>Tenon Data MyBatis</name>
+    <description>MyBatis integration: datasource, SqlSessionFactory, mapper beans and transaction management</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-ioc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-aop</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.mybatis</groupId>
+            <artifactId>mybatis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+        </dependency>
+    </dependencies>
+</project>

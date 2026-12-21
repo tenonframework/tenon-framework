@@ -11,6 +11,7 @@ A lightweight application framework built on Guice + AspectJ + Netty.
 | tenon-ioc | `org.tenonframework.ioc` | IOC core (Guice): component scanning, scopes, lifecycle |
 | tenon-context | `org.tenonframework.context` | AppContext, events, i18n, environment, JNDI |
 | tenon-aop | `org.tenonframework.aop` | AOP (AspectJ CTW): transactions / logging / security |
+| tenon-data-mybatis | `org.tenonframework.data.mybatis` | MyBatis integration: HikariCP datasource, SqlSessionFactory, mapper beans, transactions |
 | tenon-web | `org.tenonframework.web` | Web server (JAX-RS 2 + Netty 4) with Request / Response / Context binding |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG integration and mocking |
 | tenon-app | `org.tenonframework.app` | Bootstrap: starts the server from `config.yml` via `App.start(Class)` |
@@ -19,6 +20,7 @@ Examples (Maven modules under `examples/`):
 | Module | Responsibility |
 |---|---|
 | example-mvc | MVC example (Main + Controller + Service) bootstrapped by `tenon-app` |
+| example-data-mybatis | MyBatis + H2 example (mapper injection and `@Transactional` rollback) |
 
 Dependency direction: `core ← log-logback` and `core ← ioc ← context ← aop / web`, with `test` depending on `context`, and `app` depending on `web` (+ `log-logback` / `ioc` / `context` / `core`).
 
@@ -85,6 +87,8 @@ app:
   env: dev
   biz-threads: 200
   virtual-threads: false
+
+web:
   multipart:
     enabled: true
     max-file-size: 1MB
@@ -189,10 +193,10 @@ until a form field or file accessor is called, so requests that do not use uploa
 temporary files. Multipart requests do not build a decoded body string. Temporary files are
 removed after the request, including 404 and rejected requests.
 
-Uploads are configured under `app.multipart`:
+Uploads are configured under `web.multipart`:
 
 ```yaml
-app:
+web:
   multipart:
     enabled: true                # accept uploads, default true
     max-file-size: 1MB           # one file, default 1MB
@@ -254,6 +258,97 @@ Hooks: `matches` filters per request, `beforeHandle` runs forward (returning `fa
 `afterHandle` runs in reverse after a successful invocation, and `finalProcess` always runs in
 reverse in a finally block, receiving the error or `null`. All hooks take `Context`, so request and
 response are reached through `context.request()` and `context.response()`.
+
+## MyBatis Integration
+
+`tenon-data-mybatis` is an optional module. Add it to the classpath and configure named datasources
+at the root of `config.yml`; the integration is discovered automatically through a
+`TenonModuleProvider` SPI, so `tenon-app` has no compile-time dependency on it.
+
+```yaml
+datasource:
+  db1:
+    main: true
+    driver: org.h2.Driver
+    url: "jdbc:h2:mem:tenon_db1;DB_CLOSE_DELAY=-1;INIT=CREATE TABLE IF NOT EXISTS users(id BIGINT PRIMARY KEY, name VARCHAR(100))"
+    username: sa
+    password: ""
+    pool-name: tenon-db1-pool
+    maximum-pool-size: 10
+    minimum-idle: 2
+    mybatis:
+      enabled: true
+      map-underscore-to-camel-case: true
+      mapper-packages:
+        - com.example.data.mapper
+  db2:
+    driver: org.h2.Driver
+    url: "jdbc:h2:mem:tenon_db2;DB_CLOSE_DELAY=-1;INIT=CREATE TABLE IF NOT EXISTS orders(id BIGINT PRIMARY KEY, user_id BIGINT, amount DECIMAL(10,2), status VARCHAR(30))"
+    pool-name: tenon-db2-pool
+    mybatis:
+      enabled: true
+      map-underscore-to-camel-case: true
+      mapper-packages:
+        - com.example.data.mapper2
+  db3:
+    driver: com.mysql.cj.jdbc.Driver
+    url: "jdbc:mysql://127.0.0.1:3306/tenon?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
+    username: root
+    password: "12345678"
+    pool-name: tenon-db3-mysql-pool
+    maximum-pool-size: 5
+    minimum-idle: 1
+    mybatis:
+      enabled: true
+      map-underscore-to-camel-case: true
+      mapper-packages:
+        - com.example.data.mapper3
+```
+
+Each entry owns its HikariCP pool and `SqlSessionFactory`, and can point at a completely different
+schema or even a different database product. `main: true` selects the primary datasource; when it is
+absent the first active entry is primary. The `mapper-packages` of each datasource decides which
+mapper beans are bound to it: a mapper is bound to the datasource that declares its package. In the
+example above `UserMapper` (`com.example.data.mapper`) routes to db1's H2 `users` table, `OrderMapper`
+(`com.example.data.mapper2`) routes to db2's H2 `orders` table, and `ProductMapper`
+(`com.example.data.mapper3`) routes to db3's MySQL `products` table. When the same mapper package is
+declared by several datasources, it is bound to the primary one when possible, otherwise the first
+declaration wins.
+
+Add the matching JDBC driver to the application module (the framework core does not bundle any
+driver). The example uses H2 for db1/db2 and `com.mysql:mysql-connector-j` for db3.
+
+What the module contributes:
+
+- One HikariCP `DataSource` and one `SqlSessionFactory` for each active datasource.
+- `DataSourceRegistry` and `SqlSessionFactoryRegistry` beans for access by datasource name.
+- Primary `DataSource` and `SqlSessionFactory` Guice bindings for single-datasource code.
+- Mapper interfaces registered as Guice beans; each call uses its datasource's transactional session
+  when one is active, otherwise a short-lived auto-commit session.
+- A `TransactionManager` bound to the tenon-aop SPI, so `@Transactional` drives MyBatis transactions
+  (commit / rollback / isolation / read-only) on every active datasource. `REQUIRES_NEW` suspends and
+  restores outer sessions. Each datasource is committed independently; this is not XA.
+
+Inject a mapper directly or use declarative transactions on a service:
+
+```java
+@Component
+public class UserService {
+    @Inject private UserMapper userMapper;
+
+    @Transactional
+    public int save(User user) {
+        return userMapper.insert(user);
+    }
+}
+```
+
+The `example-data-mybatis` module provides a runnable three-datasource demo. db1 stores `users` in H2
+(`/data/users`), db2 stores `orders` in H2 (`/data/orders`), and db3 stores `products` in MySQL
+(`/data/products`) — each with a different schema. Injecting each mapper routes to its owning
+datasource automatically, so `ProductService` only needs an `@Inject ProductMapper` and
+`@Transactional` — no manual session selection. The demo also exposes a registry endpoint
+(`GET /data/users/sources`) and forced-rollback endpoints for all three datasources.
 
 ## Custom Annotation AOP
 

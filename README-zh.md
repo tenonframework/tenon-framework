@@ -11,6 +11,7 @@
 | tenon-ioc | `org.tenonframework.ioc` | IOC 核心（Guice），构件扫描、作用域、生命周期 |
 | tenon-context | `org.tenonframework.context` | AppContext、事件、i18n、环境、JNDI |
 | tenon-aop | `org.tenonframework.aop` | AOP（AspectJ CTW）：事务 / 日志 / 权限 |
+| tenon-data-mybatis | `org.tenonframework.data.mybatis` | MyBatis 整合：HikariCP 数据源、SqlSessionFactory、Mapper Bean、事务管理 |
 | tenon-web | `org.tenonframework.web` | Web 服务（JAX-RS2 + Netty4），支持 Request / Response / Context 参数绑定 |
 | tenon-test | `org.tenonframework.test` | JUnit5 / TestNG 整合与 Mock |
 | tenon-app | `org.tenonframework.app` | 启动模块：通过 `App.start(Class)` 从 `config.yml` 启动服务 |
@@ -19,6 +20,7 @@
 | 模块 | 职责 |
 |---|---|
 | example-mvc | MVC 示例（Main + Controller + Service），由 `tenon-app` 引导启动 |
+| example-data-mybatis | MyBatis + H2 示例（Mapper 注入与 `@Transactional` 回滚） |
 
 依赖方向：`core ← log-logback`、`core ← ioc ← context ← aop / web`，`test` 依赖 context，`app` 依赖 web（及 log-logback / ioc / context / core）。
 
@@ -84,6 +86,8 @@ app:
   env: dev
   biz-threads: 200
   virtual-threads: false
+
+web:
   multipart:
     enabled: true
     max-file-size: 1MB
@@ -168,10 +172,10 @@ public User get(@PathParam("id") long id, Context ctx, Request request, Response
 
 `multipart/form-data` 上传由 Netty 的 post request decoder 解析。解析是延迟的：只有调用表单字段或文件访问器时才执行，因此不使用上传的请求不会创建临时文件；multipart 请求也不会构造解码后的 body 字符串。临时文件在请求结束后删除，404 与被拒绝的请求同样会清理。
 
-上传配置位于 `app.multipart` 节点：
+上传配置位于 `web.multipart` 节点：
 
 ```yaml
-app:
+web:
   multipart:
     enabled: true                # 开启上传，默认 true
     max-file-size: 1MB           # 单个文件最大大小，默认 1MB
@@ -222,6 +226,79 @@ public class AuthInterceptor implements Interceptor {
 ```
 
 钩子说明：`matches` 按请求过滤，`beforeHandle` 正序执行（返回 `false` 短路），`afterHandle` 在成功调用后倒序执行，`finalProcess` 在 finally 中始终倒序执行并接收异常或 `null`。所有钩子都以 `Context` 为参数，请求与响应分别通过 `context.request()` 与 `context.response()` 获取。
+
+## MyBatis 整合
+
+`tenon-data-mybatis` 是可选模块。把它加入 classpath 并在 `config.yml` 顶层配置命名数据源后，整合会通过
+`TenonModuleProvider` SPI 自动发现，`tenon-app` 无需在编译期依赖数据模块。
+
+```yaml
+datasource:
+  db1:
+    main: true
+    driver: org.h2.Driver
+    url: "jdbc:h2:mem:tenon_db1;DB_CLOSE_DELAY=-1;INIT=CREATE TABLE IF NOT EXISTS users(id BIGINT PRIMARY KEY, name VARCHAR(100))"
+    username: sa
+    password: ""
+    pool-name: tenon-db1-pool
+    maximum-pool-size: 10
+    minimum-idle: 2
+    mybatis:
+      enabled: true
+      map-underscore-to-camel-case: true
+      mapper-packages:
+        - com.example.data.mapper
+  db2:
+    driver: org.h2.Driver
+    url: "jdbc:h2:mem:tenon_db2;DB_CLOSE_DELAY=-1;INIT=CREATE TABLE IF NOT EXISTS orders(id BIGINT PRIMARY KEY, user_id BIGINT, amount DECIMAL(10,2), status VARCHAR(30))"
+    pool-name: tenon-db2-pool
+    mybatis:
+      enabled: true
+      map-underscore-to-camel-case: true
+      mapper-packages:
+        - com.example.data.mapper2
+  db3:
+    driver: com.mysql.cj.jdbc.Driver
+    url: "jdbc:mysql://127.0.0.1:3306/tenon?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
+    username: root
+    password: "12345678"
+    pool-name: tenon-db3-mysql-pool
+    maximum-pool-size: 5
+    minimum-idle: 1
+    mybatis:
+      enabled: true
+      map-underscore-to-camel-case: true
+      mapper-packages:
+        - com.example.data.mapper3
+```
+
+每个数据源拥有独立的 HikariCP 连接池和 `SqlSessionFactory`，可以指向完全不同的表结构，甚至不同的数据库产品。`main: true` 用于指定主数据源；未指定时，第一个可用数据源为主库。每个数据源的 `mapper-packages` 决定哪些 Mapper Bean 绑定到它：Mapper 绑定到声明其所在包的数据源。上例中 `UserMapper`（`com.example.data.mapper`）路由到 db1 的 H2 `users` 表，`OrderMapper`（`com.example.data.mapper2`）路由到 db2 的 H2 `orders` 表，`ProductMapper`（`com.example.data.mapper3`）路由到 db3 的 MySQL `products` 表。同一个 Mapper 包被多个数据源声明时，优先绑定到主库，否则先声明者优先。
+
+需要在应用模块引入对应的 JDBC 驱动（框架核心不绑定任何驱动）。示例的 db1/db2 使用 H2，db3 使用 `com.mysql:mysql-connector-j`。
+
+模块提供：
+
+- 每个可用数据源各一个 HikariCP `DataSource` 和 MyBatis `SqlSessionFactory`。
+- `DataSourceRegistry` 与 `SqlSessionFactoryRegistry` Bean，支持按数据源名称访问。
+- 主数据源的 `DataSource` 和 `SqlSessionFactory` Guice 绑定，兼容单数据源写法。
+- Mapper 接口注册为 Guice Bean；调用时复用对应数据源的事务 Session，否则使用短生命周期的自动提交 Session。
+- 绑定到 tenon-aop SPI 的 `TransactionManager`，使 `@Transactional` 在所有可用数据源上驱动 MyBatis 事务（提交 / 回滚 / 隔离级别 / 只读）；`REQUIRES_NEW` 会挂起并恢复外层 Session。各数据源独立提交，不属于 XA 分布式事务。
+
+可以直接注入 Mapper，或在 Service 上使用声明式事务：
+
+```java
+@Component
+public class UserService {
+    @Inject private UserMapper userMapper;
+
+    @Transactional
+    public int save(User user) {
+        return userMapper.insert(user);
+    }
+}
+```
+
+`example-data-mybatis` 模块提供可运行的三数据源示例。db1 在 H2 存放 `users`（`/data/users`），db2 在 H2 存放 `orders`（`/data/orders`），db3 在 MySQL 存放 `products`（`/data/products`），三者结构各不相同。注入各 Mapper 即自动路由到其所属数据源，因此 `ProductService` 只需 `@Inject ProductMapper` 加 `@Transactional`，无需手动选择 Session。示例还提供注册表端点（`GET /data/users/sources`）以及三个数据源各自的强制回滚端点。
 
 ## 自定义注解 AOP
 

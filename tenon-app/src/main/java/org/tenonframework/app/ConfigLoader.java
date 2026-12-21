@@ -18,7 +18,8 @@ import java.util.Map;
 /**
  * Loads {@code config.yml} from the classpath and maps it to application settings.
  *
- * <p>Both the standard nested form and a flat form are accepted for the {@code app} section:</p>
+ * <p>Both the standard nested form and a flat form are accepted for the {@code app} section.
+ * Web-layer settings such as uploads are read from the {@code web} section:</p>
  * <pre>
  * app:
  *   name: demo
@@ -26,6 +27,7 @@ import java.util.Map;
  *   env: dev
  *   biz-threads: 200
  *   virtual-threads: false
+ * web:
  *   multipart:
  *     enabled: true
  *     max-file-size: 1MB
@@ -62,6 +64,7 @@ public final class ConfigLoader {
     private static final Log LOG = LogFactory.getLog(ConfigLoader.class);
     private static final String CONFIG_RESOURCE = "config.yml";
     private static final String KEY_APP = "app";
+    private static final String KEY_WEB = "web";
     private static final String KEY_NAME = "name";
     private static final String KEY_PORT = "port";
     private static final String KEY_ENV = "env";
@@ -169,11 +172,15 @@ public final class ConfigLoader {
             config.setBizThreads(bizThreads);
         }
         config.setVirtualThreads(readBoolean(section, KEY_VIRTUAL_THREADS, false));
-        applyMultipart(config.getMultipart(), sectionOf(section, KEY_MULTIPART));
+        if (!sectionOf(section, KEY_MULTIPART).isEmpty()) {
+            LOG.warn("Legacy 'app.multipart' section is ignored; use 'web.multipart' instead");
+        }
+        applyMultipart(config.getWeb().getMultipart(),
+                sectionOf(sectionOf(root, KEY_WEB), KEY_MULTIPART));
     }
 
     /**
-     * Applies the {@code app.multipart} section of the parsed root map.
+     * Applies the {@code web.multipart} section of the parsed root map.
      * @param config the target multipart configuration
      * @param section the parsed multipart section
      */

@@ -18,10 +18,12 @@
         <module>tenon-ioc</module>
         <module>tenon-context</module>
         <module>tenon-aop</module>
+        <module>tenon-data-mybatis</module>
         <module>tenon-web</module>
         <module>tenon-test</module>
         <module>tenon-app</module>
         <module>examples/example-mvc</module>
+        <module>examples/example-data-mybatis</module>
     </modules>
 
     <properties>
@@ -44,6 +46,10 @@
         <testng.version>7.8.0</testng.version>
         <mockito.version>5.11.0</mockito.version>
         <snakeyaml.version>1.33</snakeyaml.version>
+        <mybatis.version>3.5.20</mybatis.version>
+        <hikaricp.version>6.3.3</hikaricp.version>
+        <h2.version>2.6.260</h2.version>
+        <mysql.version>8.4.0</mysql.version>
     </properties>
 
     <dependencyManagement>
@@ -72,6 +78,11 @@
             <dependency>
                 <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-aop</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-data-mybatis</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -150,6 +161,26 @@
                 <groupId>org.yaml</groupId>
                 <artifactId>snakeyaml</artifactId>
                 <version>${snakeyaml.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mybatis</groupId>
+                <artifactId>mybatis</artifactId>
+                <version>${mybatis.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.zaxxer</groupId>
+                <artifactId>HikariCP</artifactId>
+                <version>${hikaricp.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.h2database</groupId>
+                <artifactId>h2</artifactId>
+                <version>${h2.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.mysql</groupId>
+                <artifactId>mysql-connector-j</artifactId>
+                <version>${mysql.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

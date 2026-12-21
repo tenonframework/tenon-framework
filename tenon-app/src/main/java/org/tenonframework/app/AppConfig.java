@@ -1,6 +1,7 @@
 package org.tenonframework.app;
 
 import org.tenonframework.web.config.MultipartConfig;
+import org.tenonframework.web.config.WebConfig;
 
 /**
  * Application configuration resolved from {@code config.yml}.
@@ -14,7 +15,7 @@ public final class AppConfig {
     private String env = "dev";
     private int bizThreads = Math.max(2, Runtime.getRuntime().availableProcessors() * 2);
     private boolean virtualThreads = false;
-    private final MultipartConfig multipart = new MultipartConfig();
+    private final WebConfig web = new WebConfig();
 
     /**
      * Returns the application name.
@@ -107,11 +108,21 @@ public final class AppConfig {
     }
 
     /**
+     * Returns the web-layer configuration.
+     * @return the web configuration, never {@code null}
+     */
+    public WebConfig getWeb() {
+        return web;
+    }
+
+    /**
      * Returns the multipart upload configuration.
      * @return the multipart configuration, never {@code null}
+     * @deprecated Use {@link #getWeb()} and {@link WebConfig#getMultipart()} instead.
      */
+    @Deprecated
     public MultipartConfig getMultipart() {
-        return multipart;
+        return web.getMultipart();
     }
 
     /**
@@ -122,6 +133,6 @@ public final class AppConfig {
     public String toString() {
         return "AppConfig{name='" + name + "', port=" + port + ", env='" + env
                 + "', bizThreads=" + bizThreads + ", virtualThreads=" + virtualThreads
-                + ", multipart=" + multipart + "}";
+                + ", web=" + web + "}";
     }
 }

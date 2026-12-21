@@ -10,12 +10,17 @@ import org.tenonframework.ioc.bind.BeanDefinition;
 import org.tenonframework.ioc.bind.ClassPathScanner;
 import org.tenonframework.ioc.bind.GuiceBeanFactory;
 import org.tenonframework.ioc.bind.TenonModule;
+import org.tenonframework.ioc.bind.TenonModuleProvider;
 import org.tenonframework.log.config.LoggingConfig;
 import org.tenonframework.log.logback.LogbackConfigurator;
 import org.tenonframework.web.TenonServer;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
+import java.util.ServiceLoader;
 import java.util.Set;
 
 /**
@@ -61,7 +66,14 @@ public final class App {
                 + "] mode, scanning package '" + basePackage + "'");
 
         Set<BeanDefinition> definitions = new ClassPathScanner().scan(basePackage);
-        GuiceBeanFactory beanFactory = new GuiceBeanFactory(definitions, new TenonModule(basePackage));
+        List<com.google.inject.Module> modules = new ArrayList<>();
+        modules.add(new TenonModule(basePackage));
+        List<TenonModuleProvider> providers = discoverModuleProviders();
+        for (TenonModuleProvider provider : providers) {
+            modules.add(provider.getModule());
+        }
+        GuiceBeanFactory beanFactory = new GuiceBeanFactory(
+                definitions, modules.toArray(new com.google.inject.Module[0]));
 
         StandardEnvironment environment = createEnvironment(config);
         DefaultAppContext context = new DefaultAppContext(
@@ -70,12 +82,28 @@ public final class App {
 
         try {
             new TenonServer(config.getPort(), context, config.getBizThreads(),
-                    config.getMultipart(), config.isVirtualThreads()).start();
+                    config.getWeb().getMultipart(), config.isVirtualThreads()).start();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Tenon server interrupted", e);
         }
         return context;
+    }
+
+    /**
+     * Discovers optional Guice module providers through the {@link ServiceLoader} SPI.
+     * @return the sorted providers
+     */
+    private static List<TenonModuleProvider> discoverModuleProviders() {
+        List<TenonModuleProvider> providers = new ArrayList<>();
+        for (TenonModuleProvider provider : ServiceLoader.load(TenonModuleProvider.class)) {
+            providers.add(provider);
+        }
+        providers.sort(Comparator.comparingInt(TenonModuleProvider::order));
+        if (!providers.isEmpty()) {
+            LOG.info("Discovered " + providers.size() + " Tenon module provider(s)");
+        }
+        return providers;
     }
 
     /**
