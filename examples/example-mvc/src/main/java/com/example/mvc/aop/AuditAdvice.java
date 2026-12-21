@@ -1,7 +1,7 @@
 package com.example.mvc.aop;
 
-import org.aspectj.lang.ProceedingJoinPoint;
 import org.tenonframework.aop.advice.AnnotationAdvice;
+import org.tenonframework.aop.advice.Invocation;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.ioc.mark.Component;
@@ -22,10 +22,12 @@ public class AuditAdvice implements AnnotationAdvice<Audit> {
     }
 
     @Override
-    public Object around(ProceedingJoinPoint joinPoint, Audit annotation) throws Throwable {
-        LOG.info("AUDIT enter " + annotation.value() + " " + joinPoint.getSignature().toShortString());
+    public Object around(Invocation invocation, Audit annotation) throws Throwable {
+        LOG.info("AUDIT enter " + annotation.value() + " "
+                + invocation.method().getDeclaringClass().getSimpleName()
+                + "." + invocation.method().getName());
         try {
-            return joinPoint.proceed();
+            return invocation.proceed();
         } finally {
             LOG.info("AUDIT exit " + annotation.value());
         }

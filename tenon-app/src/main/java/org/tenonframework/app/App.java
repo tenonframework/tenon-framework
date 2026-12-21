@@ -84,7 +84,7 @@ public final class App {
         modules.add(new TenonModule(properties, basePackage));
         List<TenonModuleProvider> providers = discoverModuleProviders();
         for (TenonModuleProvider provider : providers) {
-            modules.add(provider.getModule());
+            modules.add(provider.getModule(new String[]{basePackage}));
         }
         GuiceBeanFactory beanFactory = new GuiceBeanFactory(
                 definitions, modules.toArray(new com.google.inject.Module[0]));

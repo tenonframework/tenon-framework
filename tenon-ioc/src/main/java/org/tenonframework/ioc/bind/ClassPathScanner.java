@@ -59,6 +59,15 @@ public class ClassPathScanner {
     }
 
     /**
+     * Returns all classes found in the given base packages in a stable order.
+     * @param basePackages the basePackages
+     * @return the discovered classes
+     */
+    public List<Class<?>> scanClasses(String... basePackages) {
+        return sortedClasses(basePackages);
+    }
+
+    /**
      * Scans the given base packages for {@code @Bean} factory methods on Tenon components.
      * @param basePackages the basePackages
      * @return the discovered factory method definitions

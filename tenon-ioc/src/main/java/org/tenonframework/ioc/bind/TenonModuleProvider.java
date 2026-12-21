@@ -23,6 +23,16 @@ public interface TenonModuleProvider {
     Module getModule();
 
     /**
+     * Returns the Guice module contributed by this provider, with component scan packages
+     * supplied by the bootstrap. Providers that need package discovery can override this method.
+     * @param basePackages the component scan packages
+     * @return the module
+     */
+    default Module getModule(String[] basePackages) {
+        return getModule();
+    }
+
+    /**
      * Returns the provider order. Lower values are registered first.
      * @return the order
      */

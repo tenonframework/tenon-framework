@@ -1,12 +1,13 @@
 package org.tenonframework.aop.advice;
 
-import org.aspectj.lang.ProceedingJoinPoint;
 import org.tenonframework.context.AppContextHolder;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.ioc.bind.ClassPathScanner;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -21,10 +22,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Registry of annotation advices used by {@link AnnotationDrivenAspect}.
+ * Registry of annotation advices used by {@link AnnotationAdviceInterceptor}.
  *
- * <p>Advices are discovered lazily from the Tenon container and from {@link ServiceLoader}.
- * Registration is idempotent and thread safe.</p>
+ * <p>Advices are discovered from explicitly registered instances, the classpath, Tenon
+ * components and {@link ServiceLoader}. Registration is idempotent and thread safe.</p>
  *
  * @author Tang
  */
@@ -36,25 +37,24 @@ public final class AnnotationAdviceRegistry {
             new ConcurrentHashMap<>();
     private static final Set<AnnotationAdvice<?>> REGISTERED =
             Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private static final Set<Class<?>> REGISTERED_TYPES =
+            Collections.newSetFromMap(new ConcurrentHashMap<>());
     private static final AtomicLong VERSION = new AtomicLong();
     private static final AtomicBoolean SERVICE_LOADED = new AtomicBoolean();
     private static final AtomicBoolean CONTEXT_SCANNED = new AtomicBoolean();
 
-    /**
-     * Creates a new AnnotationAdviceRegistry.
-     */
     private AnnotationAdviceRegistry() {
     }
 
     /**
-     * Registers an advice. Duplicate registrations are ignored.
+     * Registers an advice. Duplicate registrations of the same instance or class are ignored.
      * @param advice the advice
      */
     public static void register(AnnotationAdvice<?> advice) {
         if (advice == null || advice.annotationType() == null) {
             throw new IllegalArgumentException("Advice and its annotation type must not be null");
         }
-        if (REGISTERED.add(advice)) {
+        if (REGISTERED.add(advice) && REGISTERED_TYPES.add(advice.getClass())) {
             ADVICES.computeIfAbsent(advice.annotationType(), key -> new CopyOnWriteArrayList<>()).add(advice);
             VERSION.incrementAndGet();
         }
@@ -68,6 +68,7 @@ public final class AnnotationAdviceRegistry {
         if (advice == null || !REGISTERED.remove(advice)) {
             return;
         }
+        REGISTERED_TYPES.remove(advice.getClass());
         CopyOnWriteArrayList<AnnotationAdvice<?>> list = ADVICES.get(advice.annotationType());
         if (list != null) {
             list.remove(advice);
@@ -84,6 +85,7 @@ public final class AnnotationAdviceRegistry {
     public static void clear() {
         ADVICES.clear();
         REGISTERED.clear();
+        REGISTERED_TYPES.clear();
         VERSION.incrementAndGet();
     }
 
@@ -93,6 +95,33 @@ public final class AnnotationAdviceRegistry {
      */
     public static long version() {
         return VERSION.get();
+    }
+
+    /**
+     * Returns all annotation types that currently have a registered advice.
+     * @return the annotation types
+     */
+    public static Set<Class<? extends Annotation>> annotationTypes() {
+        discover();
+        return Collections.unmodifiableSet(new LinkedHashSet<>(ADVICES.keySet()));
+    }
+
+    /**
+     * Checks whether any registered advice matches the given class.
+     * @param type the class
+     * @return {@code true} when at least one advice matches
+     */
+    public static boolean hasAdvice(Class<?> type) {
+        if (type == null) {
+            return false;
+        }
+        discover();
+        for (Annotation annotation : collectTypeAnnotations(type)) {
+            if (ADVICES.containsKey(annotation.annotationType())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -137,6 +166,30 @@ public final class AnnotationAdviceRegistry {
     }
 
     /**
+     * Discovers and registers advice implementations from the supplied base packages.
+     * @param basePackages the basePackages
+     */
+    public static void discoverFromPackages(String... basePackages) {
+        if (basePackages == null || basePackages.length == 0) {
+            return;
+        }
+        for (Class<?> type : new ClassPathScanner().scanClasses(basePackages)) {
+            if (!AnnotationAdvice.class.isAssignableFrom(type)
+                    || type.isInterface()
+                    || Modifier.isAbstract(type.getModifiers())) {
+                continue;
+            }
+            try {
+                Object instance = type.getDeclaredConstructor().newInstance();
+                register((AnnotationAdvice<?>) instance);
+            } catch (ReflectiveOperationException | LinkageError e) {
+                LOG.warn("Cannot instantiate annotation advice '" + type.getName()
+                        + "'; use a public no-argument constructor", e);
+            }
+        }
+    }
+
+    /**
      * Casts an advice to the raw invocation type.
      * @param advice the advice
      * @return the cast advice
@@ -147,7 +200,7 @@ public final class AnnotationAdviceRegistry {
     }
 
     /**
-     * Collects annotations declared on the method and on the target class.
+     * Collects annotations declared on the method, the resolved target method and the target class.
      * @param method the method
      * @param targetClass the target class
      * @return the annotations
@@ -159,8 +212,35 @@ public final class AnnotationAdviceRegistry {
         if (targetMethod != null && !targetMethod.equals(method)) {
             Collections.addAll(found, targetMethod.getAnnotations());
         }
-        Collections.addAll(found, targetClass.getAnnotations());
+        found.addAll(collectTypeAnnotations(targetClass));
         return new ArrayList<>(found);
+    }
+
+    /**
+     * Collects annotations from the class and all implemented interfaces.
+     * @param type the type
+     * @return the annotations
+     */
+    private static Set<Annotation> collectTypeAnnotations(Class<?> type) {
+        Set<Annotation> found = new LinkedHashSet<>();
+        for (Class<?> current = type; current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            Collections.addAll(found, current.getAnnotations());
+            collectInterfaceAnnotations(current, found);
+        }
+        return found;
+    }
+
+    /**
+     * Recursively collects interface annotations.
+     * @param type the type
+     * @param found the result set
+     */
+    private static void collectInterfaceAnnotations(Class<?> type, Set<Annotation> found) {
+        for (Class<?> iface : type.getInterfaces()) {
+            Collections.addAll(found, iface.getAnnotations());
+            collectInterfaceAnnotations(iface, found);
+        }
     }
 
     /**
@@ -214,12 +294,6 @@ public final class AnnotationAdviceRegistry {
         private final Annotation annotation;
         private final int order;
 
-        /**
-         * Creates a new AdviceInvocation.
-         * @param advice the advice
-         * @param annotation the annotation
-         * @param order the order
-         */
         private AdviceInvocation(AnnotationAdvice<Annotation> advice, Annotation annotation, int order) {
             this.advice = advice;
             this.annotation = annotation;
@@ -228,20 +302,20 @@ public final class AnnotationAdviceRegistry {
 
         /**
          * Returns the execution order.
-         * @return the order
+         * @return the result
          */
         public int order() {
             return order;
         }
 
         /**
-         * Invokes the advice around the given join point.
-         * @param joinPoint the join point
+         * Invokes the advice around the given invocation.
+         * @param invocation the invocation
          * @return the result
          * @throws Throwable when the advice or target method fails
          */
-        public Object invoke(ProceedingJoinPoint joinPoint) throws Throwable {
-            return advice.around(joinPoint, annotation);
+        public Object invoke(Invocation invocation) throws Throwable {
+            return advice.around(invocation, annotation);
         }
     }
 }

@@ -14,10 +14,15 @@ import org.tenonframework.context.event.ApplicationEventMulticaster;
 import org.tenonframework.core.tool.PlaceholderResolver;
 import org.tenonframework.ioc.bind.GuiceBeanFactory;
 import org.tenonframework.ioc.bind.TenonModule;
+import org.tenonframework.ioc.bind.TenonModuleProvider;
 import org.tenonframework.test.mark.TenonTest;
 import org.tenonframework.test.mock.MockModule;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
+import java.util.ServiceLoader;
 import java.util.Set;
 
 /**
@@ -73,7 +78,13 @@ public final class TenonTestContext {
                 bind(AppConfig.class).toInstance(config);
             }
         };
-        Module real = Modules.combine(new TenonModule(properties, basePackages), configModule);
+        List<Module> modules = new ArrayList<>();
+        modules.add(new TenonModule(properties, basePackages));
+        modules.add(configModule);
+        for (TenonModuleProvider provider : discoverModuleProviders()) {
+            modules.add(provider.getModule(basePackages));
+        }
+        Module real = Modules.combine(modules.toArray(new Module[0]));
         Set<Class<?>> stubs = MockModule.collectStubTypes(testClass);
         Module effective = stubs.isEmpty() ? real : MockModule.overrideWith(real, stubs);
         return Guice.createInjector(effective);
@@ -107,6 +118,19 @@ public final class TenonTestContext {
      */
     public static AppContext create(Class<?> testClass, String... packages) {
         return createContext(createInjector(testClass, packages));
+    }
+
+    /**
+     * Discovers optional Guice module providers through the Tenon SPI.
+     * @return the sorted providers
+     */
+    private static List<TenonModuleProvider> discoverModuleProviders() {
+        List<TenonModuleProvider> providers = new ArrayList<>();
+        for (TenonModuleProvider provider : ServiceLoader.load(TenonModuleProvider.class)) {
+            providers.add(provider);
+        }
+        providers.sort(Comparator.comparingInt(TenonModuleProvider::order));
+        return providers;
     }
 
     private static String[] resolvePackages(Class<?> testClass, String[] packages) {

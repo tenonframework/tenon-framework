@@ -2,7 +2,7 @@
 
 ## 基本介绍
 
-一个基于 Guice、AspectJ 编译期织入与 Netty 4 的轻量级 Java 应用框架，提供 JAX-RS 风格路由、IOC 容器、AOP、多数据源 MyBatis 整合和内嵌 HTTP 服务，不依赖 Spring。
+一个基于 Guice 与 Netty 4 的轻量级 Java 应用框架，提供 JAX-RS 风格路由、IOC 容器、基于 Guice 的 AOP、多数据源 MyBatis 整合和内嵌 HTTP 服务，不依赖 Spring。
 
 - Java 17 编译基线，Java 25 运行，可选虚拟线程
 - 通过单一 `config.yml` 启动应用
@@ -18,7 +18,7 @@
 | tenon-log-logback | `org.tenonframework.log` | Logback 后端：YAML 驱动的日志级别与滚动文件 |
 | tenon-ioc | `org.tenonframework.ioc` | Guice IOC：构件扫描、作用域、生命周期 |
 | tenon-context | `org.tenonframework.context` | AppContext、事件、环境、i18n |
-| tenon-aop | `org.tenonframework.aop` | AspectJ CTW：事务、日志、权限、自定义 advice |
+| tenon-aop | `org.tenonframework.aop` | Guice AOP：事务、日志、权限、自定义 advice |
 | tenon-data-mybatis | `org.tenonframework.data.mybatis` | HikariCP 数据源、SqlSessionFactory、Mapper Bean、事务 |
 | tenon-web | `org.tenonframework.web` | JAX-RS 风格 MVC on Netty 4，Request / Response / Context 绑定 |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG 整合、Stub、HTTP 测试服务 |
@@ -72,7 +72,7 @@ public class UserController {
 
 `Context` 通过 `request()` 与 `response()` 暴露当前请求和响应。拦截器实现 `beforeHandle`、`afterHandle`、`finalProcess`，按 `order()` 排序执行。
 
-主要注解：`@Component`、`@Config`、`@Bean`、`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`、`@Value`、`@Init`、`@Destroy`（ioc.mark）；`@Controller`（web.mark）；`@Transactional`、`@RequiresRole`、`@Loggable`、`@Order`、`@Wirable`（aop.mark）；JAX-RS 2.1 路由与参数注解；JSR-330 `@Inject`。
+主要注解：`@Component`、`@Config`、`@Bean`、`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`、`@Value`、`@Init`、`@Destroy`（ioc.mark）；`@Controller`（web.mark）；`@Transactional`、`@RequiresRole`、`@Loggable`、`@Order`（aop.mark）；JAX-RS 2.1 路由与参数注解；JSR-330 `@Inject`。
 
 ### 工厂 Bean
 
@@ -145,7 +145,7 @@ main 方法参数支持 `--key=value`、`--key value`、`-Dkey=value`、`-Dkey v
 
 ### AOP 与数据访问
 
-AOP 使用 AspectJ 编译期织入，运行时无需 `-javaagent`。为任意运行时注解注册 `AnnotationAdvice` 组件即可将其作为切点；内置切面使用固定切点。
+AOP 使用 Guice 方法拦截，无需字节码织入器或 `-javaagent`。为任意运行时注解注册 `AnnotationAdvice` 组件即可将其作为切点。拦截仅作用于 Guice 管理的 Bean 及 public/protected 非 final 实例方法，类内部自调用不会触发拦截。
 
 数据源在 `config.yml` 顶层 `datasource` 节点下按名称配置，每个数据源拥有独立的 HikariCP 连接池、MyBatis 配置与 Mapper 包。Mapper Bean 按所属 Mapper 包路由，`@Transactional` 使用当前 Mapper 所属的数据源。
 

@@ -39,8 +39,8 @@ public final class ResourceScanner {
         RouteTrie trie = new RouteTrie();
         // Scan container-managed beans annotated with JAX-RS @Path.
         for (Object bean : appContext.getBeansOfType(Object.class)) {
-            Class<?> clazz = bean.getClass();
-            if (!clazz.isAnnotationPresent(Path.class)) {
+            Class<?> clazz = resolveResourceClass(bean.getClass());
+            if (clazz == null) {
                 continue;
             }
             String root = clazz.getAnnotation(Path.class).value();
@@ -59,6 +59,23 @@ public final class ResourceScanner {
             }
         }
         return trie;
+    }
+
+    /**
+     * Finds the original resource class in the hierarchy. Guice AOP may return a generated
+     * subclass proxy that does not inherit the non-inherited {@code @Path} annotation.
+     * @param type the runtime bean class
+     * @return the resource class, or {@code null} when no {@code @Path} is present
+     */
+    private Class<?> resolveResourceClass(Class<?> type) {
+        for (Class<?> current = type;
+             current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            if (current.isAnnotationPresent(Path.class)) {
+                return current;
+            }
+        }
+        return null;
     }
 
     /**

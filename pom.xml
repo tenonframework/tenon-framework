@@ -10,7 +10,7 @@
     <packaging>pom</packaging>
 
     <name>Tenon Framework Parent</name>
-    <description>Tenon - a lightweight application framework based on Guice, AspectJ and Netty</description>
+    <description>Tenon - a lightweight application framework based on Guice and Netty</description>
 
     <modules>
         <module>tenon-core</module>
@@ -35,9 +35,6 @@
 
         <!-- Dependency version baseline -->
         <guice.version>7.0.0</guice.version>
-        <!-- Java 25 runtime support: AspectJ 1.9.25+ and plugin 1.16+. -->
-        <aspectj.version>1.9.25.1</aspectj.version>
-        <aspectj.plugin.version>1.16.1</aspectj.plugin.version>
         <netty.version>4.2.22.Final</netty.version>
         <jackson.version>2.17.2</jackson.version>
         <jaxrs.version>2.1.1</jaxrs.version>
@@ -108,11 +105,6 @@
                 <groupId>com.google.inject</groupId>
                 <artifactId>guice</artifactId>
                 <version>${guice.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.aspectj</groupId>
-                <artifactId>aspectjrt</artifactId>
-                <version>${aspectj.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.netty</groupId>
@@ -208,37 +200,6 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.2.5</version>
-                </plugin>
-                <!-- Compile-time weaving (CTW): ajc compiles and weaves aspects at build time. -->
-                <plugin>
-                    <groupId>org.codehaus.mojo</groupId>
-                    <artifactId>aspectj-maven-plugin</artifactId>
-                    <version>${aspectj.plugin.version}</version>
-                    <configuration>
-                        <source>17</source>
-                        <target>17</target>
-                        <complianceLevel>17</complianceLevel>
-                        <encoding>UTF-8</encoding>
-                        <showWeaveInfo>false</showWeaveInfo>
-                        <verbose>false</verbose>
-                        <Xlint>ignore</Xlint>
-                    </configuration>
-                    <dependencies>
-                        <!-- Override the plugin's default (1.9.7) so modern JDKs and Java 17 bytecode are supported. -->
-                        <dependency>
-                            <groupId>org.aspectj</groupId>
-                            <artifactId>aspectjtools</artifactId>
-                            <version>${aspectj.version}</version>
-                        </dependency>
-                    </dependencies>
-                    <executions>
-                        <execution>
-                            <goals>
-                                <goal>compile</goal>
-                                <goal>test-compile</goal>
-                            </goals>
-                        </execution>
-                    </executions>
                 </plugin>
             </plugins>
         </pluginManagement>

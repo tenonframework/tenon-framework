@@ -2,7 +2,7 @@
 
 ## Overview
 
-Tenon is a lightweight Java application framework built on Guice, AspectJ compile-time weaving and Netty 4. It provides JAX-RS style routing, a small IOC container, AOP, multi-datasource MyBatis integration and an embedded HTTP server. It does not depend on Spring.
+Tenon is a lightweight Java application framework built on Guice and Netty 4. It provides JAX-RS style routing, a small IOC container, Guice-based AOP, multi-datasource MyBatis integration and an embedded HTTP server. It does not depend on Spring.
 
 - Java 17 compile baseline, Java 25 runtime, optional virtual threads
 - Application bootstrap from a single `config.yml`
@@ -18,7 +18,7 @@ Tenon is a lightweight Java application framework built on Guice, AspectJ compil
 | tenon-log-logback | `org.tenonframework.log` | Logback backend with YAML-driven levels and rolling appenders |
 | tenon-ioc | `org.tenonframework.ioc` | Guice-based IOC: component scanning, scopes, lifecycle |
 | tenon-context | `org.tenonframework.context` | AppContext, events, environment, i18n |
-| tenon-aop | `org.tenonframework.aop` | AspectJ CTW: transactions, logging, security, custom advice |
+| tenon-aop | `org.tenonframework.aop` | Guice AOP: transactions, logging, security, custom advice |
 | tenon-data-mybatis | `org.tenonframework.data.mybatis` | HikariCP datasources, SqlSessionFactory, mapper beans, transactions |
 | tenon-web | `org.tenonframework.web` | JAX-RS style MVC on Netty 4, Request / Response / Context binding |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG integration, stubs, HTTP test server |
@@ -72,7 +72,7 @@ public class UserController {
 
 `Context` exposes `request()` and `response()`. Interceptors implement `beforeHandle`, `afterHandle` and `finalProcess`, ordered by `order()`.
 
-Key annotations: `@Component`, `@Config`, `@Bean`, `@ConditionalOnProperty`, `@ConditionalOnBean`, `@ConditionalOnMissingBean`, `@ConditionalOnExpression`, `@Value`, `@Init`, `@Destroy` (ioc.mark); `@Controller` (web.mark); `@Transactional`, `@RequiresRole`, `@Loggable`, `@Order`, `@Wirable` (aop.mark); JAX-RS 2.1 route and parameter annotations; JSR-330 `@Inject`.
+Key annotations: `@Component`, `@Config`, `@Bean`, `@ConditionalOnProperty`, `@ConditionalOnBean`, `@ConditionalOnMissingBean`, `@ConditionalOnExpression`, `@Value`, `@Init`, `@Destroy` (ioc.mark); `@Controller` (web.mark); `@Transactional`, `@RequiresRole`, `@Loggable`, `@Order` (aop.mark); JAX-RS 2.1 route and parameter annotations; JSR-330 `@Inject`.
 
 ### Factory beans
 
@@ -145,7 +145,7 @@ Main arguments accept `--key=value`, `--key value`, `-Dkey=value`, `-Dkey value`
 
 ### AOP and data access
 
-AOP uses AspectJ compile-time weaving; no runtime `-javaagent` is needed. Any runtime-retained annotation can become a pointcut by registering an `AnnotationAdvice` implementation as a component. Built-in aspects use fixed pointcuts.
+AOP uses Guice method interception; no bytecode weaver or `-javaagent` is needed. Any runtime-retained annotation can become a pointcut by registering an `AnnotationAdvice` implementation as a component. Interception applies to Guice-managed beans and public/protected non-final instance methods; self-invocation is not intercepted.
 
 Datasources are named under the root `datasource` section. Each datasource has its own HikariCP pool, MyBatis configuration and mapper packages. Mapper beans are routed by their mapper package; `@Transactional` uses the owning datasource of the mapper being called.
 
