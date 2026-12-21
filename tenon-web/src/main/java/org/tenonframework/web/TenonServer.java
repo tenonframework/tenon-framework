@@ -1,6 +1,8 @@
 package org.tenonframework.web;
 
 import io.netty.bootstrap.ServerBootstrap;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
@@ -19,12 +21,14 @@ import org.tenonframework.web.route.RouteTrie;
 import org.tenonframework.context.AppContext;
 
 import java.lang.reflect.Method;
+import java.net.InetSocketAddress;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -41,6 +45,12 @@ public final class TenonServer {
     private final int bizThreads;
     private final boolean virtualThreads;
     private final MultipartConfig multipartConfig;
+
+    private final AtomicBoolean shutdownHookRegistered = new AtomicBoolean();
+    private volatile Channel serverChannel;
+    private volatile EventLoopGroup boss;
+    private volatile EventLoopGroup worker;
+    private volatile ExecutorService businessPool;
 
     /**
      * Creates a new TenonServer with default multipart settings.
@@ -142,14 +152,30 @@ public final class TenonServer {
     }
 
     /**
-     * Starts the HTTP server and blocks until the channel group closes.
-     * @throws InterruptedException if the operation fails
+     * Starts the HTTP server and blocks until the server channel closes.
+     * @throws InterruptedException if the wait is interrupted
      */
     public void start() throws InterruptedException {
+        startAsync();
+        try {
+            serverChannel.closeFuture().sync();
+        } finally {
+            stop();
+        }
+    }
+
+    /**
+     * Starts the HTTP server without blocking the caller.
+     * @return the bound server channel
+     */
+    public synchronized Channel startAsync() {
+        if (serverChannel != null) {
+            return serverChannel;
+        }
         RouteTrie routes = new ResourceScanner(appContext).buildRoutes();
         List<Interceptor> interceptors = appContext.getBeansOfType(Interceptor.class);
         interceptors.sort(Comparator.comparingInt(Interceptor::order));
-        ExecutorService businessPool = createBusinessPool();
+        ExecutorService pool = createBusinessPool();
         Semaphore concurrencyLimiter = virtualThreads ? new Semaphore(bizThreads, true) : null;
         int maxRequestSize = (int) Math.min(multipartConfig.getMaxRequestSize(), Integer.MAX_VALUE);
         LOG.info("Business executor: " + (virtualThreads
@@ -157,11 +183,14 @@ public final class TenonServer {
                 : "fixed pool (" + bizThreads + " threads)"));
         LOG.info("Multipart settings: " + multipartConfig);
 
-        EventLoopGroup boss = new NioEventLoopGroup(1);
-        EventLoopGroup worker = new NioEventLoopGroup();
+        EventLoopGroup bossGroup = new NioEventLoopGroup(1);
+        EventLoopGroup workerGroup = new NioEventLoopGroup();
+        businessPool = pool;
+        boss = bossGroup;
+        worker = workerGroup;
         try {
             ServerBootstrap bootstrap = new ServerBootstrap();
-            bootstrap.group(boss, worker)
+            bootstrap.group(bossGroup, workerGroup)
                     .channel(NioServerSocketChannel.class)
                     .option(ChannelOption.SO_BACKLOG, 1024)
                     .childOption(ChannelOption.SO_KEEPALIVE, true)
@@ -175,19 +204,54 @@ public final class TenonServer {
                             ch.pipeline()
                                     .addLast(new HttpServerCodec())
                                     .addLast(new HttpObjectAggregator(maxRequestSize))
-                                    .addLast(new HttpHandler(routes, businessPool, interceptors,
+                                    .addLast(new HttpHandler(routes, pool, interceptors,
                                             multipartConfig, concurrencyLimiter));
                         }
                     });
-            bootstrap.bind(port).sync();
-            LOG.info("Tenon server started on port " + port);
-        } finally {
-            // Shutdown hook releases the thread pools when the JVM exits.
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                businessPool.shutdown();
-                boss.shutdownGracefully();
-                worker.shutdownGracefully();
-            }));
+            ChannelFuture future = bootstrap.bind(port).syncUninterruptibly();
+            serverChannel = future.channel();
+            LOG.info("Tenon server started on port " + boundPort());
+            if (shutdownHookRegistered.compareAndSet(false, true)) {
+                Runtime.getRuntime().addShutdownHook(new Thread(this::stop, "tenon-server-shutdown"));
+            }
+            return serverChannel;
+        } catch (RuntimeException e) {
+            stop();
+            throw e;
+        }
+    }
+
+    /**
+     * Returns the port the server is actually bound to. Useful when port {@code 0} is requested.
+     * @return the bound port, or the configured port when the server is not running
+     */
+    public int boundPort() {
+        if (serverChannel == null) {
+            return port;
+        }
+        InetSocketAddress address = (InetSocketAddress) serverChannel.localAddress();
+        return address == null ? port : address.getPort();
+    }
+
+    /**
+     * Stops the server and releases all Netty and business thread pools.
+     */
+    public synchronized void stop() {
+        if (serverChannel != null) {
+            serverChannel.close().syncUninterruptibly();
+            serverChannel = null;
+        }
+        if (businessPool != null) {
+            businessPool.shutdownNow();
+            businessPool = null;
+        }
+        if (boss != null) {
+            boss.shutdownGracefully().syncUninterruptibly();
+            boss = null;
+        }
+        if (worker != null) {
+            worker.shutdownGracefully().syncUninterruptibly();
+            worker = null;
         }
     }
 }

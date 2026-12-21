@@ -2,8 +2,10 @@ package org.tenonframework.core.tool;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -20,9 +22,10 @@ import java.util.Set;
  * no default is declared, the original placeholder text is preserved.</p>
  *
  * <p>{@link #resolveConfig(Map)} additionally applies implicit same-name overrides: every scalar
- * leaf in the configuration map can be replaced by a command line argument, system property or
- * environment variable using its dotted path, with dots and dashes normalized to underscores for
- * command line and environment variable names. Command line values have the highest priority.</p>
+ * leaf in the configuration map can be replaced by an explicit override property, command line
+ * argument, system property or environment variable using its dotted path, with dots and dashes
+ * normalized to underscores for command line and environment variable names. Explicit override
+ * properties have the highest priority, followed by command line values.</p>
  *
  * @author Tang
  */
@@ -46,6 +49,9 @@ public final class PlaceholderResolver {
 
     private static volatile Map<String, String> commandLine = Collections.emptyMap();
     private static volatile Map<String, String> commandLineNormalized = Collections.emptyMap();
+    private static volatile PropertySource overrideSource = PropertySource.EMPTY;
+    private static final ThreadLocal<Deque<PropertySource>> OVERRIDE_STACK =
+            ThreadLocal.withInitial(ArrayDeque::new);
 
     /**
      * Prevents instantiation of this utility class.
@@ -54,68 +60,78 @@ public final class PlaceholderResolver {
     }
 
     /**
-     * Parses and registers main method arguments as the highest-priority property source.
+     * Parses and registers main method arguments as a high-priority property source.
      * Supported forms are {@code --key=value}, {@code --key value}, {@code -Dkey=value},
      * {@code -Dkey value} and {@code key=value}. A key without a value is treated as {@code true}.
      * @param args the main method arguments, may be {@code null}
      */
     public static synchronized void setCommandLineArguments(String[] args) {
+        ParsedArguments parsed = parseArguments(args);
+        commandLine = Collections.unmodifiableMap(new LinkedHashMap<>(parsed.values));
+        commandLineNormalized = Collections.unmodifiableMap(new LinkedHashMap<>(parsed.normalized));
+    }
+
+    /**
+     * Registers explicit override properties as the highest-priority property source.
+     * The supported forms are identical to main method arguments, so {@code key=value} is
+     * recommended for annotations. A key without a value is treated as {@code true}.
+     * @param properties the properties, may be {@code null}
+     */
+    public static synchronized void setOverrideProperties(String... properties) {
+        setOverrideProperties(parseArguments(properties));
+    }
+
+    /**
+     * Registers explicit override properties from a map as the highest-priority property source.
+     * @param properties the properties, may be {@code null}
+     */
+    public static synchronized void setOverrideProperties(Map<String, String> properties) {
         Map<String, String> raw = new LinkedHashMap<>();
         Map<String, String> normalized = new LinkedHashMap<>();
-        if (args != null) {
-            for (int i = 0; i < args.length; i++) {
-                String arg = args[i];
-                if (arg == null || arg.trim().isEmpty()) {
-                    continue;
-                }
-                String key = null;
-                String value = null;
-                if (arg.startsWith("--")) {
-                    String body = arg.substring(2);
-                    int equals = body.indexOf('=');
-                    if (equals >= 0) {
-                        key = body.substring(0, equals);
-                        value = body.substring(equals + 1);
-                    } else {
-                        key = body;
-                        value = nextArgumentValue(args, i);
-                        if (value != null) {
-                            i++;
-                        }
-                    }
-                } else if (arg.startsWith("-D")) {
-                    String body = arg.substring(2);
-                    int equals = body.indexOf('=');
-                    if (equals >= 0) {
-                        key = body.substring(0, equals);
-                        value = body.substring(equals + 1);
-                    } else {
-                        key = body;
-                        value = nextArgumentValue(args, i);
-                        if (value != null) {
-                            i++;
-                        }
-                    }
-                } else {
-                    int equals = arg.indexOf('=');
-                    if (equals > 0) {
-                        key = arg.substring(0, equals);
-                        value = arg.substring(equals + 1);
-                    }
-                }
+        if (properties != null) {
+            for (Map.Entry<String, String> entry : properties.entrySet()) {
+                String key = entry.getKey();
                 if (key == null || key.trim().isEmpty()) {
                     continue;
                 }
                 key = key.trim();
-                if (value == null) {
-                    value = "true";
-                }
+                String value = entry.getValue() == null ? "true" : entry.getValue();
                 raw.put(key, value);
                 normalized.put(normalizeKey(key), value);
             }
         }
-        commandLine = Collections.unmodifiableMap(raw);
-        commandLineNormalized = Collections.unmodifiableMap(normalized);
+        pushOverride(new PropertySource(
+                Collections.unmodifiableMap(raw), Collections.unmodifiableMap(normalized)));
+    }
+
+    /**
+     * Restores the override property source that was active before the last registration.
+     */
+    public static synchronized void clearOverrideProperties() {
+        Deque<PropertySource> stack = OVERRIDE_STACK.get();
+        overrideSource = stack.isEmpty() ? PropertySource.EMPTY : stack.pop();
+        if (stack.isEmpty()) {
+            OVERRIDE_STACK.remove();
+        }
+    }
+
+    /**
+     * Returns the currently registered explicit override properties.
+     * @return an unmodifiable map of override values
+     */
+    public static Map<String, String> getOverrideProperties() {
+        return overrideSource.values;
+    }
+
+    private static synchronized void setOverrideProperties(ParsedArguments parsed) {
+        pushOverride(new PropertySource(
+                Collections.unmodifiableMap(new LinkedHashMap<>(parsed.values)),
+                Collections.unmodifiableMap(new LinkedHashMap<>(parsed.normalized))));
+    }
+
+    private static void pushOverride(PropertySource source) {
+        OVERRIDE_STACK.get().push(overrideSource);
+        overrideSource = source;
     }
 
     /**
@@ -198,7 +214,17 @@ public final class PlaceholderResolver {
         }
         String normalizedKey = normalizeKey(key);
 
-        String value = commandLine.get(key);
+        PropertySource override = overrideSource;
+        String value = override.values.get(key);
+        if (value != null) {
+            return value;
+        }
+        value = override.normalized.get(normalizedKey);
+        if (value != null) {
+            return value;
+        }
+
+        value = commandLine.get(key);
         if (value != null) {
             return value;
         }
@@ -276,6 +302,64 @@ public final class PlaceholderResolver {
             return null;
         }
         return key.replace('.', '_').replace('-', '_').toUpperCase(Locale.ROOT);
+    }
+
+    private static ParsedArguments parseArguments(String[] args) {
+        Map<String, String> raw = new LinkedHashMap<>();
+        Map<String, String> normalized = new LinkedHashMap<>();
+        if (args != null) {
+            for (int i = 0; i < args.length; i++) {
+                String arg = args[i];
+                if (arg == null || arg.trim().isEmpty()) {
+                    continue;
+                }
+                String key = null;
+                String value = null;
+                if (arg.startsWith("--")) {
+                    String body = arg.substring(2);
+                    int equals = body.indexOf('=');
+                    if (equals >= 0) {
+                        key = body.substring(0, equals);
+                        value = body.substring(equals + 1);
+                    } else {
+                        key = body;
+                        value = nextArgumentValue(args, i);
+                        if (value != null) {
+                            i++;
+                        }
+                    }
+                } else if (arg.startsWith("-D")) {
+                    String body = arg.substring(2);
+                    int equals = body.indexOf('=');
+                    if (equals >= 0) {
+                        key = body.substring(0, equals);
+                        value = body.substring(equals + 1);
+                    } else {
+                        key = body;
+                        value = nextArgumentValue(args, i);
+                        if (value != null) {
+                            i++;
+                        }
+                    }
+                } else {
+                    int equals = arg.indexOf('=');
+                    if (equals > 0) {
+                        key = arg.substring(0, equals);
+                        value = arg.substring(equals + 1);
+                    }
+                }
+                if (key == null || key.trim().isEmpty()) {
+                    continue;
+                }
+                key = key.trim();
+                if (value == null) {
+                    value = "true";
+                }
+                raw.put(key, value);
+                normalized.put(normalizeKey(key), value);
+            }
+        }
+        return new ParsedArguments(raw, normalized);
     }
 
     private static String nextArgumentValue(String[] args, int index) {
@@ -485,6 +569,37 @@ public final class PlaceholderResolver {
             } else {
                 result.put(key, item == null ? "" : String.valueOf(item));
             }
+        }
+    }
+
+    /**
+     * Holds a pair of property maps keyed by original and normalized names.
+     */
+    private static final class PropertySource {
+
+        private static final PropertySource EMPTY = new PropertySource(
+                Collections.emptyMap(), Collections.emptyMap());
+
+        private final Map<String, String> values;
+        private final Map<String, String> normalized;
+
+        private PropertySource(Map<String, String> values, Map<String, String> normalized) {
+            this.values = values;
+            this.normalized = normalized;
+        }
+    }
+
+    /**
+     * Holds the result of parsing command-line style arguments.
+     */
+    private static final class ParsedArguments {
+
+        private final Map<String, String> values;
+        private final Map<String, String> normalized;
+
+        private ParsedArguments(Map<String, String> values, Map<String, String> normalized) {
+            this.values = values;
+            this.normalized = normalized;
         }
     }
 }

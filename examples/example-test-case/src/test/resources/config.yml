@@ -1,0 +1,74 @@
+# Shared configuration for all example regression tests. Values may be overridden per test class
+# with @TenonTest(properties = ...).
+app:
+  name: example-mvc
+  port: 8080
+  env: dev
+  biz-threads: 200
+  virtual-threads: false
+
+web:
+  multipart:
+    enabled: true
+    max-file-size: 1MB
+    max-request-size: 10MB
+    file-size-threshold: 0
+    location: /tmp/tenon-upload
+
+logging:
+  logger:
+    "root":
+      level: INFO
+  appender:
+    console:
+      enable: true
+      level: INFO
+    file:
+      enable: false
+      name: "logs/${app.name}"
+      level: INFO
+      extension: ".log"
+      maxFileSize: "10MB"
+      maxHistory: "7"
+
+datasource:
+  db1:
+    main: true
+    driver: org.h2.Driver
+    url: "jdbc:h2:mem:tenon_db1;DB_CLOSE_DELAY=-1;INIT=CREATE TABLE IF NOT EXISTS users(id BIGINT PRIMARY KEY, name VARCHAR(100))"
+    username: sa
+    password: ""
+    pool-name: tenon-db1-pool
+    maximum-pool-size: 10
+    minimum-idle: 2
+    mybatis:
+      enabled: true
+      map-underscore-to-camel-case: true
+      mapper-packages:
+        - com.example.data.mapper
+  db2:
+    driver: org.h2.Driver
+    url: "jdbc:h2:mem:tenon_db2;DB_CLOSE_DELAY=-1;INIT=CREATE TABLE IF NOT EXISTS orders(id BIGINT PRIMARY KEY, user_id BIGINT, amount DECIMAL(10,2), status VARCHAR(30))"
+    username: sa
+    password: ""
+    pool-name: tenon-db2-pool
+    maximum-pool-size: 5
+    minimum-idle: 1
+    mybatis:
+      enabled: true
+      map-underscore-to-camel-case: true
+      mapper-packages:
+        - com.example.data.mapper2
+  db3:
+    driver: com.mysql.cj.jdbc.Driver
+    url: "jdbc:mysql://127.0.0.1:3306/tenon?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
+    username: root
+    password: "12345678"
+    pool-name: tenon-db3-mysql-pool
+    maximum-pool-size: 5
+    minimum-idle: 1
+    mybatis:
+      enabled: true
+      map-underscore-to-camel-case: true
+      mapper-packages:
+        - com.example.data.mapper3

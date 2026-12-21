@@ -7,6 +7,7 @@ import org.tenonframework.ioc.mark.Component;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.JarURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +16,8 @@ import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 
 /**
  * Classpath scanner that discovers components within configured base packages.
@@ -64,19 +67,50 @@ public class ClassPathScanner {
             Enumeration<URL> urls = cl.getResources(path);
             while (urls.hasMoreElements()) {
                 URL url = urls.nextElement();
-                if (!"file".equals(url.getProtocol())) {
-                    LOG.debug("Skip non-file resource: " + url);
-                    continue;
-                }
-                File dir = new File(URLDecoder.decode(url.getFile(), StandardCharsets.UTF_8));
-                if (dir.isDirectory()) {
-                    collectClasses(dir, basePackage, classes);
+                if ("file".equals(url.getProtocol())) {
+                    File dir = new File(URLDecoder.decode(url.getFile(), StandardCharsets.UTF_8));
+                    if (dir.isDirectory()) {
+                        collectClasses(dir, basePackage, classes);
+                    }
+                } else if ("jar".equals(url.getProtocol())) {
+                    collectJarClasses(url, path, classes);
+                } else {
+                    LOG.debug("Skip unsupported resource: " + url);
                 }
             }
         } catch (IOException e) {
             LOG.error("Failed to scan package: " + basePackage, e);
         }
         return classes;
+    }
+
+    /**
+     * Collects classes from a jar resource on the classpath.
+     * @param url the jar resource URL
+     * @param path the package path inside the jar
+     * @param classes the classes
+     */
+    private void collectJarClasses(URL url, String path, Set<Class<?>> classes) {
+        try {
+            JarURLConnection connection = (JarURLConnection) url.openConnection();
+            connection.setUseCaches(false);
+            try (JarFile jar = connection.getJarFile()) {
+                String prefix = path.isEmpty() ? "" : path + "/";
+                Enumeration<JarEntry> entries = jar.entries();
+                while (entries.hasMoreElements()) {
+                    JarEntry entry = entries.nextElement();
+                    String name = entry.getName();
+                    if (entry.isDirectory() || !name.startsWith(prefix)
+                            || !name.endsWith(".class")) {
+                        continue;
+                    }
+                    String className = name.substring(0, name.length() - 6).replace('/', '.');
+                    loadClass(className, classes);
+                }
+            }
+        } catch (IOException e) {
+            LOG.error("Failed to scan jar resource: " + url, e);
+        }
     }
 
     /**

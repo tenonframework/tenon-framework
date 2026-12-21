@@ -21,4 +21,13 @@ public @interface TenonTest {
      * @return the result
      */
     String[] basePackages() default {};
+
+    /**
+     * Returns explicit configuration overrides applied while the test context is active.
+     * Entries use the {@code key=value} form and follow the same rules as main method arguments.
+     * Values override the matching scalar leaves in {@code config.yml}, system properties and
+     * environment variables. For example, {@code app.port=19090} changes the configured port.
+     * @return the result
+     */
+    String[] properties() default {};
 }

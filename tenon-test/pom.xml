@@ -18,6 +18,14 @@
             <artifactId>tenon-context</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-app</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.google.inject</groupId>
             <artifactId>guice</artifactId>
         </dependency>

@@ -1,28 +1,27 @@
 package org.tenonframework.test.junit;
 
-import com.google.inject.Guice;
 import com.google.inject.Injector;
-import com.google.inject.Module;
+import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.TestInstancePostProcessor;
-import org.tenonframework.ioc.bind.TenonModule;
+import org.tenonframework.context.AppContext;
+import org.tenonframework.test.context.TenonTestContext;
 import org.tenonframework.test.mark.TenonTest;
-import org.tenonframework.test.mock.MockModule;
 
 import java.lang.reflect.Field;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * JUnit 5 extension that starts an application context and injects test instances.
  *
  * @author Tang
  */
-public final class TenonExtension implements BeforeAllCallback, TestInstancePostProcessor {
+public final class TenonExtension implements BeforeAllCallback, TestInstancePostProcessor,
+        AfterAllCallback {
 
     private static final ExtensionContext.Namespace NAMESPACE =
             ExtensionContext.Namespace.create(TenonExtension.class);
+    private static final String KEY_PROPERTIES_APPLIED = "propertiesApplied";
 
     /**
      * Creates and caches the application context before all tests in a class.
@@ -35,15 +34,12 @@ public final class TenonExtension implements BeforeAllCallback, TestInstancePost
         if (ann == null) {
             return;
         }
-        String[] packages = ann.basePackages();
-        if (packages.length == 0) {
-            packages = new String[]{testClass.getPackageName()};
-        }
-        Module real = new TenonModule(packages);
-        Set<Class<?>> stubs = MockModule.collectStubTypes(testClass);
-        Module effective = stubs.isEmpty() ? real : MockModule.overrideWith(real, stubs);
-        Injector injector = Guice.createInjector(effective);
+        boolean applied = TenonTestContext.applyProperties(testClass);
+        context.getStore(NAMESPACE).put(KEY_PROPERTIES_APPLIED, applied);
+        Injector injector = TenonTestContext.createInjector(testClass, ann.basePackages());
+        AppContext appContext = TenonTestContext.createContext(injector);
         context.getStore(NAMESPACE).put(Injector.class, injector);
+        context.getStore(NAMESPACE).put(AppContext.class, appContext);
     }
 
     /**
@@ -67,6 +63,30 @@ public final class TenonExtension implements BeforeAllCallback, TestInstancePost
                 } catch (IllegalAccessException e) {
                     throw new IllegalStateException("Failed to inject stub field: " + field.getName(), e);
                 }
+            }
+        }
+    }
+
+    /**
+     * Closes the cached application context after all tests in a class.
+     * @param context the context
+     */
+    @Override
+    public void afterAll(ExtensionContext context) {
+        Injector injector = context.getStore(NAMESPACE).get(Injector.class, Injector.class);
+        if (injector == null) {
+            return;
+        }
+        try {
+            AppContext appContext = context.getStore(NAMESPACE).get(AppContext.class, AppContext.class);
+            if (appContext != null) {
+                appContext.close();
+            }
+        } finally {
+            Boolean applied = context.getStore(NAMESPACE)
+                    .get(KEY_PROPERTIES_APPLIED, Boolean.class);
+            if (Boolean.TRUE.equals(applied)) {
+                TenonTestContext.clearProperties();
             }
         }
     }

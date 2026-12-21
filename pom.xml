@@ -24,6 +24,7 @@
         <module>tenon-app</module>
         <module>examples/example-mvc</module>
         <module>examples/example-data-mybatis</module>
+        <module>examples/example-test-case</module>
     </modules>
 
     <properties>
@@ -235,5 +236,12 @@
                 </plugin>
             </plugins>
         </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+            </plugin>
+        </plugins>
     </build>
 </project>

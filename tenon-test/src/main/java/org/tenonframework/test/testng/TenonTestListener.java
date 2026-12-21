@@ -1,20 +1,16 @@
 package org.tenonframework.test.testng;
 
-import com.google.inject.Guice;
 import com.google.inject.Injector;
-import com.google.inject.Module;
 import org.testng.IInvokedMethod;
 import org.testng.IInvokedMethodListener;
 import org.testng.ITestContext;
 import org.testng.ITestListener;
 import org.testng.ITestNGMethod;
 import org.testng.ITestResult;
-import org.tenonframework.ioc.bind.TenonModule;
+import org.tenonframework.test.context.TenonTestContext;
 import org.tenonframework.test.mark.TenonTest;
-import org.tenonframework.test.mock.MockModule;
 
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -25,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class TenonTestListener implements ITestListener, IInvokedMethodListener {
 
     private final Map<Class<?>, Injector> injectorCache = new ConcurrentHashMap<>();
+    private final Map<Object, Boolean> overrideApplied = new ConcurrentHashMap<>();
 
     /**
      * Creates the application context at the start of the test suite.
@@ -41,14 +38,15 @@ public final class TenonTestListener implements ITestListener, IInvokedMethodLis
             if (ann == null) {
                 continue;
             }
-            String[] packages = ann.basePackages();
-            if (packages.length == 0) {
-                packages = new String[]{realClass.getPackageName()};
+            boolean applied = TenonTestContext.applyProperties(realClass);
+            try {
+                injectorCache.put(realClass,
+                        TenonTestContext.createInjector(realClass, ann.basePackages()));
+            } finally {
+                if (applied) {
+                    TenonTestContext.clearProperties();
+                }
             }
-            Module real = new TenonModule(packages);
-            Set<Class<?>> stubs = MockModule.collectStubTypes(realClass);
-            Module effective = stubs.isEmpty() ? real : MockModule.overrideWith(real, stubs);
-            injectorCache.put(realClass, Guice.createInjector(effective));
         }
     }
 
@@ -63,6 +61,8 @@ public final class TenonTestListener implements ITestListener, IInvokedMethodLis
         if (instance == null) {
             return;
         }
+        boolean applied = TenonTestContext.applyProperties(instance.getClass());
+        overrideApplied.put(instance, applied);
         Injector injector = injectorCache.get(instance.getClass());
         if (injector != null) {
             injector.injectMembers(instance);
@@ -76,7 +76,11 @@ public final class TenonTestListener implements ITestListener, IInvokedMethodLis
      */
     @Override
     public void afterInvocation(IInvokedMethod method, ITestResult testResult) {
-        // No additional handling required.
+        Object instance = method.getTestMethod().getInstance();
+        Boolean applied = instance == null ? null : overrideApplied.remove(instance);
+        if (Boolean.TRUE.equals(applied)) {
+            TenonTestContext.clearProperties();
+        }
     }
 
     /**
