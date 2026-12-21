@@ -17,6 +17,7 @@ import org.tenonframework.ioc.bind.TenonModule;
 import org.tenonframework.test.mark.TenonTest;
 import org.tenonframework.test.mock.MockModule;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -62,6 +63,7 @@ public final class TenonTestContext {
     public static Injector createInjector(Class<?> testClass, String... packages) {
         String[] basePackages = resolvePackages(testClass, packages);
         AppConfig config = ConfigLoader.load();
+        Map<String, Object> properties = ConfigLoader.loadProperties();
         Module configModule = new AbstractModule() {
             /**
              * Configures Guice bindings for the test module.
@@ -71,7 +73,7 @@ public final class TenonTestContext {
                 bind(AppConfig.class).toInstance(config);
             }
         };
-        Module real = Modules.combine(new TenonModule(basePackages), configModule);
+        Module real = Modules.combine(new TenonModule(properties, basePackages), configModule);
         Set<Class<?>> stubs = MockModule.collectStubTypes(testClass);
         Module effective = stubs.isEmpty() ? real : MockModule.overrideWith(real, stubs);
         return Guice.createInjector(effective);

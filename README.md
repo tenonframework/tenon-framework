@@ -72,7 +72,37 @@ public class UserController {
 
 `Context` exposes `request()` and `response()`. Interceptors implement `beforeHandle`, `afterHandle` and `finalProcess`, ordered by `order()`.
 
-Key annotations: `@Component`, `@Config`, `@Init`, `@Destroy` (ioc.mark); `@Controller` (web.mark); `@Transactional`, `@RequiresRole`, `@Loggable`, `@Order`, `@Wirable` (aop.mark); JAX-RS 2.1 route and parameter annotations; JSR-330 `@Inject`.
+Key annotations: `@Component`, `@Config`, `@Bean`, `@ConditionalOnProperty`, `@ConditionalOnBean`, `@ConditionalOnMissingBean`, `@ConditionalOnExpression`, `@Value`, `@Init`, `@Destroy` (ioc.mark); `@Controller` (web.mark); `@Transactional`, `@RequiresRole`, `@Loggable`, `@Order`, `@Wirable` (aop.mark); JAX-RS 2.1 route and parameter annotations; JSR-330 `@Inject`.
+
+### Factory beans
+
+```java
+@Config
+public class AppBeans {
+    @Bean("clock")
+    public Clock clock() { return new Clock(); }
+
+    @Bean
+    @ConditionalOnProperty(name = "app.env", havingValue = "dev")
+    public DevService devService() { return new DevService(); }
+
+    @Bean
+    @ConditionalOnMissingBean(Clock.class)
+    public FallbackClock fallbackClock() { return new FallbackClock(); }
+
+    @Bean
+    @ConditionalOnExpression("app.env == 'dev'")
+    public DevOnlyService devOnlyService() { return new DevOnlyService(); }
+}
+```
+
+`@Bean` methods on a Tenon component create singleton beans; `@Bean("name")` also registers a named alias. Method parameters are injected from Guice, or resolved from `@Value("${key}")`. Conditions can be declared on a component class or on a `@Bean` method, and all declared conditions must match:
+
+- `@ConditionalOnProperty` matches configuration values, with `havingValue` and `matchIfMissing` support.
+- `@ConditionalOnBean` and `@ConditionalOnMissingBean` check bean definitions registered earlier in the container, by type or name.
+- `@ConditionalOnExpression` evaluates an Aviator expression at context creation: nested config values (`app.env`), normalized aliases (`app_env`) and placeholders (`'${app.env}' == 'dev'`) are supported.
+
+Factory methods are scanned in a stable alphabetical order so bean-based conditions are deterministic.
 
 ### Configuration
 
@@ -126,6 +156,7 @@ All example tests are in `examples/example-test-case`.
 - **Service tests**: `@TenonTest` with the JUnit 5 `TenonExtension`; dependencies are injected by Guice and `@Stub` fields are replaced by Mockito mocks.
 - **HTTP tests**: `TenonHttpServer` starts a real Netty server on a random port and provides simple request helpers.
 - **Configuration overrides**: `@TenonTest(properties = {"app.port=19090"})` overrides `config.yml` for that test context and is restored afterwards.
+- **Factory beans**: `BeanFactoryTest` covers `@Bean` creation, named aliases, `@Value` parameters and all four conditional annotations, including class-level and skip paths.
 
 The module uses a shared `src/test/resources/config.yml` that merges the settings of both example applications. `ClassPathScanner` supports both directory and jar resources, so tests work with reactor outputs and installed jars alike.
 

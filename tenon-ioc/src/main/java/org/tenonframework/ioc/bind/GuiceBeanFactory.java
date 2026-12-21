@@ -1,9 +1,11 @@
 package org.tenonframework.ioc.bind;
 
+import com.google.inject.Binding;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Key;
 import com.google.inject.Module;
+import com.google.inject.name.Named;
 import org.tenonframework.core.tool.Assert;
 import org.tenonframework.ioc.life.TenonTypeListener;
 
@@ -34,6 +36,7 @@ public class GuiceBeanFactory implements BeanFactory {
         }
         // The caller supplies TenonModule; all modules are combined into one injector here.
         this.injector = Guice.createInjector(extraModules);
+        indexNamedBindings();
     }
 
     /**
@@ -43,6 +46,20 @@ public class GuiceBeanFactory implements BeanFactory {
     public GuiceBeanFactory(Injector injector) {
         Assert.notNull(injector, "injector must not be null");
         this.injector = injector;
+        indexNamedBindings();
+    }
+
+    /**
+     * Indexes all explicit named bindings, including names declared by {@code @Bean} methods.
+     */
+    private void indexNamedBindings() {
+        for (Binding<?> binding : injector.getAllBindings().values()) {
+            Key<?> key = binding.getKey();
+            if (key.getAnnotation() instanceof Named) {
+                String name = ((Named) key.getAnnotation()).value();
+                nameIndex.put(name, key.getTypeLiteral().getRawType());
+            }
+        }
     }
 
     /**

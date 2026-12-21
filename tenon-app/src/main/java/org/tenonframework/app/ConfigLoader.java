@@ -124,6 +124,28 @@ public final class ConfigLoader {
     }
 
     /**
+     * Loads the resolved configuration map from the {@code config.yml} classpath resource.
+     * The map is used as the property source for conditional bean expressions.
+     * @return the resolved configuration map, never {@code null}
+     */
+    public static Map<String, Object> loadProperties() {
+        InputStream in = openResource();
+        if (in == null) {
+            LOG.warn("config.yml not found on classpath; using empty properties");
+            return Collections.emptyMap();
+        }
+        try (InputStream stream = in) {
+            Object loaded = new Yaml(new SafeConstructor()).load(stream);
+            if (loaded instanceof Map) {
+                return resolveRoot(asMap(loaded));
+            }
+            return Collections.emptyMap();
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to parse config.yml properties", e);
+        }
+    }
+
+    /**
      * Loads the logging configuration from the {@code config.yml} classpath resource.
      * @return the resolved logging configuration, never {@code null}
      */
@@ -364,7 +386,7 @@ public final class ConfigLoader {
      * @param root the parsed root map
      * @return a new root map with resolved values
      */
-    private static Map<?, ?> resolveRoot(Map<?, ?> root) {
+    private static Map<String, Object> resolveRoot(Map<?, ?> root) {
         return PlaceholderResolver.resolveConfig(root);
     }
 

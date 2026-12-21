@@ -9,6 +9,12 @@ import java.lang.annotation.Target;
 /**
  * Declares a factory method whose result is registered as a container-managed bean.
  *
+ * <p>The declaring class must be a Tenon component, typically annotated with {@code @Config}.
+ * Method parameters are resolved from the injector, or from {@code @Value} when present.
+ * Use {@code @ConditionalOnProperty}, {@code @ConditionalOnBean},
+ * {@code @ConditionalOnMissingBean} or {@code @ConditionalOnExpression} to create the bean
+ * only when the declared conditions match.</p>
+ *
  * @author Tang
  */
 @Documented

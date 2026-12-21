@@ -51,6 +51,7 @@
         <hikaricp.version>6.3.3</hikaricp.version>
         <h2.version>2.6.260</h2.version>
         <mysql.version>8.4.0</mysql.version>
+        <aviator.version>5.4.4</aviator.version>
     </properties>
 
     <dependencyManagement>
@@ -182,6 +183,11 @@
                 <groupId>com.mysql</groupId>
                 <artifactId>mysql-connector-j</artifactId>
                 <version>${mysql.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.googlecode.aviator</groupId>
+                <artifactId>aviator</artifactId>
+                <version>${aviator.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

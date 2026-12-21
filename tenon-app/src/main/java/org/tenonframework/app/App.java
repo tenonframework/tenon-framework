@@ -71,6 +71,7 @@ public final class App {
         }
         PlaceholderResolver.setCommandLineArguments(args);
         AppConfig config = ConfigLoader.load();
+        Map<String, Object> properties = ConfigLoader.loadProperties();
         LoggingConfig loggingConfig = ConfigLoader.loadLogging();
         configureLogging(loggingConfig, config.getName());
         String basePackage = resolveBasePackage(mainClass);
@@ -80,7 +81,7 @@ public final class App {
 
         Set<BeanDefinition> definitions = new ClassPathScanner().scan(basePackage);
         List<com.google.inject.Module> modules = new ArrayList<>();
-        modules.add(new TenonModule(basePackage));
+        modules.add(new TenonModule(properties, basePackage));
         List<TenonModuleProvider> providers = discoverModuleProviders();
         for (TenonModuleProvider provider : providers) {
             modules.add(provider.getModule());

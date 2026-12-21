@@ -21,6 +21,10 @@
             <groupId>com.google.inject</groupId>
             <artifactId>guice</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.googlecode.aviator</groupId>
+            <artifactId>aviator</artifactId>
+        </dependency>
         <!-- Guava is used for classpath scanning; declared explicitly for version control (Guice brings it transitively) -->
         <dependency>
             <groupId>com.google.guava</groupId>

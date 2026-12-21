@@ -72,7 +72,37 @@ public class UserController {
 
 `Context` 通过 `request()` 与 `response()` 暴露当前请求和响应。拦截器实现 `beforeHandle`、`afterHandle`、`finalProcess`，按 `order()` 排序执行。
 
-主要注解：`@Component`、`@Config`、`@Init`、`@Destroy`（ioc.mark）；`@Controller`（web.mark）；`@Transactional`、`@RequiresRole`、`@Loggable`、`@Order`、`@Wirable`（aop.mark）；JAX-RS 2.1 路由与参数注解；JSR-330 `@Inject`。
+主要注解：`@Component`、`@Config`、`@Bean`、`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`、`@Value`、`@Init`、`@Destroy`（ioc.mark）；`@Controller`（web.mark）；`@Transactional`、`@RequiresRole`、`@Loggable`、`@Order`、`@Wirable`（aop.mark）；JAX-RS 2.1 路由与参数注解；JSR-330 `@Inject`。
+
+### 工厂 Bean
+
+```java
+@Config
+public class AppBeans {
+    @Bean("clock")
+    public Clock clock() { return new Clock(); }
+
+    @Bean
+    @ConditionalOnProperty(name = "app.env", havingValue = "dev")
+    public DevService devService() { return new DevService(); }
+
+    @Bean
+    @ConditionalOnMissingBean(Clock.class)
+    public FallbackClock fallbackClock() { return new FallbackClock(); }
+
+    @Bean
+    @ConditionalOnExpression("app.env == 'dev'")
+    public DevOnlyService devOnlyService() { return new DevOnlyService(); }
+}
+```
+
+Tenon 构件上的 `@Bean` 方法会创建单例 Bean；`@Bean("name")` 还会注册一个命名别名。方法参数从 Guice 注入，也可用 `@Value("${key}")` 解析配置值。条件注解可声明在构件类或 `@Bean` 方法上，所有声明的条件都必须满足：
+
+- `@ConditionalOnProperty` 匹配配置值，支持 `havingValue` 与 `matchIfMissing`。
+- `@ConditionalOnBean` 与 `@ConditionalOnMissingBean` 按类型或名称检查容器中此前已注册的 Bean 定义。
+- `@ConditionalOnExpression` 在上下文创建时用 Aviator 表达式判断，支持嵌套配置值（`app.env`）、归一化别名（`app_env`）和占位符（`'${app.env}' == 'dev'`）。
+
+工厂方法按稳定的字母顺序扫描，因此基于 Bean 的条件判断结果是可预期的。
 
 ### 配置
 
@@ -126,6 +156,7 @@ AOP 使用 AspectJ 编译期织入，运行时无需 `-javaagent`。为任意运
 - **Service 测试**：使用 `@TenonTest` 与 JUnit 5 的 `TenonExtension`，依赖由 Guice 注入，`@Stub` 字段由 Mockito mock 替换。
 - **HTTP 测试**：`TenonHttpServer` 在随机端口启动真实 Netty 服务，并提供简化的请求辅助方法。
 - **配置覆盖**：`@TenonTest(properties = {"app.port=19090"})` 在该测试上下文中覆盖 `config.yml`，结束后自动恢复。
+- **工厂 Bean**：`BeanFactoryTest` 覆盖 `@Bean` 创建、命名别名、`@Value` 参数以及四个条件注解的类级别与创建/跳过路径。
 
 该模块使用共享的 `src/test/resources/config.yml` 合并两个示例应用的配置。`ClassPathScanner` 同时支持目录与 jar 资源，因此测试在 Reactor 构建和已安装 jar 两种方式下都能运行。
 

@@ -3,6 +3,7 @@ package org.tenonframework.ioc.bind;
 import org.tenonframework.core.tool.AnnotationUtils;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.ioc.mark.Bean;
 import org.tenonframework.ioc.mark.Component;
 
 import java.io.File;
@@ -11,7 +12,10 @@ import java.net.JarURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -35,23 +39,101 @@ public class ClassPathScanner {
      */
     public Set<BeanDefinition> scan(String... basePackages) {
         Set<BeanDefinition> definitions = new LinkedHashSet<>();
-        for (String basePackage : basePackages) {
-            for (Class<?> clazz : scanPackage(basePackage)) {
-                Component component = AnnotationUtils.findMergedAnnotation(clazz, Component.class);
-                if (component == null) {
+        for (Class<?> clazz : sortedClasses(basePackages)) {
+            Component component = AnnotationUtils.findMergedAnnotation(clazz, Component.class);
+            if (component == null) {
+                continue;
+            }
+            String name = component.value().isEmpty()
+                    /**
+                     * Derives the default bean name from a class name.
+                     * @param clazz the clazz
+                     * @return the result
+                     */
+                    ? defaultBeanName(clazz) : component.value();
+            List<AnnotatedElement> conditions = new ArrayList<>();
+            conditions.add(clazz);
+            definitions.add(new BeanDefinition(clazz, name, false, conditions));
+        }
+        return definitions;
+    }
+
+    /**
+     * Scans the given base packages for {@code @Bean} factory methods on Tenon components.
+     * @param basePackages the basePackages
+     * @return the discovered factory method definitions
+     */
+    public Set<FactoryMethodDefinition> scanBeanMethods(String... basePackages) {
+        Set<FactoryMethodDefinition> definitions = new LinkedHashSet<>();
+        for (Class<?> clazz : sortedClasses(basePackages)) {
+            Component component = AnnotationUtils.findMergedAnnotation(clazz, Component.class);
+            if (component == null) {
+                continue;
+            }
+            for (Method method : declaredMethods(clazz)) {
+                Bean bean = AnnotationUtils.findMergedAnnotation(method, Bean.class);
+                if (bean == null) {
                     continue;
                 }
-                String name = component.value().isEmpty()
-                        /**
-                         * Derives the default bean name from a class name.
-                         * @param clazz the clazz
-                         * @return the result
-                         */
-                        ? defaultBeanName(clazz) : component.value();
-                definitions.add(new BeanDefinition(clazz, name, false));
+                List<AnnotatedElement> conditions = new ArrayList<>();
+                conditions.add(clazz);
+                conditions.add(method);
+                String name = bean.value().isEmpty() ? method.getName() : bean.value();
+                definitions.add(new FactoryMethodDefinition(
+                        clazz, method, name, method.getReturnType(), conditions));
             }
         }
         return definitions;
+    }
+
+    /**
+     * Returns all declared methods of the class hierarchy, excluding {@code Object}.
+     * @param type the type
+     * @return the methods
+     */
+    private List<Method> declaredMethods(Class<?> type) {
+        List<Method> methods = new ArrayList<>();
+        for (Class<?> current = type;
+             current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            for (Method method : current.getDeclaredMethods()) {
+                if (!method.isSynthetic() && !method.isBridge()) {
+                    methods.add(method);
+                }
+            }
+        }
+        methods.sort(Comparator.comparing(Method::getName)
+                .thenComparing(ClassPathScanner::parameterSignature));
+        return methods;
+    }
+
+    /**
+     * Returns a stable signature for a method, used to order factory method registration.
+     * @param method the method
+     * @return the signature
+     */
+    private static String parameterSignature(Method method) {
+        StringBuilder signature = new StringBuilder();
+        for (Class<?> parameter : method.getParameterTypes()) {
+            signature.append(parameter.getName()).append(',');
+        }
+        return signature.toString();
+    }
+
+    /**
+     * Returns all candidate classes in a stable order so conditional bean registration is
+     * deterministic across runs.
+     * @param basePackages the basePackages
+     * @return the sorted classes
+     */
+    private List<Class<?>> sortedClasses(String... basePackages) {
+        Set<Class<?>> classes = new LinkedHashSet<>();
+        for (String basePackage : basePackages) {
+            classes.addAll(scanPackage(basePackage));
+        }
+        List<Class<?>> sorted = new ArrayList<>(classes);
+        sorted.sort(Comparator.comparing(Class::getName));
+        return sorted;
     }
 
     /**
