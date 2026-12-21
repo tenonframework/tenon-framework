@@ -32,9 +32,10 @@
 
         <!-- Dependency version baseline -->
         <guice.version>7.0.0</guice.version>
-        <aspectj.version>1.9.22</aspectj.version>
-        <aspectj.plugin.version>1.15.0</aspectj.plugin.version>
-        <netty.version>4.1.107.Final</netty.version>
+        <!-- Java 25 runtime support: AspectJ 1.9.25+ and plugin 1.16+. -->
+        <aspectj.version>1.9.25.1</aspectj.version>
+        <aspectj.plugin.version>1.16.1</aspectj.plugin.version>
+        <netty.version>4.2.22.Final</netty.version>
         <jackson.version>2.17.2</jackson.version>
         <jaxrs.version>2.1.1</jaxrs.version>
         <slf4j.version>2.0.13</slf4j.version>
@@ -185,7 +186,7 @@
                         <Xlint>ignore</Xlint>
                     </configuration>
                     <dependencies>
-                        <!-- Override the plugin's default (1.9.7) so Java 17 bytecode is supported. -->
+                        <!-- Override the plugin's default (1.9.7) so modern JDKs and Java 17 bytecode are supported. -->
                         <dependency>
                             <groupId>org.aspectj</groupId>
                             <artifactId>aspectjtools</artifactId>

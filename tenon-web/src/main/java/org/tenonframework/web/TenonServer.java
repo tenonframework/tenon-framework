@@ -18,10 +18,12 @@ import org.tenonframework.web.route.ResourceScanner;
 import org.tenonframework.web.route.RouteTrie;
 import org.tenonframework.context.AppContext;
 
+import java.lang.reflect.Method;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -37,6 +39,7 @@ public final class TenonServer {
     private final int port;
     private final AppContext appContext;
     private final int bizThreads;
+    private final boolean virtualThreads;
     private final MultipartConfig multipartConfig;
 
     /**
@@ -78,9 +81,23 @@ public final class TenonServer {
      */
     public TenonServer(int port, AppContext appContext, int bizThreads,
                        MultipartConfig multipartConfig) {
+        this(port, appContext, bizThreads, multipartConfig, false);
+    }
+
+    /**
+     * Creates a new TenonServer.
+     * @param port the port
+     * @param appContext the appContext
+     * @param bizThreads maximum concurrent business tasks
+     * @param multipartConfig the multipart upload configuration
+     * @param virtualThreads whether business tasks run on virtual threads
+     */
+    public TenonServer(int port, AppContext appContext, int bizThreads,
+                       MultipartConfig multipartConfig, boolean virtualThreads) {
         this.port = port;
         this.appContext = appContext;
-        this.bizThreads = bizThreads;
+        this.bizThreads = Math.max(1, bizThreads);
+        this.virtualThreads = virtualThreads;
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
     }
 
@@ -98,6 +115,33 @@ public final class TenonServer {
     }
 
     /**
+     * Creates the executor used for business logic. Virtual threads are created reflectively
+     * so the framework can still be compiled with Java 17 as the baseline.
+     * @return the business executor
+     */
+    private ExecutorService createBusinessPool() {
+        if (!virtualThreads) {
+            return Executors.newFixedThreadPool(bizThreads, namedFactory());
+        }
+        if (Runtime.version().feature() < 21) {
+            throw new IllegalStateException("Virtual threads require Java 21 or later; current runtime is "
+                    + Runtime.version().feature());
+        }
+        try {
+            Class<?> threadType = Class.forName("java.lang.Thread");
+            Object builder = threadType.getMethod("ofVirtual").invoke(null);
+            Class<?> builderType = Class.forName("java.lang.Thread$Builder");
+            builder = builderType.getMethod("name", String.class, long.class)
+                    .invoke(builder, "tenon-biz-", 1L);
+            ThreadFactory factory = (ThreadFactory) builderType.getMethod("factory").invoke(builder);
+            Method newExecutor = Executors.class.getMethod("newThreadPerTaskExecutor", ThreadFactory.class);
+            return (ExecutorService) newExecutor.invoke(null, factory);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to create virtual thread executor", e);
+        }
+    }
+
+    /**
      * Starts the HTTP server and blocks until the channel group closes.
      * @throws InterruptedException if the operation fails
      */
@@ -105,8 +149,12 @@ public final class TenonServer {
         RouteTrie routes = new ResourceScanner(appContext).buildRoutes();
         List<Interceptor> interceptors = appContext.getBeansOfType(Interceptor.class);
         interceptors.sort(Comparator.comparingInt(Interceptor::order));
-        ExecutorService businessPool = Executors.newFixedThreadPool(bizThreads, namedFactory());
+        ExecutorService businessPool = createBusinessPool();
+        Semaphore concurrencyLimiter = virtualThreads ? new Semaphore(bizThreads, true) : null;
         int maxRequestSize = (int) Math.min(multipartConfig.getMaxRequestSize(), Integer.MAX_VALUE);
+        LOG.info("Business executor: " + (virtualThreads
+                ? "virtual threads (concurrency limit " + bizThreads + ")"
+                : "fixed pool (" + bizThreads + " threads)"));
         LOG.info("Multipart settings: " + multipartConfig);
 
         EventLoopGroup boss = new NioEventLoopGroup(1);
@@ -128,7 +176,7 @@ public final class TenonServer {
                                     .addLast(new HttpServerCodec())
                                     .addLast(new HttpObjectAggregator(maxRequestSize))
                                     .addLast(new HttpHandler(routes, businessPool, interceptors,
-                                            multipartConfig));
+                                            multipartConfig, concurrencyLimiter));
                         }
                     });
             bootstrap.bind(port).sync();

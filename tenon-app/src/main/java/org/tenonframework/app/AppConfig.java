@@ -12,6 +12,8 @@ public final class AppConfig {
     private String name = "tenon-app";
     private int port = 8080;
     private String env = "dev";
+    private int bizThreads = Math.max(2, Runtime.getRuntime().availableProcessors() * 2);
+    private boolean virtualThreads = false;
     private final MultipartConfig multipart = new MultipartConfig();
 
     /**
@@ -69,6 +71,42 @@ public final class AppConfig {
     }
 
     /**
+     * Returns the maximum number of concurrent business tasks.
+     * <p>When virtual threads are enabled this value is enforced by a semaphore, not by a
+     * fixed-size thread pool.</p>
+     * @return the business concurrency limit
+     */
+    public int getBizThreads() {
+        return bizThreads;
+    }
+
+    /**
+     * Sets the maximum number of concurrent business tasks.
+     * @param bizThreads the business concurrency limit
+     */
+    public void setBizThreads(int bizThreads) {
+        if (bizThreads > 0) {
+            this.bizThreads = bizThreads;
+        }
+    }
+
+    /**
+     * Returns whether business tasks run on virtual threads.
+     * @return {@code true} when virtual threads are enabled
+     */
+    public boolean isVirtualThreads() {
+        return virtualThreads;
+    }
+
+    /**
+     * Enables or disables virtual threads for business tasks.
+     * @param virtualThreads the flag
+     */
+    public void setVirtualThreads(boolean virtualThreads) {
+        this.virtualThreads = virtualThreads;
+    }
+
+    /**
      * Returns the multipart upload configuration.
      * @return the multipart configuration, never {@code null}
      */
@@ -83,6 +121,7 @@ public final class AppConfig {
     @Override
     public String toString() {
         return "AppConfig{name='" + name + "', port=" + port + ", env='" + env
-                + "', multipart=" + multipart + "}";
+                + "', bizThreads=" + bizThreads + ", virtualThreads=" + virtualThreads
+                + ", multipart=" + multipart + "}";
     }
 }

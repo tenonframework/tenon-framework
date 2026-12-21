@@ -69,7 +69,8 @@ public final class App {
         context.refresh();
 
         try {
-            new TenonServer(config.getPort(), context, config.getMultipart()).start();
+            new TenonServer(config.getPort(), context, config.getBizThreads(),
+                    config.getMultipart(), config.isVirtualThreads()).start();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Tenon server interrupted", e);
@@ -107,6 +108,8 @@ public final class App {
         environment.setProperty("app.name", config.getName());
         environment.setProperty("app.port", String.valueOf(config.getPort()));
         environment.setProperty("app.env", config.getEnv());
+        environment.setProperty("app.biz-threads", String.valueOf(config.getBizThreads()));
+        environment.setProperty("app.virtual-threads", String.valueOf(config.isVirtualThreads()));
         return environment;
     }
 }

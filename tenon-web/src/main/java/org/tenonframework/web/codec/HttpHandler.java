@@ -30,6 +30,7 @@ import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Semaphore;
 
 /**
  * Netty inbound handler that routes requests and dispatches business logic to an isolated thread pool.
@@ -45,6 +46,7 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     private final ExecutorService businessPool;
     private final List<Interceptor> interceptors;
     private final MultipartConfig multipartConfig;
+    private final Semaphore concurrencyLimiter;
 
     /**
      * Creates a new HttpHandler without interceptors and with default multipart settings.
@@ -74,11 +76,25 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
      */
     public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
                        MultipartConfig multipartConfig) {
+        this(routes, businessPool, interceptors, multipartConfig, null);
+    }
+
+    /**
+     * Creates a new HttpHandler.
+     * @param routes the routes
+     * @param businessPool the businessPool
+     * @param interceptors the interceptors
+     * @param multipartConfig the multipart upload configuration
+     * @param concurrencyLimiter optional limiter used with virtual threads
+     */
+    public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
+                       MultipartConfig multipartConfig, Semaphore concurrencyLimiter) {
         super(false);
         this.routes = routes;
         this.businessPool = businessPool;
         this.interceptors = interceptors == null ? Collections.emptyList() : interceptors;
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
+        this.concurrencyLimiter = concurrencyLimiter;
     }
 
     /**
@@ -114,7 +130,7 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             }
             // Dispatch business logic to an isolated pool so slow code never blocks the event loop.
             RequestContext activeRequest = request;
-            businessPool.execute(() -> handleBusiness(ctx, nettyRequest, activeRequest, match));
+            dispatch(ctx, nettyRequest, activeRequest, match);
         } catch (Throwable t) {
             LOG.error("Request handling failed before dispatch: " + nettyRequest.uri(), t);
             HttpResponseStatus status = t instanceof MultipartException
@@ -125,6 +141,43 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
                 request.cleanup();
             }
             ReferenceCountUtil.release(nettyRequest);
+        }
+    }
+
+    /**
+     * Dispatches a request to the business executor, enforcing the optional concurrency limit.
+     * @param ctx the ctx
+     * @param nettyRequest the nettyRequest
+     * @param request the request
+     * @param match the match
+     */
+    private void dispatch(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
+                          RequestContext request, RouteMatch match) {
+        if (concurrencyLimiter == null) {
+            businessPool.execute(() -> handleBusiness(ctx, nettyRequest, request, match));
+            return;
+        }
+        try {
+            concurrencyLimiter.acquire();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            ResponseWriter.writeError(ctx, nettyRequest, HttpResponseStatus.SERVICE_UNAVAILABLE,
+                    e, Collections.emptyMap());
+            request.cleanup();
+            ReferenceCountUtil.release(nettyRequest);
+            return;
+        }
+        try {
+            businessPool.execute(() -> {
+                try {
+                    handleBusiness(ctx, nettyRequest, request, match);
+                } finally {
+                    concurrencyLimiter.release();
+                }
+            });
+        } catch (Throwable t) {
+            concurrencyLimiter.release();
+            throw t;
         }
     }
 

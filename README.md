@@ -50,14 +50,29 @@ Scope and component marking are orthogonal: `@Component` only marks a component,
 
 ## Building
 
-Requires JDK 17 + Maven 3.8+ (not installed on the current machine).
+Build with JDK 17 (compiled with `--release 17`) and Maven 3.8+. Java 25 LTS is the recommended
+runtime baseline; Java 17 and 21 also run when virtual threads are disabled.
 
 ```bash
-cd tenon-framework
+export JAVA_HOME=/Users/thc/dev/jdk17/Contents/Home
 mvn clean install -DskipTests
+
+# Run with Java 25 LTS (the compiled artifacts remain Java 17 bytecode)
+export JAVA_HOME=/Users/thc/dev/jdk25/Contents/Home
 ```
 
 Modules are built automatically in dependency order.
+
+## Runtime and virtual threads
+
+Business logic runs on an isolated executor. By default it uses a fixed platform thread pool
+sized by `app.biz-threads`. When `app.virtual-threads` is `true` (Java 21+ runtime required),
+business tasks run on virtual threads and `app.biz-threads` becomes a `Semaphore` concurrency
+limit, preserving backpressure for databases and downstream services. Netty event loops remain
+platform threads because Netty I/O is already non-blocking.
+
+Request context and request scope still use `ThreadLocal`; they are cleared in a `finally` block
+on every request. Scoped Values can be introduced later without changing the deployment model.
 
 ## Quick Start
 
@@ -68,6 +83,8 @@ app:
   name: example-mvc
   port: 8080
   env: dev
+  biz-threads: 200
+  virtual-threads: false
   multipart:
     enabled: true
     max-file-size: 1MB

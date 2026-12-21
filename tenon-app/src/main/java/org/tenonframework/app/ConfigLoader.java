@@ -24,6 +24,8 @@ import java.util.Map;
  *   name: demo
  *   port: 8080
  *   env: dev
+ *   biz-threads: 200
+ *   virtual-threads: false
  *   multipart:
  *     enabled: true
  *     max-file-size: 1MB
@@ -63,6 +65,8 @@ public final class ConfigLoader {
     private static final String KEY_NAME = "name";
     private static final String KEY_PORT = "port";
     private static final String KEY_ENV = "env";
+    private static final String KEY_BIZ_THREADS = "biz-threads";
+    private static final String KEY_VIRTUAL_THREADS = "virtual-threads";
     private static final String KEY_MULTIPART = "multipart";
     private static final String KEY_ENABLED = "enabled";
     private static final String KEY_MULTIPART_MAX_FILE_SIZE = "max-file-size";
@@ -160,6 +164,11 @@ public final class ConfigLoader {
         config.setName(readString(section, KEY_NAME));
         config.setPort(readInt(section, KEY_PORT));
         config.setEnv(readString(section, KEY_ENV));
+        int bizThreads = readInt(section, KEY_BIZ_THREADS);
+        if (bizThreads > 0) {
+            config.setBizThreads(bizThreads);
+        }
+        config.setVirtualThreads(readBoolean(section, KEY_VIRTUAL_THREADS, false));
         applyMultipart(config.getMultipart(), sectionOf(section, KEY_MULTIPART));
     }
 

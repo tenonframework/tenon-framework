@@ -50,14 +50,28 @@ Tenon 自定义注解：
 
 ## 编译
 
-需要 JDK 17 + Maven 3.8+（本机当前未安装）。
+使用 JDK 17 构建（`--release 17`）与 Maven 3.8+。推荐在 Java 25 LTS 上运行；关闭虚拟线程时，
+Java 17 / 21 也可运行。
 
 ```bash
-cd tenon-framework
+export JAVA_HOME=/Users/thc/dev/jdk17/Contents/Home
 mvn clean install -DskipTests
+
+# 以 Java 25 LTS 运行（产物仍是 Java 17 字节码）
+export JAVA_HOME=/Users/thc/dev/jdk25/Contents/Home
 ```
 
 模块按依赖顺序自动构建。
+
+## 运行时与虚拟线程
+
+业务逻辑运行在隔离的执行器中。默认使用固定平台线程池，大小为 `app.biz-threads`。当
+`app.virtual-threads` 为 `true`（要求 Java 21+ 运行时）时，业务任务改用虚拟线程，而
+`app.biz-threads` 变成 `Semaphore` 并发许可数，避免数据库连接和下游调用被打爆。Netty 的
+EventLoop 仍使用平台线程，因为 Netty I/O 本身已经是非阻塞的。
+
+请求上下文和 RequestScope 仍使用 `ThreadLocal`，并在每个请求的 `finally` 块中清理；后续
+可在不改变部署模型的前提下迁移到 Scoped Values。
 
 ## 快速开始
 
@@ -68,6 +82,8 @@ app:
   name: example-mvc
   port: 8080
   env: dev
+  biz-threads: 200
+  virtual-threads: false
   multipart:
     enabled: true
     max-file-size: 1MB
