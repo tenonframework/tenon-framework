@@ -176,4 +176,11 @@ export JAVA_HOME=/path/to/jdk17
 mvn clean install
 ```
 
-模块按依赖顺序自动构建。运行示例时以示例主类为入口（例如 `com.example.mvc.Main` 或 `com.example.data.Main`），并将示例模块及其依赖放入 classpath。内嵌服务监听 `config.yml` 中配置的端口。
+模块按依赖顺序自动构建。`mvn package` 会通过 Maven Shade Plugin 为可运行示例额外生成一个自包含的 fat jar（`*-all.jar`），主构件仍为瘦 jar，避免影响依赖它的模块。
+
+```bash
+java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
+```
+
+内嵌服务监听 `config.yml` 中配置的端口。Shade 会合并 `META-INF/services` 描述文件，因此 fat jar 中 Guice AOP 与 MyBatis 的模块提供者仍然生效。

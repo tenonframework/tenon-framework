@@ -176,4 +176,11 @@ export JAVA_HOME=/path/to/jdk17
 mvn clean install
 ```
 
-Modules are built automatically in dependency order. Run an example with its main class (for example `com.example.mvc.Main` or `com.example.data.Main`) and the example module with its dependencies on the classpath. The embedded server binds the port configured in `config.yml`.
+Modules are built automatically in dependency order. `mvn package` additionally produces a self-contained fat jar (`*-all.jar`) for the runnable examples through the Maven Shade Plugin; the primary artifact remains a thin jar so dependent modules are unaffected.
+
+```bash
+java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
+```
+
+The embedded server binds the port configured in `config.yml`. Shade merges `META-INF/services` descriptors, so the Guice AOP and MyBatis module providers stay active inside the fat jar.
