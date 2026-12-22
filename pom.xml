@@ -21,6 +21,7 @@
         <module>tenon-data-mybatis</module>
         <module>tenon-web</module>
         <module>tenon-web-cors</module>
+        <module>tenon-web-i18n</module>
         <module>tenon-test</module>
         <module>tenon-app</module>
         <module>examples/example-mvc</module>
@@ -93,6 +94,11 @@
             <dependency>
                 <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-web-cors</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-web-i18n</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

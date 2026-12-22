@@ -42,6 +42,23 @@ web:
     max-age: 60
     path-patterns:
       - /cors/**
+  i18n:
+    enabled: true
+    default-locale: zh-CN
+    supported-locales: [zh-CN, en-US]
+    locale-param: lang
+    locale-header: Accept-Language
+    write-content-language: true
+    fallback-to-default: true
+    resources:
+      - classpath:i18n/messages.yml
+    messages:
+      zh_CN:
+        greeting: "你好，{0}"
+        welcome: "欢迎使用 Tenon"
+      en_US:
+        greeting: "Hello, {0}"
+        welcome: "Welcome to Tenon"
 
 logging:
   logger:

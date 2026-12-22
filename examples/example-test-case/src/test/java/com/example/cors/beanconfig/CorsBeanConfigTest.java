@@ -62,9 +62,9 @@ class CorsBeanConfigTest {
         Injector injector = TenonTestContext.createInjector(CorsBeanConfigTest.class,
                 "com.example.cors.beanconfig", "com.example.cors.web");
         List<RequestFilter> filters = new GuiceBeanFactory(injector).getBeansOfType(RequestFilter.class);
-        assertEquals(1, filters.size());
-        assertTrue(filters.get(0) instanceof CorsFilter);
-        CorsConfiguration config = ((CorsFilter) filters.get(0)).getConfiguration();
+        CorsFilter corsFilter = (CorsFilter) filters.stream()
+                .filter(CorsFilter.class::isInstance).findFirst().orElseThrow();
+        CorsConfiguration config = corsFilter.getConfiguration();
         assertEquals("https://from-bean.example.com", config.getAllowedOrigins().iterator().next());
     }
 

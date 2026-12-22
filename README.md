@@ -22,6 +22,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 | tenon-data-mybatis | `org.tenonframework.data.mybatis` | HikariCP datasources, SqlSessionFactory, mapper beans, transactions |
 | tenon-web | `org.tenonframework.web` | JAX-RS style MVC on Netty 4, Request / Response / Context binding |
 | tenon-web-cors | `org.tenonframework.web.cors` | CORS preflight and header injection via a pre-routing RequestFilter |
+| tenon-web-i18n | `org.tenonframework.web.i18n` | YAML-driven message bundles and per-request locale resolution |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG integration, stubs, HTTP test server |
 | tenon-app | `org.tenonframework.app` | Bootstrap: starts the server from `config.yml` |
 
@@ -33,7 +34,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 | example-data-mybatis | MyBatis example with db1/db2 H2 and db3 MySQL |
 | example-test-case | Centralized regression tests for both examples |
 
-Dependency direction: `core <- log-logback`, `core <- ioc <- context <- aop / web`; `web-cors` depends on `web`; `app` depends on `web` and other framework modules; `test` depends on `context`, `web` and `app`; `example-test-case` depends on both example modules. Optional integration modules (AOP, MyBatis, CORS) self-register through the `TenonModuleProvider` SPI.
+Dependency direction: `core <- log-logback`, `core <- ioc <- context <- aop / web`; `web-cors` and `web-i18n` depend on `web`; `app` depends on `web` and other framework modules; `test` depends on `context`, `web` and `app`; `example-test-case` depends on both example modules. Optional integration modules (AOP, MyBatis, CORS, I18n) self-register through the `TenonModuleProvider` SPI.
 
 ## Development
 
@@ -157,6 +158,23 @@ web:
     allow-credentials: false
     max-age: 1800
     path-patterns: ["/api/**"]
+  i18n:
+    enabled: true
+    default-locale: zh-CN
+    supported-locales: [zh-CN, en-US]
+    locale-param: lang
+    locale-header: Accept-Language
+    write-content-language: true
+    fallback-to-default: true
+    resources:
+      - classpath:i18n/messages.yml
+    messages:
+      zh_CN:
+        greeting: "你好，{0}"
+        welcome: "欢迎使用 Tenon"
+      en_US:
+        greeting: "Hello, {0}"
+        welcome: "Welcome to Tenon"
 logging:
   appender:
     console:
@@ -196,6 +214,12 @@ SQL can be written in two ways: XML mapper files selected by a per-datasource `m
 
 Add `tenon-web-cors` to the classpath to enable cross-origin support; it self-registers through the `TenonModuleProvider` SPI. CORS is implemented as a `RequestFilter` that runs on the event loop **before route matching**, so a preflight `OPTIONS` request is answered with `204` even when no controller route exists. Configure it either from `web.cors` in `config.yml` (see the configuration block above) or programmatically by declaring a `@Bean CorsConfiguration`; the `@Bean` takes precedence. `path-patterns` uses Ant-style matching (`/**`, `/api/**`, `/api/*`, exact paths) and defaults to `/**`. An `Allow-Credentials` response echoes the concrete origin instead of `*` (which browsers reject with credentials), and requests without an `Origin` header or with a disallowed origin are left untouched.
 
+### Internationalization
+
+Add `tenon-web-i18n` to the classpath to enable internationalization; it self-registers through the `TenonModuleProvider` SPI. Configure locales, message resources and inline messages under `web.i18n` in `config.yml` (see the configuration block above). Resource files are YAML documents keyed by locale, for example `i18n/messages.yml` with top-level `zh_CN:` and `en_US:` sections; inline `messages` entries take precedence over resource files. String values support the same placeholders and external overrides as `config.yml`. A `@Bean I18nConfiguration` takes precedence over the YAML section.
+
+An `I18nFilter` runs before route matching, resolves the locale from `locale-param` first and then `locale-header` (which may be `Accept-Language`), stores it as a request attribute and writes `Content-Language` by default. Inject `MessageSource` into controllers or services and call `getMessage(key, arguments)`; `{0}`-style patterns are formatted with `MessageFormat`. Missing keys return the key itself, and missing messages in a regional locale fall back to its language bundle and then to the default locale. Request attributes set by filters are now shared across all request views of the same exchange.
+
 ## Testing
 
 All example tests are in `examples/example-test-case`.
@@ -205,6 +229,7 @@ All example tests are in `examples/example-test-case`.
 - **Configuration overrides**: `@TenonTest(properties = {"app.port=19090"})` overrides `config.yml` for that test context and is restored afterwards.
 - **Factory beans**: `BeanFactoryTest` covers `@Bean` creation, named aliases, `@Value` parameters and all four conditional annotations, including class-level and skip paths.
 - **Serialization**: `SerializationConfigTest` covers date, number, boolean, enum and null switches; `SerializationHttpTest` proves that `web.serialization` overrides reach a real HTTP response.
+- **Internationalization**: `I18nConfigFileTest` covers YAML settings, inline and external messages, locale parameters, `Accept-Language` and fallback; `I18nBeanConfigTest` verifies `@Bean I18nConfiguration` precedence and SPI filter registration.
 - **XML mappers**: `XmlMapperTest` checks that `mapper-locations` statements are registered per datasource (including db2's `findByUser`), isolated from other datasources and executable.
 - **Annotation mappers**: `AnnotationMapperTest` covers the four annotation statements of `OrderMapper`, their execution, and an annotation-insert → XML-query round trip proving both styles coexist in one interface.
 

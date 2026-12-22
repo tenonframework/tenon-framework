@@ -22,6 +22,7 @@
 | tenon-data-mybatis | `org.tenonframework.data.mybatis` | HikariCP 数据源、SqlSessionFactory、Mapper Bean、事务 |
 | tenon-web | `org.tenonframework.web` | JAX-RS 风格 MVC on Netty 4，Request / Response / Context 绑定 |
 | tenon-web-cors | `org.tenonframework.web.cors` | 通过路由前 RequestFilter 实现 CORS 预检与响应头注入 |
+| tenon-web-i18n | `org.tenonframework.web.i18n` | YAML 配置的消息资源与按请求解析语言 |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG 整合、Stub、HTTP 测试服务 |
 | tenon-app | `org.tenonframework.app` | 启动模块：从 `config.yml` 启动服务 |
 
@@ -33,7 +34,7 @@
 | example-data-mybatis | MyBatis 示例：db1/db2 使用 H2，db3 使用 MySQL |
 | example-test-case | 两个示例应用的集中回归测试模块 |
 
-依赖方向：`core <- log-logback`、`core <- ioc <- context <- aop / web`；`web-cors` 依赖 `web`；`app` 依赖 `web` 及其他框架模块；`test` 依赖 `context`、`web`、`app`；`example-test-case` 同时依赖两个示例模块。可选集成模块（AOP、MyBatis、CORS）均通过 `TenonModuleProvider` SPI 自注册。
+依赖方向：`core <- log-logback`、`core <- ioc <- context <- aop / web`；`web-cors` 与 `web-i18n` 依赖 `web`；`app` 依赖 `web` 及其他框架模块；`test` 依赖 `context`、`web`、`app`；`example-test-case` 同时依赖两个示例模块。可选集成模块（AOP、MyBatis、CORS、I18n）均通过 `TenonModuleProvider` SPI 自注册。
 
 ## 开发
 
@@ -157,6 +158,23 @@ web:
     allow-credentials: false
     max-age: 1800
     path-patterns: ["/api/**"]
+  i18n:
+    enabled: true
+    default-locale: zh-CN
+    supported-locales: [zh-CN, en-US]
+    locale-param: lang
+    locale-header: Accept-Language
+    write-content-language: true
+    fallback-to-default: true
+    resources:
+      - classpath:i18n/messages.yml
+    messages:
+      zh_CN:
+        greeting: "你好，{0}"
+        welcome: "欢迎使用 Tenon"
+      en_US:
+        greeting: "Hello, {0}"
+        welcome: "Welcome to Tenon"
 logging:
   appender:
     console:
@@ -196,6 +214,12 @@ SQL 支持两种编写方式：由各数据源 `mapper-locations`（classpath �
 
 将 `tenon-web-cors` 加入 classpath 即可启用跨域支持，它通过 `TenonModuleProvider` SPI 自注册。CORS 以实现 `RequestFilter` 的方式在**路由匹配之前**运行于 event loop，因此即使没有对应的 Controller 路由，预检 `OPTIONS` 请求也会得到 `204` 响应。配置有两种方式：在 `config.yml` 的 `web.cors` 节点（见上方配置示例），或通过 `@Bean CorsConfiguration` 编程式声明，后者优先。`path-patterns` 使用 Ant 风格匹配（`/**`、`/api/**`、`/api/*`、精确路径），默认 `/**`。启用 `Allow-Credentials` 时会回显具体 Origin 而非 `*`（浏览器会拒绝带凭据的 `*`）；没有 `Origin` 头或来源不被允许的请求不会被改动。
 
+### 国际化
+
+将 `tenon-web-i18n` 加入 classpath 即可启用国际化，它通过 `TenonModuleProvider` SPI 自注册。语言、消息资源与内联消息均在 `config.yml` 的 `web.i18n` 节点配置（见上方配置示例）。资源文件是按语言分组的 YAML 文档，例如 `i18n/messages.yml` 中以 `zh_CN:`、`en_US:` 作为顶层节点；`messages` 内联配置优先于资源文件。字符串值支持与 `config.yml` 相同的占位符和外部覆盖。`@Bean I18nConfiguration` 优先于 YAML 配置。
+
+`I18nFilter` 在路由匹配之前运行，先按 `locale-param`、再按 `locale-header`（可为 `Accept-Language`）解析语言，将结果保存为请求属性并默认写入 `Content-Language`。在 Controller 或 Service 中注入 `MessageSource`，调用 `getMessage(key, arguments)` 即可取词，`{0}` 占位符由 `MessageFormat` 格式化。缺少 key 时返回 key 本身；地区语言缺少消息时回退到语言包，再回退到默认语言。Filter 设置的请求属性现在会在同一请求的多个 Request 视图间共享。
+
 ## 测试
 
 所有示例测试集中在 `examples/example-test-case`。
@@ -205,6 +229,7 @@ SQL 支持两种编写方式：由各数据源 `mapper-locations`（classpath �
 - **配置覆盖**：`@TenonTest(properties = {"app.port=19090"})` 在该测试上下文中覆盖 `config.yml`，结束后自动恢复。
 - **工厂 Bean**：`BeanFactoryTest` 覆盖 `@Bean` 创建、命名别名、`@Value` 参数以及四个条件注解的类级别与创建/跳过路径。
 - **序列化**：`SerializationConfigTest` 覆盖日期、数字、布尔、枚举与 null 开关；`SerializationHttpTest` 验证 `web.serialization` 覆盖项会作用于真实 HTTP 响应。
+- **国际化**：`I18nConfigFileTest` 覆盖 YAML 配置、内联与外部消息、语言参数、`Accept-Language` 与回退；`I18nBeanConfigTest` 验证 `@Bean I18nConfiguration` 优先与 SPI Filter 注册。
 - **XML Mapper**：`XmlMapperTest` 校验 `mapper-locations` 的语句按数据源注册（含 db2 的 `findByUser`）、彼此隔离且可实际执行。
 - **注解 Mapper**：`AnnotationMapperTest` 覆盖 `OrderMapper` 的四个注解语句注册与执行，并用「注解写入 → XML 查询」验证同一接口内两种方式共存。
 

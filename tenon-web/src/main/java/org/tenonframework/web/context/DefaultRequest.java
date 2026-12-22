@@ -6,7 +6,6 @@ import org.tenonframework.web.adapt.RequestContext;
 
 import java.io.InputStream;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -19,7 +18,6 @@ public final class DefaultRequest implements Request {
 
     private final RequestContext delegate;
     private final Map<String, String> pathParams;
-    private final Map<String, Object> attributes = new HashMap<>();
 
     /**
      * Creates a new DefaultRequest.
@@ -233,7 +231,7 @@ public final class DefaultRequest implements Request {
      */
     @Override
     public Object attribute(String name) {
-        return attributes.get(name);
+        return delegate.getAttribute(name);
     }
 
     /**
@@ -243,6 +241,6 @@ public final class DefaultRequest implements Request {
      */
     @Override
     public void setAttribute(String name, Object value) {
-        attributes.put(name, value);
+        delegate.setAttribute(name, value);
     }
 }

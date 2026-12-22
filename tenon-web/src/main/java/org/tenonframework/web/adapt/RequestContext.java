@@ -45,6 +45,7 @@ public final class RequestContext {
     private final Map<String, List<String>> queryParams;
     private final Map<String, String> headers = new HashMap<>();
     private final Map<String, String> cookies = new LinkedHashMap<>();
+    private final Map<String, Object> attributes = new HashMap<>();
     private final byte[] bodyBytes;
     private final String body;
     private final boolean multipart;
@@ -325,6 +326,24 @@ public final class RequestContext {
      */
     public org.tenonframework.web.UploadedFile getFile(String name) {
         return data().getFile(name);
+    }
+
+    /**
+     * Returns a request-scoped attribute shared by all request views of this exchange.
+     * @param name the attribute name
+     * @return the value, or {@code null} when absent
+     */
+    public Object getAttribute(String name) {
+        return attributes.get(name);
+    }
+
+    /**
+     * Stores a request-scoped attribute shared by all request views of this exchange.
+     * @param name the attribute name
+     * @param value the value
+     */
+    public void setAttribute(String name, Object value) {
+        attributes.put(name, value);
     }
 
     /**
