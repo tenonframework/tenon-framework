@@ -105,6 +105,17 @@ public class ApiFilter implements RequestFilter {
 
 `include` and `exclude` accept both arrays/varargs and collections. Patterns use Ant syntax: `**` matches zero or more segments, `*` and `?` match within one segment. Excludes take precedence over includes, and with no include pattern every path matches. `PathMatcher.antMatch(pattern, path)` is the shared implementation also used by the CORS and static modules.
 
+### Application context layers
+
+`App.start()` returns a read-only `AppContext`: bean lookup, environment, event publishing and message resolution, with no lifecycle methods. Lifecycle operations belong to `ConfigurableAppContext`, held by the bootstrap layer and `TenonServer`:
+
+| Interface | Purpose |
+| --- | --- |
+| `AppContext` | Read-only services exposed to application code |
+| `ConfigurableAppContext` | `refresh()` once at bootstrap and `close()` as the last step of graceful shutdown; extends `AutoCloseable` |
+
+`BeanFactory` is read-only as well, so code holding either interface cannot tear down the container. Do not call `close()` directly; use `TenonServer.stop()` (or the JVM shutdown hook), which drains in-flight requests and stops the Netty event loops first.
+
 ### Lifecycle callbacks
 
 `@Init` runs after a bean is instantiated; `@Destroy` runs when the container closes. Both work on scanned components and on objects returned by `@Bean` factory methods, and both methods must be no-arg. Destroy registries are isolated per application context. Closing the context is idempotent; `TenonServer.stop()` (including the JVM shutdown hook) closes the context automatically, so `@Destroy` fires on normal production shutdown.

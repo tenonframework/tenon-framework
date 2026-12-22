@@ -24,7 +24,7 @@ import org.tenonframework.web.validation.ArgumentValidator;
 import org.tenonframework.web.validation.CompositeArgumentValidator;
 import org.tenonframework.web.route.ResourceScanner;
 import org.tenonframework.web.route.RouteTrie;
-import org.tenonframework.context.AppContext;
+import org.tenonframework.context.ConfigurableAppContext;
 
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
@@ -48,7 +48,7 @@ public final class TenonServer {
     private static final Log LOG = LogFactory.getLog(TenonServer.class);
 
     private final int port;
-    private final AppContext appContext;
+    private final ConfigurableAppContext appContext;
     private final int bizThreads;
     private final boolean virtualThreads;
     private final MultipartConfig multipartConfig;
@@ -73,7 +73,7 @@ public final class TenonServer {
      * @param port the port
      * @param appContext the appContext
      */
-    public TenonServer(int port, AppContext appContext) {
+    public TenonServer(int port, ConfigurableAppContext appContext) {
         this(port, appContext, Runtime.getRuntime().availableProcessors() * 2,
                 new MultipartConfig());
     }
@@ -84,7 +84,7 @@ public final class TenonServer {
      * @param appContext the appContext
      * @param bizThreads the bizThreads
      */
-    public TenonServer(int port, AppContext appContext, int bizThreads) {
+    public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads) {
         this(port, appContext, bizThreads, new MultipartConfig());
     }
 
@@ -94,7 +94,7 @@ public final class TenonServer {
      * @param appContext the appContext
      * @param multipartConfig the multipart upload configuration
      */
-    public TenonServer(int port, AppContext appContext, MultipartConfig multipartConfig) {
+    public TenonServer(int port, ConfigurableAppContext appContext, MultipartConfig multipartConfig) {
         this(port, appContext, Runtime.getRuntime().availableProcessors() * 2, multipartConfig);
     }
 
@@ -105,7 +105,7 @@ public final class TenonServer {
      * @param bizThreads the bizThreads
      * @param multipartConfig the multipart upload configuration
      */
-    public TenonServer(int port, AppContext appContext, int bizThreads,
+    public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
                        MultipartConfig multipartConfig) {
         this(port, appContext, bizThreads, multipartConfig, false);
     }
@@ -118,7 +118,7 @@ public final class TenonServer {
      * @param multipartConfig the multipart upload configuration
      * @param virtualThreads whether business tasks run on virtual threads
      */
-    public TenonServer(int port, AppContext appContext, int bizThreads,
+    public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
                        MultipartConfig multipartConfig, boolean virtualThreads) {
         this(port, appContext, bizThreads, multipartConfig, virtualThreads,
                 new SerializationConfig());
@@ -132,7 +132,7 @@ public final class TenonServer {
      * @param webConfig the web-layer configuration
      * @param virtualThreads whether business tasks run on virtual threads
      */
-    public TenonServer(int port, AppContext appContext, int bizThreads,
+    public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
                        WebConfig webConfig, boolean virtualThreads) {
         this(port, appContext, bizThreads, webConfig, new ShutdownConfig(), virtualThreads);
     }
@@ -146,7 +146,7 @@ public final class TenonServer {
      * @param shutdownConfig the graceful-shutdown timeout configuration
      * @param virtualThreads whether business tasks run on virtual threads
      */
-    public TenonServer(int port, AppContext appContext, int bizThreads,
+    public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
                        WebConfig webConfig, ShutdownConfig shutdownConfig, boolean virtualThreads) {
         this(port, appContext, bizThreads,
                 webConfig == null ? new MultipartConfig() : webConfig.getMultipart(),
@@ -164,7 +164,7 @@ public final class TenonServer {
      * @param virtualThreads whether business tasks run on virtual threads
      * @param serializationConfig the JSON serialization configuration
      */
-    public TenonServer(int port, AppContext appContext, int bizThreads,
+    public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
                        MultipartConfig multipartConfig, boolean virtualThreads,
                        SerializationConfig serializationConfig) {
         this(port, appContext, bizThreads, multipartConfig, virtualThreads,
@@ -180,11 +180,11 @@ public final class TenonServer {
      * @param virtualThreads whether business tasks run on virtual threads
      * @param serializationConfig the JSON serialization configuration
      * @param drainTimeoutSeconds grace period for in-flight tasks to finish on shutdown
-     * @deprecated Use {@link #TenonServer(int, AppContext, int, MultipartConfig, boolean,
+     * @deprecated Use {@link #TenonServer(int, ConfigurableAppContext, int, MultipartConfig, boolean,
      * SerializationConfig, ShutdownConfig)} to configure all shutdown timeouts.
      */
     @Deprecated
-    public TenonServer(int port, AppContext appContext, int bizThreads,
+    public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
                        MultipartConfig multipartConfig, boolean virtualThreads,
                        SerializationConfig serializationConfig, int drainTimeoutSeconds) {
         this(port, appContext, bizThreads, multipartConfig, virtualThreads,
@@ -201,7 +201,7 @@ public final class TenonServer {
      * @param serializationConfig the JSON serialization configuration
      * @param shutdownConfig the graceful-shutdown timeout configuration
      */
-    public TenonServer(int port, AppContext appContext, int bizThreads,
+    public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
                        MultipartConfig multipartConfig, boolean virtualThreads,
                        SerializationConfig serializationConfig, ShutdownConfig shutdownConfig) {
         this.port = port;

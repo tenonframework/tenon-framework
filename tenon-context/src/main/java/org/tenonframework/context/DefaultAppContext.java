@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * @author Tang
  */
-public class DefaultAppContext implements AppContext {
+public class DefaultAppContext implements ConfigurableAppContext {
 
     private static final Log LOG = LogFactory.getLog(DefaultAppContext.class);
 
@@ -29,6 +29,7 @@ public class DefaultAppContext implements AppContext {
     private final ApplicationEventMulticaster multicaster;
     private final StandardEnvironment environment;
     private final MessageSource messageSource;
+    private final AtomicBoolean refreshed = new AtomicBoolean();
     private final AtomicBoolean closed = new AtomicBoolean();
 
     /**
@@ -57,10 +58,17 @@ public class DefaultAppContext implements AppContext {
     }
 
     /**
-     * Refreshes the application context and publishes a refreshed event.
+     * Completes initialization and publishes a refreshed event. Called once by the bootstrap
+     * layer; repeated calls are ignored and refreshing a closed context is rejected.
      */
     @Override
     public void refresh() {
+        if (closed.get()) {
+            throw new IllegalStateException("AppContext has been closed");
+        }
+        if (!refreshed.compareAndSet(false, true)) {
+            return;
+        }
         // Register all event listeners from the container with the multicaster.
         List<ApplicationListener> listeners = beanFactory.getBeansOfType(ApplicationListener.class);
         for (ApplicationListener listener : listeners) {
@@ -170,7 +178,7 @@ public class DefaultAppContext implements AppContext {
     }
 
     /**
-     * Releases resources held by this instance.
+     * Releases resources held by this instance as the final step of graceful shutdown.
      */
     @Override
     public void close() {

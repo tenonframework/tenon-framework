@@ -119,9 +119,8 @@ public class GuiceBeanFactory implements BeanFactory {
     }
 
     /**
-     * Releases resources held by this instance.
+     * Releases resources held by this instance. Invoked by the configurable application context.
      */
-    @Override
     public void close() {
         Binding<TenonTypeListener> binding =
                 injector.getExistingBinding(Key.get(TenonTypeListener.class));

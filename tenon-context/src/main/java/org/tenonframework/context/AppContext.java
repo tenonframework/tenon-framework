@@ -6,7 +6,12 @@ import org.tenonframework.context.event.ApplicationEvent;
 import org.tenonframework.context.message.MessageSource;
 
 /**
- * Central application context that combines the IOC container, resource loading, event publishing, and message resolution.
+ * Read-only view of the application context that combines the IOC container, environment,
+ * event publishing and message resolution.
+ *
+ * <p>This is the interface handed to application code. Lifecycle operations are deliberately
+ * excluded: {@link ConfigurableAppContext#refresh()} and {@link ConfigurableAppContext#close()}
+ * belong to the bootstrap layer, which owns the startup and graceful-shutdown sequence.</p>
  *
  * @author Tang
  */
@@ -29,15 +34,4 @@ public interface AppContext extends BeanFactory, MessageSource {
      * @param instance the instance
      */
     void injectMembers(Object instance);
-
-    /**
-     * Refreshes the application context and publishes a refreshed event.
-     */
-    void refresh();
-
-    /**
-     * Releases resources held by this instance.
-     */
-    @Override
-    void close();
 }

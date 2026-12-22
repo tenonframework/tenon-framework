@@ -105,6 +105,17 @@ public class ApiFilter implements RequestFilter {
 
 `include` 与 `exclude` 均支持数组/可变参数与集合。模式采用 Ant 语法：`**` 匹配零个或多个路径段，`*` 与 `?` 在单个段内匹配。exclude 优先于 include；未配置 include 时匹配所有路径。`PathMatcher.antMatch(pattern, path)` 是 CORS 与静态资源模块共用的统一实现。
 
+### 应用上下文分层
+
+`App.start()` 返回只读的 `AppContext`：提供 Bean 查找、环境、事件发布与消息解析，不含任何生命周期方法。生命周期操作归属 `ConfigurableAppContext`，由引导层与 `TenonServer` 内部持有：
+
+| 接口 | 用途 |
+| --- | --- |
+| `AppContext` | 暴露给应用代码的只读服务 |
+| `ConfigurableAppContext` | 引导期执行一次 `refresh()`、优雅关闭最后一步 `close()`；继承 `AutoCloseable` |
+
+`BeanFactory` 同样为只读接口，因此持有任一接口的代码都无法直接销毁容器。请勿直接调用 `close()`，应使用 `TenonServer.stop()`（或 JVM shutdown hook），它会先排在途请求并停止 Netty event loop。
+
 ### 生命周期回调
 
 `@Init` 在 Bean 实例化后执行，`@Destroy` 在容器关闭时执行。两者对扫描注册的组件和 `@Bean` 工厂方法返回的对象均生效，回调方法必须无参数。销毁注册表按应用上下文隔离。关闭容器是幂等的；`TenonServer.stop()`（含 JVM shutdown hook）会自动关闭容器，因此生产环境正常退出时 `@Destroy` 会被触发。

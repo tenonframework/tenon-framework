@@ -52,7 +52,7 @@ public final class App {
     /**
      * Starts the application without command line arguments.
      * @param mainClass the application entry class
-     * @return the fully refreshed application context
+     * @return the fully refreshed, read-only application context
      */
     public static AppContext start(Class<?> mainClass) {
         return start(mainClass, new String[0]);
@@ -63,7 +63,7 @@ public final class App {
      * Main method arguments are registered as the highest-priority configuration property source.
      * @param mainClass the application entry class
      * @param args the main method arguments, may be {@code null}
-     * @return the fully refreshed application context
+     * @return the fully refreshed, read-only application context
      */
     public static AppContext start(Class<?> mainClass, String[] args) {
         if (mainClass == null) {

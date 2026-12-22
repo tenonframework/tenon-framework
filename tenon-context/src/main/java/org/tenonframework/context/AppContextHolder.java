@@ -1,7 +1,7 @@
 package org.tenonframework.context;
 
 /**
- * Thread-local static holder providing global access to the current application context.
+ * Static volatile holder providing global access to the current (read-only) application context.
  *
  * @author Tang
  */

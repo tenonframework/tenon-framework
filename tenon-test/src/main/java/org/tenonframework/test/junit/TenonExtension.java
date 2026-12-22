@@ -5,7 +5,7 @@ import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.TestInstancePostProcessor;
-import org.tenonframework.context.AppContext;
+import org.tenonframework.context.ConfigurableAppContext;
 import org.tenonframework.test.context.TenonTestContext;
 import org.tenonframework.test.mark.TenonTest;
 
@@ -37,9 +37,9 @@ public final class TenonExtension implements BeforeAllCallback, TestInstancePost
         boolean applied = TenonTestContext.applyProperties(testClass);
         context.getStore(NAMESPACE).put(KEY_PROPERTIES_APPLIED, applied);
         Injector injector = TenonTestContext.createInjector(testClass, ann.basePackages());
-        AppContext appContext = TenonTestContext.createContext(injector);
+        ConfigurableAppContext appContext = TenonTestContext.createContext(injector);
         context.getStore(NAMESPACE).put(Injector.class, injector);
-        context.getStore(NAMESPACE).put(AppContext.class, appContext);
+        context.getStore(NAMESPACE).put(ConfigurableAppContext.class, appContext);
     }
 
     /**
@@ -78,7 +78,8 @@ public final class TenonExtension implements BeforeAllCallback, TestInstancePost
             return;
         }
         try {
-            AppContext appContext = context.getStore(NAMESPACE).get(AppContext.class, AppContext.class);
+            ConfigurableAppContext appContext = context.getStore(NAMESPACE)
+                    .get(ConfigurableAppContext.class, ConfigurableAppContext.class);
             if (appContext != null) {
                 appContext.close();
             }

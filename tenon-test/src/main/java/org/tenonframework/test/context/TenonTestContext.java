@@ -7,7 +7,7 @@ import com.google.inject.Module;
 import com.google.inject.util.Modules;
 import org.tenonframework.app.AppConfig;
 import org.tenonframework.app.ConfigLoader;
-import org.tenonframework.context.AppContext;
+import org.tenonframework.context.ConfigurableAppContext;
 import org.tenonframework.context.DefaultAppContext;
 import org.tenonframework.context.env.StandardEnvironment;
 import org.tenonframework.context.event.ApplicationEventMulticaster;
@@ -95,7 +95,7 @@ public final class TenonTestContext {
      * @param injector the injector
      * @return the refreshed context
      */
-    public static DefaultAppContext createContext(Injector injector) {
+    public static ConfigurableAppContext createContext(Injector injector) {
         AppConfig config = injector.getInstance(AppConfig.class);
         StandardEnvironment environment = new StandardEnvironment();
         environment.setProperty("app.name", config.getName());
@@ -116,7 +116,7 @@ public final class TenonTestContext {
      * @param packages optional scan packages; defaults to the test class package
      * @return the refreshed context
      */
-    public static AppContext create(Class<?> testClass, String... packages) {
+    public static ConfigurableAppContext create(Class<?> testClass, String... packages) {
         return createContext(createInjector(testClass, packages));
     }
 

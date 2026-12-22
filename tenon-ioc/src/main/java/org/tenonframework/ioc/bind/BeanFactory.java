@@ -3,7 +3,10 @@ package org.tenonframework.ioc.bind;
 import java.util.List;
 
 /**
- * Facade over the IOC container for type-based and name-based bean lookup.
+ * Read-only facade over the IOC container for type-based and name-based bean lookup.
+ *
+ * <p>Lifecycle methods such as {@code close()} deliberately live on the configurable
+ * context layer, so that callers holding this interface cannot tear down the container.</p>
  *
  * @author Tang
  */
@@ -36,9 +39,4 @@ public interface BeanFactory {
      * @return the result
      */
     boolean containsBean(String name);
-
-    /**
-     * Releases resources held by this instance.
-     */
-    void close();
 }

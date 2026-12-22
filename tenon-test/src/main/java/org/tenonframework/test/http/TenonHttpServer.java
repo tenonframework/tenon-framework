@@ -3,6 +3,7 @@ package org.tenonframework.test.http;
 import org.tenonframework.app.AppConfig;
 import org.tenonframework.app.ConfigLoader;
 import org.tenonframework.context.AppContext;
+import org.tenonframework.context.ConfigurableAppContext;
 import org.tenonframework.test.context.TenonTestContext;
 import org.tenonframework.web.TenonServer;
 
@@ -20,12 +21,13 @@ import java.util.Map;
  */
 public final class TenonHttpServer implements AutoCloseable {
 
-    private final AppContext appContext;
+    private final ConfigurableAppContext appContext;
     private final TenonServer server;
     private final HttpClient client;
     private final boolean propertiesApplied;
 
-    private TenonHttpServer(AppContext appContext, TenonServer server, boolean propertiesApplied) {
+    private TenonHttpServer(ConfigurableAppContext appContext, TenonServer server,
+                            boolean propertiesApplied) {
         this.appContext = appContext;
         this.server = server;
         this.propertiesApplied = propertiesApplied;
@@ -43,7 +45,7 @@ public final class TenonHttpServer implements AutoCloseable {
     public static TenonHttpServer start(Class<?> testClass, String... packages) {
         boolean applied = TenonTestContext.applyProperties(testClass);
         try {
-            AppContext context = TenonTestContext.create(testClass, packages);
+            ConfigurableAppContext context = TenonTestContext.create(testClass, packages);
             AppConfig config = ConfigLoader.load();
             TenonServer server = new TenonServer(0, context, config.getBizThreads(),
                     config.getWeb(), config.getShutdown(), config.isVirtualThreads());
@@ -144,7 +146,7 @@ public final class TenonHttpServer implements AutoCloseable {
     }
 
     /**
-     * Returns the application context used by the test server.
+     * Returns the read-only application context used by the test server.
      * @return the context
      */
     public AppContext appContext() {
