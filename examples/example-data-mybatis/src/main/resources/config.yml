@@ -4,6 +4,11 @@ app:
   env: dev
   biz-threads: 50
   virtual-threads: false
+  shutdown:
+    drain-timeout-seconds: 30
+    force-timeout-seconds: 5
+    netty-quiet-period-seconds: 0
+    netty-timeout-seconds: 10
 
 web:
   serialization:

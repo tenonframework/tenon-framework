@@ -21,6 +21,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "app.name=test-app",
         "app.port=19090",
         "app.virtual-threads=true",
+        "app.shutdown.drain-timeout-seconds=9",
+        "app.shutdown.force-timeout-seconds=2",
+        "app.shutdown.netty-quiet-period-seconds=1",
+        "app.shutdown.netty-timeout-seconds=12",
         "web.multipart.max-file-size=2MB"
 })
 @ExtendWith(TenonExtension.class)
@@ -35,6 +39,10 @@ class ConfigOverrideTest {
         assertEquals(19090, config.getPort());
         assertTrue(config.isVirtualThreads());
         assertEquals(2L * 1024 * 1024, config.getWeb().getMultipart().getMaxFileSize());
+        assertEquals(9, config.getShutdown().getDrainTimeoutSeconds());
+        assertEquals(2, config.getShutdown().getForceTimeoutSeconds());
+        assertEquals(1, config.getShutdown().getNettyQuietPeriodSeconds());
+        assertEquals(12, config.getShutdown().getNettyTimeoutSeconds());
     }
 
     @Test

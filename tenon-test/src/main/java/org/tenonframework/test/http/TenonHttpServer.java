@@ -46,7 +46,7 @@ public final class TenonHttpServer implements AutoCloseable {
             AppContext context = TenonTestContext.create(testClass, packages);
             AppConfig config = ConfigLoader.load();
             TenonServer server = new TenonServer(0, context, config.getBizThreads(),
-                    config.getWeb(), config.isVirtualThreads());
+                    config.getWeb(), config.getShutdown(), config.isVirtualThreads());
             server.startAsync();
             return new TenonHttpServer(context, server, applied);
         } catch (RuntimeException e) {

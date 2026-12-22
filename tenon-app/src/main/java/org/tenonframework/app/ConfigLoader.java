@@ -10,6 +10,7 @@ import org.tenonframework.log.config.LoggerConfig;
 import org.tenonframework.log.config.LoggingConfig;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
+import org.tenonframework.web.config.ShutdownConfig;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
@@ -34,6 +35,11 @@ import java.util.Map;
  *   env: dev
  *   biz-threads: 200
  *   virtual-threads: false
+ *   shutdown:
+ *     drain-timeout-seconds: 30
+ *     force-timeout-seconds: 5
+ *     netty-quiet-period-seconds: 0
+ *     netty-timeout-seconds: 10
  * web:
  *   multipart:
  *     enabled: true
@@ -85,6 +91,15 @@ public final class ConfigLoader {
     private static final String KEY_ENV = "env";
     private static final String KEY_BIZ_THREADS = "biz-threads";
     private static final String KEY_VIRTUAL_THREADS = "virtual-threads";
+    private static final String KEY_SHUTDOWN = "shutdown";
+    private static final String KEY_DRAIN_TIMEOUT_SECONDS = "drain-timeout-seconds";
+    private static final String KEY_DRAIN_TIMEOUT_SECONDS_ALIAS = "drainTimeoutSeconds";
+    private static final String KEY_FORCE_TIMEOUT_SECONDS = "force-timeout-seconds";
+    private static final String KEY_FORCE_TIMEOUT_SECONDS_ALIAS = "forceTimeoutSeconds";
+    private static final String KEY_NETTY_QUIET_PERIOD_SECONDS = "netty-quiet-period-seconds";
+    private static final String KEY_NETTY_QUIET_PERIOD_SECONDS_ALIAS = "nettyQuietPeriodSeconds";
+    private static final String KEY_NETTY_TIMEOUT_SECONDS = "netty-timeout-seconds";
+    private static final String KEY_NETTY_TIMEOUT_SECONDS_ALIAS = "nettyTimeoutSeconds";
     private static final String KEY_MULTIPART = "multipart";
     private static final String KEY_SERIALIZATION = "serialization";
     private static final String KEY_DATE_FORMAT = "dateFormat";
@@ -232,6 +247,7 @@ public final class ConfigLoader {
             config.setBizThreads(bizThreads);
         }
         config.setVirtualThreads(readBoolean(section, KEY_VIRTUAL_THREADS, false));
+        applyShutdown(config.getShutdown(), sectionOf(section, KEY_SHUTDOWN));
         if (!sectionOf(section, KEY_MULTIPART).isEmpty()) {
             LOG.warn("Legacy 'app.multipart' section is ignored; use 'web.multipart' instead");
         }
@@ -239,6 +255,26 @@ public final class ConfigLoader {
                 sectionOf(sectionOf(root, KEY_WEB), KEY_MULTIPART));
         applySerialization(config.getWeb().getSerialization(),
                 sectionOf(sectionOf(root, KEY_WEB), KEY_SERIALIZATION));
+    }
+
+    /**
+     * Applies the {@code app.shutdown} section of the parsed root map. Values are read with
+     * their existing defaults, so a missing or invalid key leaves the default in place.
+     * @param config the target shutdown configuration
+     * @param section the parsed shutdown section
+     */
+    private static void applyShutdown(ShutdownConfig config, Map<?, ?> section) {
+        if (section.isEmpty()) {
+            return;
+        }
+        config.setDrainTimeoutSeconds(readInt(section, config.getDrainTimeoutSeconds(),
+                KEY_DRAIN_TIMEOUT_SECONDS, KEY_DRAIN_TIMEOUT_SECONDS_ALIAS));
+        config.setForceTimeoutSeconds(readInt(section, config.getForceTimeoutSeconds(),
+                KEY_FORCE_TIMEOUT_SECONDS, KEY_FORCE_TIMEOUT_SECONDS_ALIAS));
+        config.setNettyQuietPeriodSeconds(readInt(section, config.getNettyQuietPeriodSeconds(),
+                KEY_NETTY_QUIET_PERIOD_SECONDS, KEY_NETTY_QUIET_PERIOD_SECONDS_ALIAS));
+        config.setNettyTimeoutSeconds(readInt(section, config.getNettyTimeoutSeconds(),
+                KEY_NETTY_TIMEOUT_SECONDS, KEY_NETTY_TIMEOUT_SECONDS_ALIAS));
     }
 
     /**
@@ -395,18 +431,32 @@ public final class ConfigLoader {
      * @return the parsed value, or {@code 0} when absent or invalid
      */
     private static int readInt(Map<?, ?> map, String key) {
-        Object value = map.get(key);
-        if (value instanceof Number) {
-            return ((Number) value).intValue();
-        }
-        if (value != null) {
+        return readInt(map, 0, key);
+    }
+
+    /**
+     * Reads an integer value from a map, checking the given keys in order.
+     * @param map the source map
+     * @param defaultValue the value used when absent or invalid
+     * @param keys the candidate keys
+     * @return the parsed value
+     */
+    private static int readInt(Map<?, ?> map, int defaultValue, String... keys) {
+        for (String key : keys) {
+            Object value = map.get(key);
+            if (value == null) {
+                continue;
+            }
+            if (value instanceof Number) {
+                return ((Number) value).intValue();
+            }
             try {
                 return Integer.parseInt(String.valueOf(value).trim());
             } catch (NumberFormatException ignored) {
                 LOG.warn("Invalid integer for '" + key + "': " + value);
             }
         }
-        return 0;
+        return defaultValue;
     }
 
     /**

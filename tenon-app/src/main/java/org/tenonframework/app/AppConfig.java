@@ -1,6 +1,7 @@
 package org.tenonframework.app;
 
 import org.tenonframework.web.config.MultipartConfig;
+import org.tenonframework.web.config.ShutdownConfig;
 import org.tenonframework.web.config.WebConfig;
 
 /**
@@ -16,6 +17,7 @@ public final class AppConfig {
     private int bizThreads = Math.max(2, Runtime.getRuntime().availableProcessors() * 2);
     private boolean virtualThreads = false;
     private final WebConfig web = new WebConfig();
+    private final ShutdownConfig shutdown = new ShutdownConfig();
 
     /**
      * Returns the application name.
@@ -116,6 +118,14 @@ public final class AppConfig {
     }
 
     /**
+     * Returns the graceful-shutdown timeout configuration.
+     * @return the shutdown configuration, never {@code null}
+     */
+    public ShutdownConfig getShutdown() {
+        return shutdown;
+    }
+
+    /**
      * Returns the multipart upload configuration.
      * @return the multipart configuration, never {@code null}
      * @deprecated Use {@link #getWeb()} and {@link WebConfig#getMultipart()} instead.
@@ -133,6 +143,6 @@ public final class AppConfig {
     public String toString() {
         return "AppConfig{name='" + name + "', port=" + port + ", env='" + env
                 + "', bizThreads=" + bizThreads + ", virtualThreads=" + virtualThreads
-                + ", web=" + web + "}";
+                + ", web=" + web + ", shutdown=" + shutdown + "}";
     }
 }

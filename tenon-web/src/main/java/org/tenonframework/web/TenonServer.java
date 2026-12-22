@@ -16,6 +16,7 @@ import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.codec.HttpHandler;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
+import org.tenonframework.web.config.ShutdownConfig;
 import org.tenonframework.web.config.WebConfig;
 import org.tenonframework.web.intercept.Interceptor;
 import org.tenonframework.web.route.ResourceScanner;
@@ -49,16 +50,16 @@ public final class TenonServer {
     private final boolean virtualThreads;
     private final MultipartConfig multipartConfig;
     private final SerializationConfig serializationConfig;
+    private final ShutdownConfig shutdownConfig;
 
     /** Default grace period (seconds) for in-flight business tasks to finish during shutdown. */
-    public static final int DEFAULT_DRAIN_TIMEOUT_SECONDS = 30;
+    public static final int DEFAULT_DRAIN_TIMEOUT_SECONDS = ShutdownConfig.DEFAULT_DRAIN_TIMEOUT_SECONDS;
 
     private final AtomicBoolean shutdownHookRegistered = new AtomicBoolean();
     private final AtomicBoolean contextClosed = new AtomicBoolean();
     private final AtomicBoolean stopped = new AtomicBoolean();
     /** Shared with every HttpHandler; flipped to false first so no new work enters the pool. */
     private final AtomicBoolean accepting = new AtomicBoolean(true);
-    private final int drainTimeoutSeconds;
     private volatile Channel serverChannel;
     private volatile EventLoopGroup boss;
     private volatile EventLoopGroup worker;
@@ -130,10 +131,25 @@ public final class TenonServer {
      */
     public TenonServer(int port, AppContext appContext, int bizThreads,
                        WebConfig webConfig, boolean virtualThreads) {
+        this(port, appContext, bizThreads, webConfig, new ShutdownConfig(), virtualThreads);
+    }
+
+    /**
+     * Creates a new TenonServer from the resolved web and shutdown configuration.
+     * @param port the port
+     * @param appContext the appContext
+     * @param bizThreads maximum concurrent business tasks
+     * @param webConfig the web-layer configuration
+     * @param shutdownConfig the graceful-shutdown timeout configuration
+     * @param virtualThreads whether business tasks run on virtual threads
+     */
+    public TenonServer(int port, AppContext appContext, int bizThreads,
+                       WebConfig webConfig, ShutdownConfig shutdownConfig, boolean virtualThreads) {
         this(port, appContext, bizThreads,
                 webConfig == null ? new MultipartConfig() : webConfig.getMultipart(),
                 virtualThreads,
-                webConfig == null ? new SerializationConfig() : webConfig.getSerialization());
+                webConfig == null ? new SerializationConfig() : webConfig.getSerialization(),
+                shutdownConfig);
     }
 
     /**
@@ -149,7 +165,7 @@ public final class TenonServer {
                        MultipartConfig multipartConfig, boolean virtualThreads,
                        SerializationConfig serializationConfig) {
         this(port, appContext, bizThreads, multipartConfig, virtualThreads,
-                serializationConfig, DEFAULT_DRAIN_TIMEOUT_SECONDS);
+                serializationConfig, new ShutdownConfig());
     }
 
     /**
@@ -161,10 +177,30 @@ public final class TenonServer {
      * @param virtualThreads whether business tasks run on virtual threads
      * @param serializationConfig the JSON serialization configuration
      * @param drainTimeoutSeconds grace period for in-flight tasks to finish on shutdown
+     * @deprecated Use {@link #TenonServer(int, AppContext, int, MultipartConfig, boolean,
+     * SerializationConfig, ShutdownConfig)} to configure all shutdown timeouts.
      */
+    @Deprecated
     public TenonServer(int port, AppContext appContext, int bizThreads,
                        MultipartConfig multipartConfig, boolean virtualThreads,
                        SerializationConfig serializationConfig, int drainTimeoutSeconds) {
+        this(port, appContext, bizThreads, multipartConfig, virtualThreads,
+                serializationConfig, withDrainTimeout(drainTimeoutSeconds));
+    }
+
+    /**
+     * Creates a new TenonServer with explicit multipart, serialization and shutdown settings.
+     * @param port the port
+     * @param appContext the appContext
+     * @param bizThreads maximum concurrent business tasks
+     * @param multipartConfig the multipart upload configuration
+     * @param virtualThreads whether business tasks run on virtual threads
+     * @param serializationConfig the JSON serialization configuration
+     * @param shutdownConfig the graceful-shutdown timeout configuration
+     */
+    public TenonServer(int port, AppContext appContext, int bizThreads,
+                       MultipartConfig multipartConfig, boolean virtualThreads,
+                       SerializationConfig serializationConfig, ShutdownConfig shutdownConfig) {
         this.port = port;
         this.appContext = appContext;
         this.bizThreads = Math.max(1, bizThreads);
@@ -172,7 +208,19 @@ public final class TenonServer {
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
         this.serializationConfig = serializationConfig == null
                 ? new SerializationConfig() : serializationConfig;
-        this.drainTimeoutSeconds = Math.max(0, drainTimeoutSeconds);
+        this.shutdownConfig = shutdownConfig == null ? new ShutdownConfig() : shutdownConfig;
+    }
+
+    /**
+     * Builds a shutdown configuration with only the drain timeout overridden, for the legacy
+     * constructor that accepts a single timeout value.
+     * @param drainTimeoutSeconds the drain timeout
+     * @return the shutdown configuration
+     */
+    private static ShutdownConfig withDrainTimeout(int drainTimeoutSeconds) {
+        ShutdownConfig config = new ShutdownConfig();
+        config.setDrainTimeoutSeconds(drainTimeoutSeconds);
+        return config;
     }
 
     /**
@@ -322,11 +370,13 @@ public final class TenonServer {
             businessPool = null;
             pool.shutdown();
             try {
-                if (!pool.awaitTermination(drainTimeoutSeconds, TimeUnit.SECONDS)) {
-                    LOG.warn("Business pool did not drain within " + drainTimeoutSeconds
+                int drainTimeout = shutdownConfig.getDrainTimeoutSeconds();
+                if (!pool.awaitTermination(drainTimeout, TimeUnit.SECONDS)) {
+                    LOG.warn("Business pool did not drain within " + drainTimeout
                             + "s; forcing shutdownNow()");
                     pool.shutdownNow();
-                    if (!pool.awaitTermination(5, TimeUnit.SECONDS)) {
+                    int forceTimeout = shutdownConfig.getForceTimeoutSeconds();
+                    if (!pool.awaitTermination(forceTimeout, TimeUnit.SECONDS)) {
                         LOG.warn("Business pool still active after shutdownNow()");
                     }
                 }
@@ -338,12 +388,14 @@ public final class TenonServer {
         // 4. All business tasks are done; now it is safe to tear down the Netty event loops.
         //    A zero quiet period avoids the default ~2s idle wait; the bounded timeout prevents
         //    a stuck channel from blocking shutdown indefinitely.
+        long quietPeriod = shutdownConfig.getNettyQuietPeriodSeconds();
+        long nettyTimeout = shutdownConfig.getNettyTimeoutSeconds();
         if (boss != null) {
-            boss.shutdownGracefully(0, 10, TimeUnit.SECONDS).syncUninterruptibly();
+            boss.shutdownGracefully(quietPeriod, nettyTimeout, TimeUnit.SECONDS).syncUninterruptibly();
             boss = null;
         }
         if (worker != null) {
-            worker.shutdownGracefully(0, 10, TimeUnit.SECONDS).syncUninterruptibly();
+            worker.shutdownGracefully(quietPeriod, nettyTimeout, TimeUnit.SECONDS).syncUninterruptibly();
             worker = null;
         }
         // 5. Close the container last so @Destroy callbacks fire after all requests are drained.

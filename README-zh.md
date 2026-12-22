@@ -80,7 +80,9 @@ public class UserController {
 
 ### 优雅关闭
 
-`TenonServer.stop()` 按固定顺序关闭：原子拒绝新请求（返回 503）→ 关闭监听通道 → 等待在途业务任务完成 → 再停止 Netty event loop → 最后关闭应用上下文。event loop 保持存活直到业务线程池排空完毕，确保在途处理器仍能写回响应。业务池有宽限期（默认 30 秒，可通过 `TenonServer(..., drainTimeoutSeconds)` 构造器配置），超时后才会强制中断任务。`stop()` 是幂等的，从 shutdown hook 或测试中多次调用都安全。
+`TenonServer.stop()` 按固定顺序关闭：原子拒绝新请求（返回 503）→ 关闭监听通道 → 等待在途业务任务完成 → 再停止 Netty event loop → 最后关闭应用上下文。event loop 保持存活直到业务线程池排空完毕，确保在途处理器仍能写回响应。宽限期届满后才会强制中断任务。`stop()` 是幂等的，从 shutdown hook 或测试中多次调用都安全。
+
+所有关闭超时都在 `app.shutdown` 下配置（单位秒）：`drain-timeout-seconds`（默认 30，`shutdownNow()` 前的 `awaitTermination`）、`force-timeout-seconds`（默认 5，`shutdownNow()` 后的 `awaitTermination`）、`netty-quiet-period-seconds`（默认 0）与 `netty-timeout-seconds`（默认 10）——后两者传给 Netty 的 `shutdownGracefully(quietPeriod, timeout, unit)`。键名同时支持短横线与驼峰两种写法，并可通过同名环境变量、系统属性、命令行参数或 `@TenonTest(properties)` 覆盖。
 
 ### 工厂 Bean
 
@@ -123,6 +125,11 @@ app:
   env: dev
   biz-threads: 200
   virtual-threads: false
+  shutdown:
+    drain-timeout-seconds: 30    # shutdownNow() 前等待在途任务的秒数
+    force-timeout-seconds: 5     # shutdownNow() 后等待的秒数
+    netty-quiet-period-seconds: 0
+    netty-timeout-seconds: 10
 web:
   multipart:
     enabled: true

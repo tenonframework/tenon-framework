@@ -6,6 +6,12 @@ app:
 #  biz-threads: 200
   # Requires Java 21+ at runtime. Compiled baseline remains Java 17.
 #  virtual-threads: false
+  # Graceful-shutdown timeouts (seconds).
+  shutdown:
+    drain-timeout-seconds: 30    # wait for in-flight tasks before shutdownNow()
+    force-timeout-seconds: 5     # wait after shutdownNow()
+    netty-quiet-period-seconds: 0
+    netty-timeout-seconds: 10
 
 web:
   multipart:

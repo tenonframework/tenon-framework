@@ -80,7 +80,9 @@ Key annotations: `@Component`, `@Config`, `@Bean`, `@ConditionalOnProperty`, `@C
 
 ### Graceful shutdown
 
-`TenonServer.stop()` shuts down in a fixed order: atomically refuse new requests (HTTP 503) → close the listening channel → wait for in-flight business tasks to finish → then stop the Netty event loops → finally close the application context. Keeping the event loops alive until the business pool has drained guarantees that in-flight handlers can still write their responses. The pool is given a grace period (default 30 s, configurable via the `TenonServer(..., drainTimeoutSeconds)` constructor); only after it expires are tasks forcefully interrupted. `stop()` is idempotent and safe to call from the shutdown hook and from tests.
+`TenonServer.stop()` shuts down in a fixed order: atomically refuse new requests (HTTP 503) → close the listening channel → wait for in-flight business tasks to finish → then stop the Netty event loops → finally close the application context. Keeping the event loops alive until the business pool has drained guarantees that in-flight handlers can still write their responses. Only after the drain grace period expires are tasks forcefully interrupted. `stop()` is idempotent and safe to call from the shutdown hook and from tests.
+
+All shutdown timeouts are configurable under `app.shutdown` (values in seconds): `drain-timeout-seconds` (default 30, `awaitTermination` before `shutdownNow()`), `force-timeout-seconds` (default 5, `awaitTermination` after `shutdownNow()`), `netty-quiet-period-seconds` (default 0) and `netty-timeout-seconds` (default 10) — the last two are passed to Netty's `shutdownGracefully(quietPeriod, timeout, unit)`. Both kebab-case and camelCase keys are accepted, and the values can be overridden by same-name environment variables, system properties, CLI arguments or `@TenonTest(properties)`.
 
 ### Factory beans
 
@@ -123,6 +125,11 @@ app:
   env: dev
   biz-threads: 200
   virtual-threads: false
+  shutdown:
+    drain-timeout-seconds: 30    # wait for in-flight tasks before shutdownNow()
+    force-timeout-seconds: 5     # wait after shutdownNow()
+    netty-quiet-period-seconds: 0
+    netty-timeout-seconds: 10
 web:
   multipart:
     enabled: true
