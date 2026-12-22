@@ -40,5 +40,9 @@
             <groupId>org.tenonframework</groupId>
             <artifactId>tenon-web-validator</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-web-static</artifactId>
+        </dependency>
     </dependencies>
 </project>

@@ -24,6 +24,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 | tenon-web-cors | `org.tenonframework.web.cors` | CORS preflight and header injection via a pre-routing RequestFilter |
 | tenon-web-i18n | `org.tenonframework.web.i18n` | YAML-driven message bundles and per-request locale resolution |
 | tenon-web-validator | `org.tenonframework.web.validator` | JSR-303 bean validation of controller arguments with i18n messages |
+| tenon-web-static | `org.tenonframework.web.staticres` | Static resource mapping from classpath and file locations |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG integration, stubs, HTTP test server |
 | tenon-app | `org.tenonframework.app` | Bootstrap: starts the server from `config.yml` |
 
@@ -35,7 +36,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 | example-data-mybatis | MyBatis example with db1/db2 H2 and db3 MySQL |
 | example-test-case | Centralized regression tests for both examples |
 
-Dependency direction: `core <- log-logback`, `core <- ioc <- context <- aop / web`; `web-cors` and `web-i18n` depend on `web`; `web-validator` depends on `web` and `web-i18n`; `app` depends on `web` and other framework modules; `test` depends on `context`, `web` and `app`; `example-test-case` depends on both example modules. Optional integration modules (AOP, MyBatis, CORS, I18n, Validator) self-register through the `TenonModuleProvider` SPI.
+Dependency direction: `core <- log-logback`, `core <- ioc <- context <- aop / web`; `web-cors`, `web-i18n` and `web-static` depend on `web`; `web-validator` depends on `web` and `web-i18n`; `app` depends on `web` and other framework modules; `test` depends on `context`, `web` and `app`; `example-test-case` depends on both example modules. Optional integration modules (AOP, MyBatis, CORS, I18n, Validator, Static) self-register through the `TenonModuleProvider` SPI.
 
 ## Development
 
@@ -76,6 +77,33 @@ public class UserController {
 `Context` exposes `request()` and `response()`. Interceptors implement `beforeHandle`, `afterHandle` and `finalProcess`, ordered by `order()`.
 
 Key annotations: `@Component`, `@Config`, `@Bean`, `@ConditionalOnProperty`, `@ConditionalOnBean`, `@ConditionalOnMissingBean`, `@ConditionalOnExpression`, `@Value`, `@Init`, `@Destroy` (ioc.mark); `@Controller` (web.mark); `@Transactional`, `@RequiresRole`, `@Loggable`, `@Order` (aop.mark); Jakarta RESTful Web Services 4.0 route and parameter annotations; JSR-330 `@Inject`.
+
+### Path matching rules
+
+`RequestFilter` and `Interceptor` can declare the URLs they apply to with `pathMatcher()`. It defaults to `null` (apply to every path); when non-null, the default `matches()` delegates directly to `PathMatcher.match(requestPath)`. Build the matcher once and keep it in a field so the rule is not rebuilt per request:
+
+```java
+@Component
+public class ApiFilter implements RequestFilter {
+
+    private final PathMatcher pathMatcher = PathMatcher.build()
+            .include("/api/**", "/admin/**")
+            .exclude(List.of("/api/health"));
+
+    @Override
+    public PathMatcher pathMatcher() {
+        return pathMatcher;
+    }
+
+    @Override
+    public boolean filter(Context context) {
+        // ...
+        return true;
+    }
+}
+```
+
+`include` and `exclude` accept both arrays/varargs and collections. Patterns use Ant syntax: `**` matches zero or more segments, `*` and `?` match within one segment. Excludes take precedence over includes, and with no include pattern every path matches. `PathMatcher.antMatch(pattern, path)` is the shared implementation also used by the CORS and static modules.
 
 ### Lifecycle callbacks
 
@@ -183,6 +211,13 @@ web:
     enabled: true
     fail-fast: false
     groups: []            # optional validation group class names
+  static:
+    enabled: true
+    path-pattern: /**     # URL prefix served as static content
+    cache-seconds: 3600   # 0 disables the Cache-Control header
+    locations:
+      - classpath:/static/**   # resources directory
+      - file:./dist/**         # directory next to the application jar
 logging:
   appender:
     console:
@@ -247,6 +282,12 @@ Constraint messages are resolved for the current request locale. A message such 
 
 The web layer owns the `ArgumentValidator` / `ValidationException` / `ValidationError` contracts, so a custom validator can be contributed as a bean without depending on any concrete validation API.
 
+### Static resources
+
+Add `tenon-web-static` to the classpath to serve static files; it self-registers through the `TenonModuleProvider` SPI. It runs as a `RequestFilter` before route matching: when a `GET`/`HEAD` request under `web.static.path-pattern` matches a file in one of the configured `locations`, the file is written as raw bytes (with inferred `Content-Type` and optional `Cache-Control`) and the request is short-circuited. When no file matches, routing continues normally, so controller routes are unaffected.
+
+A location is `classpath:/...` (resources) or `file:...` (filesystem). The trailing `/**` marks a recursive root. For `file:` locations, `./` is resolved against the directory containing the running application jar, so `file:./dist/**` serves `<jar-dir>/dist/`; an absolute path such as `file:/opt/app/dist/**` is also accepted. Paths containing `..` are rejected. Configure under `web.static` in `config.yml` (see example above) or supply a `@Bean StaticConfiguration`, which takes precedence. The optional `cache-seconds` adds `Cache-Control: max-age=<n>`; zero omits it.
+
 ## Testing
 
 All example tests are in `examples/example-test-case`.
@@ -258,6 +299,7 @@ All example tests are in `examples/example-test-case`.
 - **Serialization**: `SerializationConfigTest` covers date, number, boolean, enum and null switches; `SerializationHttpTest` proves that `web.serialization` overrides reach a real HTTP response.
 - **Internationalization**: `I18nConfigFileTest` covers YAML settings, inline and external messages, locale parameters, `Accept-Language` and fallback; `I18nBeanConfigTest` verifies `@Bean I18nConfiguration` precedence and SPI filter registration.
 - **Bean validation**: `ValidatorConfigFileTest` checks `web.validator` settings, HTTP 400 responses, all violations and localized messages for both locales; `ValidatorBeanConfigTest` verifies `@Bean ValidatorConfiguration` precedence and fail-fast behavior.
+- **Static resources**: `StaticConfigFileTest` covers classpath locations, content types, cache headers, nested files, fall-through to controller routes, HEAD requests and path traversal protection; `StaticBeanConfigTest` verifies `@Bean StaticConfiguration` precedence and `file:` locations.
 - **XML mappers**: `XmlMapperTest` checks that `mapper-locations` statements are registered per datasource (including db2's `findByUser`), isolated from other datasources and executable.
 - **Annotation mappers**: `AnnotationMapperTest` covers the four annotation statements of `OrderMapper`, their execution, and an annotation-insert → XML-query round trip proving both styles coexist in one interface.
 

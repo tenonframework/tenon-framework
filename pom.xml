@@ -23,6 +23,7 @@
         <module>tenon-web-cors</module>
         <module>tenon-web-i18n</module>
         <module>tenon-web-validator</module>
+        <module>tenon-web-static</module>
         <module>tenon-test</module>
         <module>tenon-app</module>
         <module>examples/example-mvc</module>
@@ -108,6 +109,11 @@
             <dependency>
                 <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-web-validator</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-web-static</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

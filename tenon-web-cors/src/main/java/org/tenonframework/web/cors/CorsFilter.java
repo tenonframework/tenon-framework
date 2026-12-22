@@ -10,6 +10,7 @@ import org.tenonframework.web.Context;
 import org.tenonframework.web.Request;
 import org.tenonframework.web.Response;
 import org.tenonframework.web.filter.RequestFilter;
+import org.tenonframework.web.route.PathMatcher;
 
 import java.util.Locale;
 import java.util.Set;
@@ -171,37 +172,15 @@ public final class CorsFilter implements RequestFilter {
     }
 
     /**
-     * Matches a path against a simple Ant-style pattern supporting {@code **} and {@code *}.
+     * Matches a path against a single Ant-style pattern. Delegates to the shared
+     * {@link PathMatcher#antMatch(String, String)} so that CORS and path rules use
+     * exactly the same pattern syntax.
      * @param pattern the pattern
      * @param path the path
      * @return the result
      */
     public static boolean antMatch(String pattern, String path) {
-        if (pattern == null || path == null) {
-            return false;
-        }
-        if ("/**".equals(pattern) || "*".equals(pattern)) {
-            return true;
-        }
-        if (pattern.equals(path)) {
-            return true;
-        }
-        if (pattern.endsWith("/**")) {
-            String prefix = pattern.substring(0, pattern.length() - 2);
-            while (prefix.endsWith("/")) {
-                prefix = prefix.substring(0, prefix.length() - 1);
-            }
-            return path.equals(prefix) || path.startsWith(prefix + "/");
-        }
-        if (pattern.endsWith("/*")) {
-            String prefix = pattern.substring(0, pattern.length() - 1);
-            if (!path.startsWith(prefix)) {
-                return false;
-            }
-            String tail = path.substring(prefix.length());
-            return !tail.contains("/");
-        }
-        return false;
+        return PathMatcher.antMatch(pattern, path);
     }
 
     /**

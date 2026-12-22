@@ -66,6 +66,12 @@ web:
   validator:
     enabled: true
     fail-fast: false
+  static:
+    enabled: true
+    path-pattern: /assets/**
+    cache-seconds: 60
+    locations:
+      - classpath:/static/**
 
 logging:
   logger:

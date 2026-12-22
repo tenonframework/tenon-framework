@@ -1,6 +1,7 @@
 package org.tenonframework.web.intercept;
 
 import org.tenonframework.web.Context;
+import org.tenonframework.web.route.PathMatcher;
 import org.tenonframework.web.route.Route;
 
 /**
@@ -17,12 +18,34 @@ import org.tenonframework.web.route.Route;
 public interface Interceptor {
 
     /**
+     * Returns the path matching rule for this interceptor, or {@code null} to apply to every path.
+     *
+     * <p>Implementations should build the matcher once and keep it in a field, then return
+     * that field from here, so that the pattern set is not rebuilt on every request.</p>
+     *
+     * @return the path matching rule, or {@code null} when no path restriction applies
+     */
+    default PathMatcher pathMatcher() {
+        return null;
+    }
+
+    /**
      * Returns whether this interceptor applies to the given request.
+     *
+     * <p>When {@link #pathMatcher()} is non-null the decision is delegated directly to
+     * {@link PathMatcher#match(String)} using the actual request path from the context;
+     * otherwise every request applies. Implementations with extra conditions may override
+     * this method.</p>
+     *
      * @param context the current web context
      * @param route the matched route
      * @return {@code true} to apply, {@code false} to skip entirely
      */
     default boolean matches(Context context, Route route) {
+        PathMatcher matcher = pathMatcher();
+        if (matcher != null) {
+            return matcher.match(context.request().path());
+        }
         return true;
     }
 

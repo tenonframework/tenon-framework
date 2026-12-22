@@ -3,6 +3,7 @@ package org.tenonframework.web.filter;
 import org.tenonframework.web.Context;
 import org.tenonframework.web.Request;
 import org.tenonframework.web.Response;
+import org.tenonframework.web.route.PathMatcher;
 
 /**
  * Filter that runs on the event loop before route matching and before business dispatch.
@@ -20,11 +21,32 @@ import org.tenonframework.web.Response;
 public interface RequestFilter {
 
     /**
+     * Returns the path matching rule for this filter, or {@code null} to apply to every path.
+     *
+     * <p>Implementations should build the matcher once and keep it in a field, then return
+     * that field from here, so that the pattern set is not rebuilt on every request.</p>
+     *
+     * @return the path matching rule, or {@code null} when no path restriction applies
+     */
+    default PathMatcher pathMatcher() {
+        return null;
+    }
+
+    /**
      * Returns whether this filter applies to the given request.
+     *
+     * <p>When {@link #pathMatcher()} is non-null the decision is delegated directly to
+     * {@link PathMatcher#match(String)} using the request path; otherwise every request applies.
+     * Implementations with extra conditions may override this method.</p>
+     *
      * @param request the current request
      * @return {@code true} to apply, {@code false} to skip entirely
      */
     default boolean matches(Request request) {
+        PathMatcher matcher = pathMatcher();
+        if (matcher != null) {
+            return matcher.match(request.path());
+        }
         return true;
     }
 

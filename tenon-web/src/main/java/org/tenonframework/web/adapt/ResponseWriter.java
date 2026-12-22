@@ -105,6 +105,32 @@ public final class ResponseWriter {
     }
 
     /**
+     * Writes a response with raw bytes and an explicit content type. Used for static files and
+     * other preformatted payloads that must not be serialized as JSON.
+     * @param ctx the ctx
+     * @param request the request
+     * @param status the status
+     * @param contentType the content type
+     * @param bytes the response bytes
+     * @param headers the response headers
+     */
+    public static void writeBytes(ChannelHandlerContext ctx, FullHttpRequest request,
+                                  HttpResponseStatus status, String contentType, byte[] bytes,
+                                  Map<String, String> headers) {
+        byte[] content = bytes == null ? new byte[0] : bytes;
+        FullHttpResponse response = new DefaultFullHttpResponse(
+                HttpVersion.HTTP_1_1, status, Unpooled.wrappedBuffer(content));
+        if (headers != null) {
+            headers.forEach(response.headers()::set);
+        }
+        response.headers().set(HttpHeaderNames.CONTENT_TYPE,
+                contentType == null || contentType.trim().isEmpty()
+                        ? "application/octet-stream" : contentType);
+        response.headers().set(HttpHeaderNames.CONTENT_LENGTH, content.length);
+        writeAndFlush(ctx, request, response);
+    }
+
+    /**
      * Writes an error response for an unhandled exception.
      * @param ctx the ctx
      * @param request the request

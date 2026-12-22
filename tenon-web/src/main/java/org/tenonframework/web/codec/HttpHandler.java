@@ -13,6 +13,7 @@ import org.tenonframework.web.Context;
 import org.tenonframework.web.Request;
 import org.tenonframework.web.Response;
 import org.tenonframework.web.adapt.ArgumentResolver;
+import org.tenonframework.web.adapt.RawBody;
 import org.tenonframework.web.adapt.RequestContext;
 import org.tenonframework.web.adapt.ResponseWriter;
 import org.tenonframework.web.config.MultipartConfig;
@@ -237,9 +238,14 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
                 }
                 if (!filter.filter(filterContext)) {
                     HttpResponseStatus status = HttpResponseStatus.valueOf(webResponse.status());
-                    if (webResponse.hasBody()) {
+                    Object body = webResponse.body();
+                    if (body instanceof RawBody) {
+                        RawBody raw = (RawBody) body;
+                        ResponseWriter.writeBytes(ctx, nettyRequest, status,
+                                raw.contentType(), raw.content(), webResponse.headers());
+                    } else if (webResponse.hasBody()) {
                         ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
-                                status, webResponse.body(), webResponse.headers());
+                                status, body, webResponse.headers());
                     } else {
                         ResponseWriter.writeEmpty(ctx, nettyRequest, status, webResponse.headers());
                     }

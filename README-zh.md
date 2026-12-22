@@ -24,6 +24,7 @@
 | tenon-web-cors | `org.tenonframework.web.cors` | 通过路由前 RequestFilter 实现 CORS 预检与响应头注入 |
 | tenon-web-i18n | `org.tenonframework.web.i18n` | YAML 配置的消息资源与按请求解析语言 |
 | tenon-web-validator | `org.tenonframework.web.validator` | 基于 JSR-303 的 Controller 参数校验与国际化消息 |
+| tenon-web-static | `org.tenonframework.web.staticres` | 从 classpath 与本地目录映射静态资源 |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG 整合、Stub、HTTP 测试服务 |
 | tenon-app | `org.tenonframework.app` | 启动模块：从 `config.yml` 启动服务 |
 
@@ -35,7 +36,7 @@
 | example-data-mybatis | MyBatis 示例：db1/db2 使用 H2，db3 使用 MySQL |
 | example-test-case | 两个示例应用的集中回归测试模块 |
 
-依赖方向：`core <- log-logback`、`core <- ioc <- context <- aop / web`；`web-cors` 与 `web-i18n` 依赖 `web`；`web-validator` 依赖 `web` 与 `web-i18n`；`app` 依赖 `web` 及其他框架模块；`test` 依赖 `context`、`web`、`app`；`example-test-case` 同时依赖两个示例模块。可选集成模块（AOP、MyBatis、CORS、I18n、Validator）均通过 `TenonModuleProvider` SPI 自注册。
+依赖方向：`core <- log-logback`、`core <- ioc <- context <- aop / web`；`web-cors`、`web-i18n`、`web-static` 依赖 `web`；`web-validator` 依赖 `web` 与 `web-i18n`；`app` 依赖 `web` 及其他框架模块；`test` 依赖 `context`、`web`、`app`；`example-test-case` 同时依赖两个示例模块。可选集成模块（AOP、MyBatis、CORS、I18n、Validator、Static）均通过 `TenonModuleProvider` SPI 自注册。
 
 ## 开发
 
@@ -76,6 +77,33 @@ public class UserController {
 `Context` 通过 `request()` 与 `response()` 暴露当前请求和响应。拦截器实现 `beforeHandle`、`afterHandle`、`finalProcess`，按 `order()` 排序执行。
 
 主要注解：`@Component`、`@Config`、`@Bean`、`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`、`@Value`、`@Init`、`@Destroy`（ioc.mark）；`@Controller`（web.mark）；`@Transactional`、`@RequiresRole`、`@Loggable`、`@Order`（aop.mark）；Jakarta RESTful Web Services 4.0 路由与参数注解；JSR-330 `@Inject`。
+
+### 路径匹配规则
+
+`RequestFilter` 与 `Interceptor` 可通过 `pathMatcher()` 声明生效路径。默认返回 `null`（对所有路径生效）；非 null 时默认 `matches()` 直接委托给 `PathMatcher.match(requestPath)`。建议构建一次并存为成员变量，避免每个请求重复创建：
+
+```java
+@Component
+public class ApiFilter implements RequestFilter {
+
+    private final PathMatcher pathMatcher = PathMatcher.build()
+            .include("/api/**", "/admin/**")
+            .exclude(List.of("/api/health"));
+
+    @Override
+    public PathMatcher pathMatcher() {
+        return pathMatcher;
+    }
+
+    @Override
+    public boolean filter(Context context) {
+        // ...
+        return true;
+    }
+}
+```
+
+`include` 与 `exclude` 均支持数组/可变参数与集合。模式采用 Ant 语法：`**` 匹配零个或多个路径段，`*` 与 `?` 在单个段内匹配。exclude 优先于 include；未配置 include 时匹配所有路径。`PathMatcher.antMatch(pattern, path)` 是 CORS 与静态资源模块共用的统一实现。
 
 ### 生命周期回调
 
@@ -182,6 +210,13 @@ web:
     enabled: true
     fail-fast: false
     groups: []            # 可选的校验分组类名
+  static:
+    enabled: true
+    path-pattern: /**     # 作为静态内容提供的 URL 前缀
+    cache-seconds: 3600   # 0 表示不输出 Cache-Control 头
+    locations:
+      - classpath:/static/**   # resources 目录
+      - file:./dist/**         # 应用 jar 所在目录
 logging:
   appender:
     console:
@@ -246,6 +281,12 @@ SQL 支持两种编写方式：由各数据源 `mapper-locations`（classpath �
 
 Web 层持有 `ArgumentValidator` / `ValidationException` / `ValidationError` 契约，因此自定义校验器无需依赖任何具体校验 API 即可作为 Bean 注册。
 
+### 静态资源
+
+将 `tenon-web-static` 加入 classpath 即可提供静态文件服务，它通过 `TenonModuleProvider` SPI 自注册。它作为 `RequestFilter` 在路由匹配之前运行：当 `GET`/`HEAD` 请求落在 `web.static.path-pattern` 下，且命中某个 `locations` 中的文件时，文件会以原始字节写出（自动推断 `Content-Type`，并可输出 `Cache-Control`），请求被短路。若没有命中文件，则继续正常路由，Controller 路由不受影响。
+
+location 分为 `classpath:/...`（classpath 资源）与 `file:...`（文件系统）。末尾的 `/**` 表示递归根目录。对于 `file:` location，`./` 相对于应用 jar 所在目录解析，因此 `file:./dist/**` 提供 `<jar目录>/dist/` 下的文件；也支持绝对路径如 `file:/opt/app/dist/**`。含 `..` 的路径会被拒绝。配置写在 `config.yml` 的 `web.static` 节点（见上方示例），或通过 `@Bean StaticConfiguration` 提供，后者优先。可选的 `cache-seconds` 会输出 `Cache-Control: max-age=<n>`，为 0 时不输出。
+
 ## 测试
 
 所有示例测试集中在 `examples/example-test-case`。
@@ -257,6 +298,7 @@ Web 层持有 `ArgumentValidator` / `ValidationException` / `ValidationError` �
 - **序列化**：`SerializationConfigTest` 覆盖日期、数字、布尔、枚举与 null 开关；`SerializationHttpTest` 验证 `web.serialization` 覆盖项会作用于真实 HTTP 响应。
 - **国际化**：`I18nConfigFileTest` 覆盖 YAML 配置、内联与外部消息、语言参数、`Accept-Language` 与回退；`I18nBeanConfigTest` 验证 `@Bean I18nConfiguration` 优先与 SPI Filter 注册。
 - **Bean 校验**：`ValidatorConfigFileTest` 覆盖 `web.validator` 配置、HTTP 400 响应、全部违规项与两种语言的本地化消息；`ValidatorBeanConfigTest` 验证 `@Bean ValidatorConfiguration` 优先与 fail-fast 行为。
+- **静态资源**：`StaticConfigFileTest` 覆盖 classpath location、内容类型、缓存头、嵌套文件、回退到 Controller 路由、HEAD 请求与目录穿越防护；`StaticBeanConfigTest` 验证 `@Bean StaticConfiguration` 优先与 `file:` location。
 - **XML Mapper**：`XmlMapperTest` 校验 `mapper-locations` 的语句按数据源注册（含 db2 的 `findByUser`）、彼此隔离且可实际执行。
 - **注解 Mapper**：`AnnotationMapperTest` 覆盖 `OrderMapper` 的四个注解语句注册与执行，并用「注解写入 → XML 查询」验证同一接口内两种方式共存。
 
