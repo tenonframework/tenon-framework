@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.data.mapper.UserMapper">
+
+    <resultMap id="userResult" type="com.example.data.model.User">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+    </resultMap>
+
+    <sql id="columns">id, name</sql>
+
+    <insert id="insert" parameterType="com.example.data.model.User">
+        INSERT INTO users(id, name) VALUES(#{id}, #{name})
+    </insert>
+
+    <select id="findById" parameterType="long" resultMap="userResult">
+        SELECT <include refid="columns"/> FROM users WHERE id = #{id}
+    </select>
+
+    <select id="findAll" resultMap="userResult">
+        SELECT <include refid="columns"/> FROM users ORDER BY id
+    </select>
+
+    <delete id="deleteById" parameterType="long">
+        DELETE FROM users WHERE id = #{id}
+    </delete>
+
+</mapper>

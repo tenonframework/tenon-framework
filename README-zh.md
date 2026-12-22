@@ -135,6 +135,8 @@ datasource:
     mybatis:
       mapper-packages:
         - com.example.data.mapper
+      mapper-locations:
+        - classpath:mapper/db1/*.xml
 ```
 
 字符串值支持 `${key}` 与 `${key:defaultValue}`，包括多层嵌套。标量叶子节点支持同名外部值隐式覆盖，点号和中横线会转成下划线（`app.port` -> `APP_PORT`）。
@@ -149,6 +151,8 @@ AOP 使用 Guice 方法拦截，无需字节码织入器或 `-javaagent`。为�
 
 数据源在 `config.yml` 顶层 `datasource` 节点下按名称配置，每个数据源拥有独立的 HikariCP 连接池、MyBatis 配置与 Mapper 包。Mapper Bean 按所属 Mapper 包路由，`@Transactional` 使用当前 Mapper 所属的数据源。
 
+SQL 支持两种编写方式：由各数据源 `mapper-locations`（classpath 通配符）指定的 XML Mapper 文件，或直接写在 Mapper 接口上的 `@Select` / `@Insert` / `@Update` / `@Delete` 注解。示例同时覆盖两种方式及混用场景：`UserMapper`（db1）与 `ProductMapper`（db3）使用 XML；`OrderMapper`（db2）在**同一个接口内混用**——`insert`、`findById`、`findAll`、`deleteById` 使用注解，`findByUser` 来自 `mapper/db2/OrderMapper.xml`，因此 db2 也配置了 `mapper-locations`。只要方法不重复定义，两种方式即可共存：框架先注册接口（解析注解），再加载 `mapper-locations` 的 XML，因此 XML 中新增 id 的语句会正常注册。同一个方法不要同时用两种方式定义——注解先注册，同 id 的 XML 语句会被静默忽略、以注解为准（若 XML 先于 Mapper 加载，则会报 `Mapped Statements collection already contains key ...` 并在启动阶段失败）。XML 额外支持 `resultMap`、`<sql>` 片段与 `<include>`；通配符同时支持目录与 jar 内条目展开，因此 fat jar 与 IDE 环境加载相同的 XML 文件。
+
 ## 测试
 
 所有示例测试集中在 `examples/example-test-case`。
@@ -157,6 +161,8 @@ AOP 使用 Guice 方法拦截，无需字节码织入器或 `-javaagent`。为�
 - **HTTP 测试**：`TenonHttpServer` 在随机端口启动真实 Netty 服务，并提供简化的请求辅助方法。
 - **配置覆盖**：`@TenonTest(properties = {"app.port=19090"})` 在该测试上下文中覆盖 `config.yml`，结束后自动恢复。
 - **工厂 Bean**：`BeanFactoryTest` 覆盖 `@Bean` 创建、命名别名、`@Value` 参数以及四个条件注解的类级别与创建/跳过路径。
+- **XML Mapper**：`XmlMapperTest` 校验 `mapper-locations` 的语句按数据源注册（含 db2 的 `findByUser`）、彼此隔离且可实际执行。
+- **注解 Mapper**：`AnnotationMapperTest` 覆盖 `OrderMapper` 的四个注解语句注册与执行，并用「注解写入 → XML 查询」验证同一接口内两种方式共存。
 
 该模块使用共享的 `src/test/resources/config.yml` 合并两个示例应用的配置。`ClassPathScanner` 同时支持目录与 jar 资源，因此测试在 Reactor 构建和已安装 jar 两种方式下都能运行。
 

@@ -13,14 +13,20 @@ import org.tenonframework.data.mybatis.mapper.MapperScanner;
 
 import javax.sql.DataSource;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
+import java.net.JarURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 
 /**
  * Builds a MyBatis {@link SqlSessionFactory} programmatically from Tenon configuration.
@@ -126,7 +132,10 @@ public final class SqlSessionFactoryBuilder {
     }
 
     /**
-     * Resolves a resource pattern such as {@code classpath:mapper/*.xml} into concrete paths.
+     * Resolves a resource pattern such as {@code classpath:mapper/db1/*.xml} into concrete paths.
+     * Both exploded directories ({@code file:}) and jar entries ({@code jar:}) are expanded, so
+     * a shaded fat jar loads the same XML mappers as an IDE classpath. Results are sorted for a
+     * deterministic loading order.
      */
     private List<String> resolveResources(String location) {
         String path = location.trim();
@@ -142,26 +151,66 @@ public final class SqlSessionFactoryBuilder {
         String prefix = path.substring(0, star);
         int slash = prefix.lastIndexOf('/');
         String dir = slash >= 0 ? prefix.substring(0, slash) : "";
-        String filePattern = slash >= 0 ? prefix.substring(slash + 1) : prefix;
+        if (dir.isEmpty()) {
+            LOG.warn("Mapper pattern without a directory is not supported: " + location);
+            return result;
+        }
+        String filePattern = prefix.substring(slash + 1);
+        String dirPrefix = dir + "/";
         ClassLoader cl = Thread.currentThread().getContextClassLoader();
+        Set<String> found = new TreeSet<>();
         try {
-            URL url = cl.getResource(dir);
-            if (url == null || !"file".equals(url.getProtocol())) {
-                LOG.warn("Cannot expand mapper pattern (non-file resource): " + location);
-                return result;
-            }
-            File root = new File(URLDecoder.decode(url.getFile(), StandardCharsets.UTF_8));
-            File[] files = root.listFiles((d, name) -> name.endsWith(".xml")
-                    && name.startsWith(filePattern));
-            if (files != null) {
-                for (File file : files) {
-                    result.add((dir.isEmpty() ? "" : dir + "/") + file.getName());
+            Enumeration<URL> urls = cl.getResources(dir);
+            while (urls.hasMoreElements()) {
+                URL url = urls.nextElement();
+                if ("file".equals(url.getProtocol())) {
+                    File root = new File(URLDecoder.decode(url.getFile(), StandardCharsets.UTF_8));
+                    File[] files = root.listFiles((d, name) -> name.endsWith(".xml")
+                            && name.startsWith(filePattern));
+                    if (files != null) {
+                        for (File file : files) {
+                            found.add(dirPrefix + file.getName());
+                        }
+                    }
+                } else if ("jar".equals(url.getProtocol())) {
+                    collectJarResources(url, dirPrefix, filePattern, found);
+                } else {
+                    LOG.warn("Cannot expand mapper pattern (unsupported resource): " + url);
                 }
             }
         } catch (Exception e) {
             LOG.warn("Failed to expand mapper pattern: " + location, e);
         }
+        result.addAll(found);
         return result;
+    }
+
+    /**
+     * Expands a wildcard pattern against the entries of one jar resource.
+     */
+    private void collectJarResources(URL url, String dirPrefix, String filePattern,
+                                     Set<String> found) {
+        try {
+            JarURLConnection connection = (JarURLConnection) url.openConnection();
+            connection.setUseCaches(false);
+            try (JarFile jar = connection.getJarFile()) {
+                Enumeration<JarEntry> entries = jar.entries();
+                while (entries.hasMoreElements()) {
+                    JarEntry entry = entries.nextElement();
+                    String name = entry.getName();
+                    if (entry.isDirectory() || !name.startsWith(dirPrefix)
+                            || !name.endsWith(".xml")) {
+                        continue;
+                    }
+                    String relative = name.substring(dirPrefix.length());
+                    if (!relative.contains("/") && relative.startsWith(filePattern)) {
+                        found.add(name);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            LOG.warn("Failed to expand mapper pattern in jar: " + url, e);
+        }
     }
 
     /**

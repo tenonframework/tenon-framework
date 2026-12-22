@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  Only findByUser is declared here. The other OrderMapper methods keep their SQL annotations,
+  demonstrating annotation and XML statements coexisting in one mapper interface.
+  Do not add a statement id that already exists as an annotation: the XML one would be ignored.
+-->
+<mapper namespace="com.example.data.mapper2.OrderMapper">
+
+    <resultMap id="orderResult" type="com.example.data.model.Order">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="amount" column="amount"/>
+        <result property="status" column="status"/>
+    </resultMap>
+
+    <select id="findByUser" parameterType="long" resultMap="orderResult">
+        SELECT id, user_id, amount, status FROM orders
+        WHERE user_id = #{userId}
+        ORDER BY id
+    </select>
+
+</mapper>

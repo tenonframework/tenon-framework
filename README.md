@@ -135,6 +135,8 @@ datasource:
     mybatis:
       mapper-packages:
         - com.example.data.mapper
+      mapper-locations:
+        - classpath:mapper/db1/*.xml
 ```
 
 String values support `${key}` and `${key:defaultValue}`, including nested placeholders. Scalar leaves can be overridden by same-name external values; dots and dashes become underscores (`app.port` -> `APP_PORT`).
@@ -149,6 +151,8 @@ AOP uses Guice method interception; no bytecode weaver or `-javaagent` is needed
 
 Datasources are named under the root `datasource` section. Each datasource has its own HikariCP pool, MyBatis configuration and mapper packages. Mapper beans are routed by their mapper package; `@Transactional` uses the owning datasource of the mapper being called.
 
+SQL can be written in two ways: XML mapper files selected by a per-datasource `mapper-locations` classpath pattern, or `@Select` / `@Insert` / `@Update` / `@Delete` annotations on the mapper interface. The example covers both styles and their coexistence: `UserMapper` (db1) and `ProductMapper` (db3) use XML; `OrderMapper` (db2) mixes them in a single interface — `insert`, `findById`, `findAll` and `deleteById` use annotations, while `findByUser` comes from `mapper/db2/OrderMapper.xml`, so db2 also declares `mapper-locations`. The two styles coexist as long as they define different methods: interfaces are registered first (parsing annotations), then `mapper-locations` XML is loaded, so XML statements with new ids are added normally. Never define the same method twice — annotations are registered first, so an XML statement with the same id is silently ignored and the annotation wins (loading XML before the mapper instead fails with `Mapped Statements collection already contains key ...`). XML additionally provides `resultMap`, `<sql>` fragments and `<include>`; wildcard patterns expand for both directories and jar entries, so the shaded fat jar loads the same XML files as the IDE classpath.
+
 ## Testing
 
 All example tests are in `examples/example-test-case`.
@@ -157,6 +161,8 @@ All example tests are in `examples/example-test-case`.
 - **HTTP tests**: `TenonHttpServer` starts a real Netty server on a random port and provides simple request helpers.
 - **Configuration overrides**: `@TenonTest(properties = {"app.port=19090"})` overrides `config.yml` for that test context and is restored afterwards.
 - **Factory beans**: `BeanFactoryTest` covers `@Bean` creation, named aliases, `@Value` parameters and all four conditional annotations, including class-level and skip paths.
+- **XML mappers**: `XmlMapperTest` checks that `mapper-locations` statements are registered per datasource (including db2's `findByUser`), isolated from other datasources and executable.
+- **Annotation mappers**: `AnnotationMapperTest` covers the four annotation statements of `OrderMapper`, their execution, and an annotation-insert → XML-query round trip proving both styles coexist in one interface.
 
 The module uses a shared `src/test/resources/config.yml` that merges the settings of both example applications. `ClassPathScanner` supports both directory and jar resources, so tests work with reactor outputs and installed jars alike.
 

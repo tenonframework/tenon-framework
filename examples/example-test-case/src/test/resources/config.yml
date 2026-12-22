@@ -46,6 +46,8 @@ datasource:
       map-underscore-to-camel-case: true
       mapper-packages:
         - com.example.data.mapper
+      mapper-locations:
+        - classpath:mapper/db1/*.xml
   db2:
     driver: org.h2.Driver
     url: "jdbc:h2:mem:tenon_db2;DB_CLOSE_DELAY=-1;INIT=CREATE TABLE IF NOT EXISTS orders(id BIGINT PRIMARY KEY, user_id BIGINT, amount DECIMAL(10,2), status VARCHAR(30))"
@@ -59,6 +61,9 @@ datasource:
       map-underscore-to-camel-case: true
       mapper-packages:
         - com.example.data.mapper2
+      # Mixed style: findByUser is XML, the other methods keep annotation SQL.
+      mapper-locations:
+        - classpath:mapper/db2/*.xml
   db3:
     driver: com.mysql.cj.jdbc.Driver
     url: "jdbc:mysql://127.0.0.1:3306/tenon?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
@@ -72,3 +77,5 @@ datasource:
       map-underscore-to-camel-case: true
       mapper-packages:
         - com.example.data.mapper3
+      mapper-locations:
+        - classpath:mapper/db3/*.xml
