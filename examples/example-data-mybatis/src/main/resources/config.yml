@@ -5,6 +5,20 @@ app:
   biz-threads: 50
   virtual-threads: false
 
+web:
+  serialization:
+    dateFormat: 'yyyy-MM-dd HH:mm:ss' # Date and LocalDateTime pattern
+    timeZone: 'GMT+8'
+    dateAsMillisecond: false # When true, epoch milliseconds are used instead of dateFormat
+    longAsString: false
+    boolAsInt: false
+    nullStringAsEmpty: false
+    nullBoolAsFalse: false
+    nullNumberAsZero: false
+    nullArrayAsEmpty: false
+    nullAsWriteable: false
+    enumAsName: false
+
 # Each datasource owns its own schema and mapper package. The mapper package decides which
 # datasource a mapper bean is bound to: UserMapper -> db1, OrderMapper -> db2.
 # SQL can be written in XML (mapper-locations) or as annotations on the mapper interface.

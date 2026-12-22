@@ -9,6 +9,7 @@ import org.tenonframework.log.config.FileAppenderConfig;
 import org.tenonframework.log.config.LoggerConfig;
 import org.tenonframework.log.config.LoggingConfig;
 import org.tenonframework.web.config.MultipartConfig;
+import org.tenonframework.web.config.SerializationConfig;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
@@ -24,7 +25,8 @@ import java.util.Map;
  * using the dotted configuration path with dots and dashes normalized to underscores.</p>
  *
  * <p>Both the standard nested form and a flat form are accepted for the {@code app} section.
- * Web-layer settings such as uploads are read from the {@code web} section:</p>
+ * Web-layer settings such as uploads and JSON serialization are read from the {@code web}
+ * section:</p>
  * <pre>
  * app:
  *   name: demo
@@ -39,6 +41,14 @@ import java.util.Map;
  *     max-request-size: 10MB
  *     file-size-threshold: 0
  *     location: /tmp/tenon-upload
+ *   serialization:
+ *     dateFormat: yyyy-MM-dd HH:mm:ss
+ *     timeZone: GMT+8
+ *     dateAsMillisecond: false
+ *     longAsString: false
+ *     boolAsInt: false
+ *     nullAsWriteable: false
+ *     enumAsName: false
  * </pre>
  *
  * <p>The optional {@code logging} section configures logger levels and appenders:</p>
@@ -76,6 +86,29 @@ public final class ConfigLoader {
     private static final String KEY_BIZ_THREADS = "biz-threads";
     private static final String KEY_VIRTUAL_THREADS = "virtual-threads";
     private static final String KEY_MULTIPART = "multipart";
+    private static final String KEY_SERIALIZATION = "serialization";
+    private static final String KEY_DATE_FORMAT = "dateFormat";
+    private static final String KEY_DATE_FORMAT_ALIAS = "date-format";
+    private static final String KEY_TIME_ZONE = "timeZone";
+    private static final String KEY_TIME_ZONE_ALIAS = "time-zone";
+    private static final String KEY_DATE_AS_MILLISECOND = "dateAsMillisecond";
+    private static final String KEY_DATE_AS_MILLISECOND_ALIAS = "date-as-millisecond";
+    private static final String KEY_LONG_AS_STRING = "longAsString";
+    private static final String KEY_LONG_AS_STRING_ALIAS = "long-as-string";
+    private static final String KEY_BOOL_AS_INT = "boolAsInt";
+    private static final String KEY_BOOL_AS_INT_ALIAS = "bool-as-int";
+    private static final String KEY_NULL_STRING_AS_EMPTY = "nullStringAsEmpty";
+    private static final String KEY_NULL_STRING_AS_EMPTY_ALIAS = "null-string-as-empty";
+    private static final String KEY_NULL_BOOL_AS_FALSE = "nullBoolAsFalse";
+    private static final String KEY_NULL_BOOL_AS_FALSE_ALIAS = "null-bool-as-false";
+    private static final String KEY_NULL_NUMBER_AS_ZERO = "nullNumberAsZero";
+    private static final String KEY_NULL_NUMBER_AS_ZERO_ALIAS = "null-number-as-zero";
+    private static final String KEY_NULL_ARRAY_AS_EMPTY = "nullArrayAsEmpty";
+    private static final String KEY_NULL_ARRAY_AS_EMPTY_ALIAS = "null-array-as-empty";
+    private static final String KEY_NULL_AS_WRITEABLE = "nullAsWriteable";
+    private static final String KEY_NULL_AS_WRITEABLE_ALIAS = "null-as-writeable";
+    private static final String KEY_ENUM_AS_NAME = "enumAsName";
+    private static final String KEY_ENUM_AS_NAME_ALIAS = "enum-as-name";
     private static final String KEY_ENABLED = "enabled";
     private static final String KEY_MULTIPART_MAX_FILE_SIZE = "max-file-size";
     private static final String KEY_MULTIPART_MAX_REQUEST_SIZE = "max-request-size";
@@ -204,6 +237,45 @@ public final class ConfigLoader {
         }
         applyMultipart(config.getWeb().getMultipart(),
                 sectionOf(sectionOf(root, KEY_WEB), KEY_MULTIPART));
+        applySerialization(config.getWeb().getSerialization(),
+                sectionOf(sectionOf(root, KEY_WEB), KEY_SERIALIZATION));
+    }
+
+    /**
+     * Applies the {@code web.serialization} section of the parsed root map.
+     * @param config the target serialization configuration
+     * @param section the parsed serialization section
+     */
+    private static void applySerialization(SerializationConfig config, Map<?, ?> section) {
+        if (section.isEmpty()) {
+            return;
+        }
+        String dateFormat = readString(section, KEY_DATE_FORMAT, KEY_DATE_FORMAT_ALIAS);
+        if (dateFormat != null) {
+            config.setDateFormat(dateFormat);
+        }
+        String timeZone = readString(section, KEY_TIME_ZONE, KEY_TIME_ZONE_ALIAS);
+        if (timeZone != null) {
+            config.setTimeZone(timeZone);
+        }
+        config.setDateAsMillisecond(readBoolean(section, config.isDateAsMillisecond(),
+                KEY_DATE_AS_MILLISECOND, KEY_DATE_AS_MILLISECOND_ALIAS));
+        config.setLongAsString(readBoolean(section, config.isLongAsString(),
+                KEY_LONG_AS_STRING, KEY_LONG_AS_STRING_ALIAS));
+        config.setBoolAsInt(readBoolean(section, config.isBoolAsInt(),
+                KEY_BOOL_AS_INT, KEY_BOOL_AS_INT_ALIAS));
+        config.setNullStringAsEmpty(readBoolean(section, config.isNullStringAsEmpty(),
+                KEY_NULL_STRING_AS_EMPTY, KEY_NULL_STRING_AS_EMPTY_ALIAS));
+        config.setNullBoolAsFalse(readBoolean(section, config.isNullBoolAsFalse(),
+                KEY_NULL_BOOL_AS_FALSE, KEY_NULL_BOOL_AS_FALSE_ALIAS));
+        config.setNullNumberAsZero(readBoolean(section, config.isNullNumberAsZero(),
+                KEY_NULL_NUMBER_AS_ZERO, KEY_NULL_NUMBER_AS_ZERO_ALIAS));
+        config.setNullArrayAsEmpty(readBoolean(section, config.isNullArrayAsEmpty(),
+                KEY_NULL_ARRAY_AS_EMPTY, KEY_NULL_ARRAY_AS_EMPTY_ALIAS));
+        config.setNullAsWriteable(readBoolean(section, config.isNullAsWriteable(),
+                KEY_NULL_AS_WRITEABLE, KEY_NULL_AS_WRITEABLE_ALIAS));
+        config.setEnumAsName(readBoolean(section, config.isEnumAsName(),
+                KEY_ENUM_AS_NAME, KEY_ENUM_AS_NAME_ALIAS));
     }
 
     /**
@@ -301,14 +373,19 @@ public final class ConfigLoader {
     }
 
     /**
-     * Reads a string value from a map.
+     * Reads a string value from a map, checking the given keys in order.
      * @param map the source map
-     * @param key the key
+     * @param keys the candidate keys
      * @return the value, or {@code null} when absent
      */
-    private static String readString(Map<?, ?> map, String key) {
-        Object value = map.get(key);
-        return value == null ? null : String.valueOf(value);
+    private static String readString(Map<?, ?> map, String... keys) {
+        for (String key : keys) {
+            Object value = map.get(key);
+            if (value != null) {
+                return String.valueOf(value);
+            }
+        }
+        return null;
     }
 
     /**
@@ -364,11 +441,25 @@ public final class ConfigLoader {
      * @return the parsed value
      */
     private static boolean readBoolean(Map<?, ?> map, String key, boolean defaultValue) {
-        Object value = map.get(key);
-        if (value instanceof Boolean) {
-            return (Boolean) value;
-        }
-        if (value != null) {
+        return readBoolean(map, defaultValue, key);
+    }
+
+    /**
+     * Reads a boolean value from a map, checking the given keys in order.
+     * @param map the source map
+     * @param defaultValue the value used when absent or invalid
+     * @param keys the candidate keys
+     * @return the parsed value
+     */
+    private static boolean readBoolean(Map<?, ?> map, boolean defaultValue, String... keys) {
+        for (String key : keys) {
+            Object value = map.get(key);
+            if (value == null) {
+                continue;
+            }
+            if (value instanceof Boolean) {
+                return (Boolean) value;
+            }
             String text = String.valueOf(value).trim();
             if ("true".equalsIgnoreCase(text)) {
                 return true;

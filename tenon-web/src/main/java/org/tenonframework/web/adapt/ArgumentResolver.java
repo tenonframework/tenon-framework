@@ -2,6 +2,8 @@ package org.tenonframework.web.adapt;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.tenonframework.core.convert.ConversionService;
+import org.tenonframework.web.codec.JacksonObjectMapperFactory;
+import org.tenonframework.web.config.SerializationConfig;
 import org.tenonframework.core.convert.DefaultConversionService;
 import org.tenonframework.web.Context;
 import org.tenonframework.web.Request;
@@ -25,7 +27,23 @@ import java.util.Map;
 public final class ArgumentResolver {
 
     private final ConversionService conversionService = new DefaultConversionService();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
+
+    /**
+     * Creates a resolver with default serialization settings.
+     */
+    public ArgumentResolver() {
+        this(JacksonObjectMapperFactory.create(new SerializationConfig()));
+    }
+
+    /**
+     * Creates a resolver with a configured object mapper.
+     * @param objectMapper the object mapper used for JSON request bodies
+     */
+    public ArgumentResolver(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper == null
+                ? JacksonObjectMapperFactory.create(new SerializationConfig()) : objectMapper;
+    }
 
     /**
      * Resolves all arguments for a controller method invocation.

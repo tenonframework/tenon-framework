@@ -123,7 +123,11 @@ public class GuiceBeanFactory implements BeanFactory {
      */
     @Override
     public void close() {
-        TenonTypeListener.destroyAll();
+        Binding<TenonTypeListener> binding =
+                injector.getExistingBinding(Key.get(TenonTypeListener.class));
+        if (binding != null) {
+            binding.getProvider().get().destroyAll();
+        }
     }
 
     /**

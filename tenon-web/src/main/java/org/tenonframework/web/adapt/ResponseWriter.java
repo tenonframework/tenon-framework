@@ -13,6 +13,8 @@ import io.netty.handler.codec.http.HttpHeaderValues;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
+import org.tenonframework.web.codec.JacksonObjectMapperFactory;
+import org.tenonframework.web.config.SerializationConfig;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -25,7 +27,8 @@ import java.util.Map;
  */
 public final class ResponseWriter {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper DEFAULT_MAPPER =
+            JacksonObjectMapperFactory.create(new SerializationConfig());
 
     /**
      * Writes a JSON response to the client.
@@ -36,7 +39,7 @@ public final class ResponseWriter {
      */
     public static void writeJson(ChannelHandlerContext ctx, FullHttpRequest request,
                                  HttpResponseStatus status, Object body) {
-        writeJson(ctx, request, status, body, Collections.emptyMap());
+        writeJson(DEFAULT_MAPPER, ctx, request, status, body, Collections.emptyMap());
     }
 
     /**
@@ -49,9 +52,25 @@ public final class ResponseWriter {
      */
     public static void writeJson(ChannelHandlerContext ctx, FullHttpRequest request,
                                  HttpResponseStatus status, Object body, Map<String, String> headers) {
+        writeJson(DEFAULT_MAPPER, ctx, request, status, body, headers);
+    }
+
+    /**
+     * Writes a JSON response with a caller-supplied object mapper.
+     * @param mapper the configured object mapper
+     * @param ctx the ctx
+     * @param request the request
+     * @param status the status
+     * @param body the body
+     * @param headers the headers
+     */
+    public static void writeJson(ObjectMapper mapper, ChannelHandlerContext ctx,
+                                 FullHttpRequest request, HttpResponseStatus status, Object body,
+                                 Map<String, String> headers) {
+        ObjectMapper effective = mapper == null ? DEFAULT_MAPPER : mapper;
         byte[] bytes;
         try {
-            bytes = MAPPER.writeValueAsBytes(body);
+            bytes = effective.writeValueAsBytes(body);
         } catch (Exception e) {
             status = HttpResponseStatus.INTERNAL_SERVER_ERROR;
             bytes = "{\"error\":\"serialization failed\"}".getBytes(StandardCharsets.UTF_8);
@@ -73,7 +92,8 @@ public final class ResponseWriter {
      * @param t the t
      */
     public static void writeError(ChannelHandlerContext ctx, FullHttpRequest request, Throwable t) {
-        writeError(ctx, request, t, Collections.emptyMap());
+        writeError(DEFAULT_MAPPER, ctx, request, HttpResponseStatus.INTERNAL_SERVER_ERROR, t,
+                Collections.emptyMap());
     }
 
     /**
@@ -85,7 +105,7 @@ public final class ResponseWriter {
      */
     public static void writeError(ChannelHandlerContext ctx, FullHttpRequest request,
                                   Throwable t, Map<String, String> headers) {
-        writeError(ctx, request, HttpResponseStatus.INTERNAL_SERVER_ERROR, t, headers);
+        writeError(DEFAULT_MAPPER, ctx, request, HttpResponseStatus.INTERNAL_SERVER_ERROR, t, headers);
     }
 
     /**
@@ -98,7 +118,22 @@ public final class ResponseWriter {
      */
     public static void writeError(ChannelHandlerContext ctx, FullHttpRequest request,
                                   HttpResponseStatus status, Throwable t, Map<String, String> headers) {
-        writeJson(ctx, request, status,
+        writeError(DEFAULT_MAPPER, ctx, request, status, t, headers);
+    }
+
+    /**
+     * Writes an error response with a caller-supplied object mapper.
+     * @param mapper the configured object mapper
+     * @param ctx the ctx
+     * @param request the request
+     * @param status the status
+     * @param t the t
+     * @param headers the headers collected during request processing
+     */
+    public static void writeError(ObjectMapper mapper, ChannelHandlerContext ctx,
+                                  FullHttpRequest request, HttpResponseStatus status, Throwable t,
+                                  Map<String, String> headers) {
+        writeJson(mapper, ctx, request, status,
                 Collections.singletonMap("error", String.valueOf(t.getMessage())), headers);
     }
 

@@ -1,5 +1,8 @@
 package com.example.mvc.model;
 
+import java.time.LocalDateTime;
+import java.util.Date;
+
 /**
  * Simple user model returned by the example controller.
  *
@@ -10,6 +13,8 @@ public class User {
     private long id;
     private String name;
     private String email;
+    private Date birth;
+    private LocalDateTime createTime;
 
     /**
      * Creates a new User.
@@ -27,6 +32,8 @@ public class User {
         this.id = id;
         this.name = name;
         this.email = email;
+        this.birth = new Date();
+        this.createTime = LocalDateTime.now();
     }
 
     /**
@@ -75,5 +82,13 @@ public class User {
      */
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public Date getBirth() {
+        return birth;
+    }
+
+    public LocalDateTime getCreateTime() {
+        return createTime;
     }
 }

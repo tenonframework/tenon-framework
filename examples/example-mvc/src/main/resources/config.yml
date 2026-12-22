@@ -3,9 +3,9 @@ app:
   port: 8080
   env: dev
   # Maximum concurrent business tasks. With virtual threads enabled this is a semaphore limit.
-  biz-threads: 200
+#  biz-threads: 200
   # Requires Java 21+ at runtime. Compiled baseline remains Java 17.
-  virtual-threads: false
+#  virtual-threads: false
 
 web:
   multipart:
@@ -14,6 +14,18 @@ web:
     max-request-size: 10MB
     file-size-threshold: 0
     location: /tmp/tenon-upload
+  serialization:
+    dateFormat: 'yyyy-MM-dd HH:mm:ss' # Date and LocalDateTime pattern
+    timeZone: 'GMT+8'
+#    dateAsMillisecond: true # When true, epoch milliseconds are used instead of dateFormat
+    longAsString: false
+    boolAsInt: false
+    nullStringAsEmpty: false
+    nullBoolAsFalse: false
+    nullNumberAsZero: false
+    nullArrayAsEmpty: false
+    nullAsWriteable: false
+    enumAsName: false
 
 logging:
   logger:

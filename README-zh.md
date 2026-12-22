@@ -74,6 +74,14 @@ public class UserController {
 
 主要注解：`@Component`、`@Config`、`@Bean`、`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`、`@Value`、`@Init`、`@Destroy`（ioc.mark）；`@Controller`（web.mark）；`@Transactional`、`@RequiresRole`、`@Loggable`、`@Order`（aop.mark）；JAX-RS 2.1 路由与参数注解；JSR-330 `@Inject`。
 
+### 生命周期回调
+
+`@Init` 在 Bean 实例化后执行，`@Destroy` 在容器关闭时执行。两者对扫描注册的组件和 `@Bean` 工厂方法返回的对象均生效，回调方法必须无参数。销毁注册表按应用上下文隔离。关闭容器是幂等的；`TenonServer.stop()`（含 JVM shutdown hook）会自动关闭容器，因此生产环境正常退出时 `@Destroy` 会被触发。
+
+### 优雅关闭
+
+`TenonServer.stop()` 按固定顺序关闭：原子拒绝新请求（返回 503）→ 关闭监听通道 → 等待在途业务任务完成 → 再停止 Netty event loop → 最后关闭应用上下文。event loop 保持存活直到业务线程池排空完毕，确保在途处理器仍能写回响应。业务池有宽限期（默认 30 秒，可通过 `TenonServer(..., drainTimeoutSeconds)` 构造器配置），超时后才会强制中断任务。`stop()` 是幂等的，从 shutdown hook 或测试中多次调用都安全。
+
 ### 工厂 Bean
 
 ```java
@@ -120,6 +128,18 @@ web:
     enabled: true
     max-file-size: 1MB
     max-request-size: 10MB
+  serialization:
+    dateFormat: 'yyyy-MM-dd HH:mm:ss'
+    timeZone: 'GMT+8'
+    dateAsMillisecond: false
+    longAsString: false
+    boolAsInt: false
+    nullStringAsEmpty: false
+    nullBoolAsFalse: false
+    nullNumberAsZero: false
+    nullArrayAsEmpty: false
+    nullAsWriteable: false
+    enumAsName: false
 logging:
   appender:
     console:
@@ -145,6 +165,8 @@ datasource:
 
 main 方法参数支持 `--key=value`、`--key value`、`-Dkey=value`、`-Dkey value` 与 `key=value`。
 
+JSON 序列化配置位于 `web.serialization`，同时作用于请求体绑定和控制器响应。`dateFormat` 与 `timeZone` 用于格式化 `Date` 和 `LocalDateTime`；`dateAsMillisecond: true` 时两者改为输出毫秒时间戳。`longAsString` 将 `long` 输出为字符串，`boolAsInt` 将布尔值输出为 `1`/`0`，`enumAsName: true` 时枚举输出名称，默认输出序号。默认情况下值为 `null` 的 Bean 字段会被省略；`nullAsWriteable: true` 会输出所有 null 字段，启用任意 `nullStringAsEmpty`、`nullBoolAsFalse`、`nullNumberAsZero`、`nullArrayAsEmpty` 时会替换对应类型的 null 值，并隐式开启所有 null 字段输出。同时支持 `date-format` 这类短横线形式的键名。
+
 ### AOP 与数据访问
 
 AOP 使用 Guice 方法拦截，无需字节码织入器或 `-javaagent`。为任意运行时注解注册 `AnnotationAdvice` 组件即可将其作为切点。拦截仅作用于 Guice 管理的 Bean 及 public/protected 非 final 实例方法，类内部自调用不会触发拦截。
@@ -161,6 +183,7 @@ SQL 支持两种编写方式：由各数据源 `mapper-locations`（classpath �
 - **HTTP 测试**：`TenonHttpServer` 在随机端口启动真实 Netty 服务，并提供简化的请求辅助方法。
 - **配置覆盖**：`@TenonTest(properties = {"app.port=19090"})` 在该测试上下文中覆盖 `config.yml`，结束后自动恢复。
 - **工厂 Bean**：`BeanFactoryTest` 覆盖 `@Bean` 创建、命名别名、`@Value` 参数以及四个条件注解的类级别与创建/跳过路径。
+- **序列化**：`SerializationConfigTest` 覆盖日期、数字、布尔、枚举与 null 开关；`SerializationHttpTest` 验证 `web.serialization` 覆盖项会作用于真实 HTTP 响应。
 - **XML Mapper**：`XmlMapperTest` 校验 `mapper-locations` 的语句按数据源注册（含 db2 的 `findByUser`）、彼此隔离且可实际执行。
 - **注解 Mapper**：`AnnotationMapperTest` 覆盖 `OrderMapper` 的四个注解语句注册与执行，并用「注解写入 → XML 查询」验证同一接口内两种方式共存。
 

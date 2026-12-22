@@ -1,5 +1,6 @@
 package org.tenonframework.web.codec;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.http.FullHttpRequest;
@@ -15,6 +16,7 @@ import org.tenonframework.web.adapt.ArgumentResolver;
 import org.tenonframework.web.adapt.RequestContext;
 import org.tenonframework.web.adapt.ResponseWriter;
 import org.tenonframework.web.config.MultipartConfig;
+import org.tenonframework.web.config.SerializationConfig;
 import org.tenonframework.web.context.DefaultContext;
 import org.tenonframework.web.context.DefaultRequest;
 import org.tenonframework.web.context.DefaultResponse;
@@ -30,7 +32,9 @@ import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Netty inbound handler that routes requests and dispatches business logic to an isolated thread pool.
@@ -42,11 +46,14 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     private static final Log LOG = LogFactory.getLog(HttpHandler.class);
 
     private final RouteTrie routes;
-    private final ArgumentResolver argumentResolver = new ArgumentResolver();
+    private final ObjectMapper serializationMapper;
+    private final ArgumentResolver argumentResolver;
     private final ExecutorService businessPool;
     private final List<Interceptor> interceptors;
     private final MultipartConfig multipartConfig;
     private final Semaphore concurrencyLimiter;
+    /** Shared flag owned by the server; once false, new requests are refused during shutdown. */
+    private final AtomicBoolean accepting;
 
     /**
      * Creates a new HttpHandler without interceptors and with default multipart settings.
@@ -54,7 +61,8 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
      * @param businessPool the businessPool
      */
     public HttpHandler(RouteTrie routes, ExecutorService businessPool) {
-        this(routes, businessPool, Collections.emptyList(), new MultipartConfig());
+        this(routes, businessPool, Collections.emptyList(), new MultipartConfig(), null,
+                new SerializationConfig());
     }
 
     /**
@@ -64,7 +72,8 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
      * @param interceptors the interceptors
      */
     public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors) {
-        this(routes, businessPool, interceptors, new MultipartConfig());
+        this(routes, businessPool, interceptors, new MultipartConfig(), null,
+                new SerializationConfig());
     }
 
     /**
@@ -76,7 +85,7 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
      */
     public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
                        MultipartConfig multipartConfig) {
-        this(routes, businessPool, interceptors, multipartConfig, null);
+        this(routes, businessPool, interceptors, multipartConfig, null, new SerializationConfig());
     }
 
     /**
@@ -89,12 +98,50 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
      */
     public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
                        MultipartConfig multipartConfig, Semaphore concurrencyLimiter) {
+        this(routes, businessPool, interceptors, multipartConfig, concurrencyLimiter,
+                new SerializationConfig());
+    }
+
+    /**
+     * Creates a new HttpHandler with explicit serialization settings.
+     * @param routes the routes
+     * @param businessPool the businessPool
+     * @param interceptors the interceptors
+     * @param multipartConfig the multipart upload configuration
+     * @param concurrencyLimiter optional limiter used with virtual threads
+     * @param serializationConfig the JSON serialization configuration
+     */
+    public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
+                       MultipartConfig multipartConfig, Semaphore concurrencyLimiter,
+                       SerializationConfig serializationConfig) {
+        this(routes, businessPool, interceptors, multipartConfig, concurrencyLimiter,
+                serializationConfig, new AtomicBoolean(true));
+    }
+
+    /**
+     * Creates a new HttpHandler with a shared shutdown flag. When {@code accepting} turns false,
+     * the handler refuses to dispatch new requests to the business pool, which lets the server
+     * drain in-flight tasks without new work arriving.
+     * @param routes the routes
+     * @param businessPool the businessPool
+     * @param interceptors the interceptors
+     * @param multipartConfig the multipart upload configuration
+     * @param concurrencyLimiter optional limiter used with virtual threads
+     * @param serializationConfig the JSON serialization configuration
+     * @param accepting shared flag that is flipped to false during graceful shutdown
+     */
+    public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
+                       MultipartConfig multipartConfig, Semaphore concurrencyLimiter,
+                       SerializationConfig serializationConfig, AtomicBoolean accepting) {
         super(false);
         this.routes = routes;
         this.businessPool = businessPool;
         this.interceptors = interceptors == null ? Collections.emptyList() : interceptors;
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
         this.concurrencyLimiter = concurrencyLimiter;
+        this.accepting = accepting == null ? new AtomicBoolean(true) : accepting;
+        this.serializationMapper = JacksonObjectMapperFactory.create(serializationConfig);
+        this.argumentResolver = new ArgumentResolver(this.serializationMapper);
     }
 
     /**
@@ -110,9 +157,17 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest nettyRequest) {
         RequestContext request = null;
         try {
+            if (!accepting.get()) {
+                ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
+                        HttpResponseStatus.SERVICE_UNAVAILABLE,
+                        Collections.singletonMap("error", "server is shutting down"),
+                        Collections.emptyMap());
+                ReferenceCountUtil.release(nettyRequest);
+                return;
+            }
             if (!multipartConfig.isEnabled() && HttpPostRequestDecoder.isMultipart(nettyRequest)) {
                 MultipartException error = new MultipartException(400, "Multipart uploads are disabled");
-                ResponseWriter.writeError(ctx, nettyRequest, HttpResponseStatus.BAD_REQUEST,
+                ResponseWriter.writeError(serializationMapper, ctx, nettyRequest, HttpResponseStatus.BAD_REQUEST,
                         error, Collections.emptyMap());
                 ReferenceCountUtil.release(nettyRequest);
                 return;
@@ -122,8 +177,9 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             request = new RequestContext(nettyRequest, remoteAddress, multipartConfig);
             RouteMatch match = routes.match(request.getMethod(), request.getPath());
             if (match == null) {
-                ResponseWriter.writeJson(ctx, nettyRequest, HttpResponseStatus.NOT_FOUND,
-                        Collections.singletonMap("error", "not found"));
+                ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
+                        HttpResponseStatus.NOT_FOUND,
+                        Collections.singletonMap("error", "not found"), Collections.emptyMap());
                 request.cleanup();
                 ReferenceCountUtil.release(nettyRequest);
                 return;
@@ -136,7 +192,8 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             HttpResponseStatus status = t instanceof MultipartException
                     ? HttpResponseStatus.valueOf(((MultipartException) t).status())
                     : HttpResponseStatus.INTERNAL_SERVER_ERROR;
-            ResponseWriter.writeError(ctx, nettyRequest, status, t, Collections.emptyMap());
+            ResponseWriter.writeError(serializationMapper, ctx, nettyRequest, status, t,
+                    Collections.emptyMap());
             if (request != null) {
                 request.cleanup();
             }
@@ -154,14 +211,18 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     private void dispatch(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
                           RequestContext request, RouteMatch match) {
         if (concurrencyLimiter == null) {
-            businessPool.execute(() -> handleBusiness(ctx, nettyRequest, request, match));
+            try {
+                businessPool.execute(() -> handleBusiness(ctx, nettyRequest, request, match));
+            } catch (RejectedExecutionException e) {
+                rejectShuttingDown(ctx, nettyRequest, request);
+            }
             return;
         }
         try {
             concurrencyLimiter.acquire();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            ResponseWriter.writeError(ctx, nettyRequest, HttpResponseStatus.SERVICE_UNAVAILABLE,
+            ResponseWriter.writeError(serializationMapper, ctx, nettyRequest, HttpResponseStatus.SERVICE_UNAVAILABLE,
                     e, Collections.emptyMap());
             request.cleanup();
             ReferenceCountUtil.release(nettyRequest);
@@ -175,10 +236,31 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
                     concurrencyLimiter.release();
                 }
             });
+        } catch (RejectedExecutionException e) {
+            concurrencyLimiter.release();
+            rejectShuttingDown(ctx, nettyRequest, request);
         } catch (Throwable t) {
             concurrencyLimiter.release();
             throw t;
         }
+    }
+
+    /**
+     * Responds with 503 when the business pool has already been shut down, releasing all
+     * request-scoped resources. This closes the race between the accepting check and the
+     * actual task submission during graceful shutdown.
+     * @param ctx the ctx
+     * @param nettyRequest the nettyRequest
+     * @param request the request
+     */
+    private void rejectShuttingDown(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
+                                    RequestContext request) {
+        ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
+                HttpResponseStatus.SERVICE_UNAVAILABLE,
+                Collections.singletonMap("error", "server is shutting down"),
+                Collections.emptyMap());
+        request.cleanup();
+        ReferenceCountUtil.release(nettyRequest);
     }
 
     /**
@@ -217,13 +299,15 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
 
             Object body = webResponse.hasBody() ? webResponse.body() : result;
             HttpResponseStatus status = HttpResponseStatus.valueOf(webResponse.status());
-            ResponseWriter.writeJson(ctx, nettyRequest, status, body, webResponse.headers());
+            ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest, status, body,
+                    webResponse.headers());
         } catch (Throwable t) {
             LOG.error("Request handling failed: " + request.getMethod() + " " + request.getPath(), t);
             HttpResponseStatus status = t instanceof MultipartException
                     ? HttpResponseStatus.valueOf(((MultipartException) t).status())
                     : HttpResponseStatus.INTERNAL_SERVER_ERROR;
-            ResponseWriter.writeError(ctx, nettyRequest, status, t, webResponse.headers());
+            ResponseWriter.writeError(serializationMapper, ctx, nettyRequest, status, t,
+                    webResponse.headers());
         } finally {
             WebContextHolder.clear(); // Remove the thread-local context to prevent leaks.
             RequestScopeContext.end(); // End the request scope to prevent ThreadLocal leaks.

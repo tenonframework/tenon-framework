@@ -16,13 +16,15 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * Guice TypeListener that registers {@code @Init} and {@code @Destroy} lifecycle callbacks.
  *
+ * <p>Each instance owns its destruction registry, so callbacks are isolated per injector.</p>
+ *
  * @author Tang
  */
 public final class TenonTypeListener implements TypeListener {
 
     private static final Log LOG = LogFactory.getLog(TenonTypeListener.class);
 
-    private static final List<DestroyEntry> DESTROY_ENTRIES = new CopyOnWriteArrayList<>();
+    private final List<DestroyEntry> destroyEntries = new CopyOnWriteArrayList<>();
 
     /**
      * Registers lifecycle callbacks for the injected type.
@@ -48,14 +50,7 @@ public final class TenonTypeListener implements TypeListener {
      */
     private <I> void registerInit(TypeEncounter<I> encounter, Method method) {
         method.setAccessible(true);
-        encounter.register((InjectionListener<I>) injectee -> {
-            try {
-                method.invoke(injectee);
-            } catch (ReflectiveOperationException e) {
-                LOG.error("Failed to invoke @Init method: " + method.getName(), e);
-                throw new IllegalStateException("Init callback failed", e);
-            }
-        });
+        encounter.register((InjectionListener<I>) injectee -> invokeInitMethod(injectee, method));
     }
 
     /**
@@ -65,24 +60,65 @@ public final class TenonTypeListener implements TypeListener {
      */
     private <I> void registerDestroy(TypeEncounter<I> encounter, Method method) {
         method.setAccessible(true);
-        // Register the injected instance so destruction can be invoked on the real object.
         encounter.register((InjectionListener<I>) injectee ->
-                DESTROY_ENTRIES.add(new DestroyEntry(injectee, method)));
+                destroyEntries.add(new DestroyEntry(injectee, method)));
     }
 
     /**
-     * Invokes all registered destruction callbacks.
+     * Invokes all no-arg {@code @Init} methods on an object created outside Guice's constructor
+     * injection path, such as the result of an {@code @Bean} factory method.
+     * @param instance the initialized bean
      */
-    public static void destroyAll() {
-        for (int i = DESTROY_ENTRIES.size() - 1; i >= 0; i--) {
-            DestroyEntry entry = DESTROY_ENTRIES.get(i);
+    public void invokeInit(Object instance) {
+        for (Method method : instance.getClass().getDeclaredMethods()) {
+            if (method.isAnnotationPresent(Init.class) && method.getParameterCount() == 0) {
+                method.setAccessible(true);
+                invokeInitMethod(instance, method);
+            }
+        }
+    }
+
+    /**
+     * Registers all no-arg {@code @Destroy} methods of an object created outside Guice's
+     * constructor injection path, such as the result of an {@code @Bean} factory method.
+     * @param instance the bean to register for destruction
+     */
+    public void registerDestroy(Object instance) {
+        for (Method method : instance.getClass().getDeclaredMethods()) {
+            if (method.isAnnotationPresent(Destroy.class) && method.getParameterCount() == 0) {
+                method.setAccessible(true);
+                destroyEntries.add(new DestroyEntry(instance, method));
+            }
+        }
+    }
+
+    /**
+     * Invokes an {@code @Init} method and translates reflection failures.
+     * @param instance the target instance
+     * @param method the init method
+     */
+    private static void invokeInitMethod(Object instance, Method method) {
+        try {
+            method.invoke(instance);
+        } catch (ReflectiveOperationException e) {
+            LOG.error("Failed to invoke @Init method: " + method.getName(), e);
+            throw new IllegalStateException("Init callback failed", e);
+        }
+    }
+
+    /**
+     * Invokes all registered destruction callbacks in reverse registration order.
+     */
+    public void destroyAll() {
+        for (int i = destroyEntries.size() - 1; i >= 0; i--) {
+            DestroyEntry entry = destroyEntries.get(i);
             try {
                 entry.method.invoke(entry.instance);
             } catch (ReflectiveOperationException e) {
                 LOG.warn("Failed to invoke @Destroy method: " + entry.method.getName(), e);
             }
         }
-        DESTROY_ENTRIES.clear();
+        destroyEntries.clear();
     }
 
     /**

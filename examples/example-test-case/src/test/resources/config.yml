@@ -14,6 +14,18 @@ web:
     max-request-size: 10MB
     file-size-threshold: 0
     location: /tmp/tenon-upload
+  serialization:
+    dateFormat: 'yyyy-MM-dd HH:mm:ss'
+    timeZone: 'GMT+8'
+    dateAsMillisecond: false
+    longAsString: false
+    boolAsInt: false
+    nullStringAsEmpty: false
+    nullBoolAsFalse: false
+    nullNumberAsZero: false
+    nullArrayAsEmpty: false
+    nullAsWriteable: false
+    enumAsName: false
 
 logging:
   logger:

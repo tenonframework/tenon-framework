@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.tenonframework.ioc.mark.Destroy;
+import org.tenonframework.ioc.mark.Init;
 
 /**
  * Example service layer component providing in-memory user operations.
@@ -57,5 +59,15 @@ public class UserService {
         store.put(user.getId(), user);
         LOG.info("Saved user " + user.getId() + " with name " + user.getName());
         return user;
+    }
+
+    @Init
+    public void init() {
+        LOG.info("service init....");
+    }
+
+    @Destroy
+    public void destroy() {
+        LOG.info("service Destroy....");
     }
 }

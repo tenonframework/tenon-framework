@@ -46,7 +46,7 @@ public final class TenonHttpServer implements AutoCloseable {
             AppContext context = TenonTestContext.create(testClass, packages);
             AppConfig config = ConfigLoader.load();
             TenonServer server = new TenonServer(0, context, config.getBizThreads(),
-                    config.getWeb().getMultipart(), config.isVirtualThreads());
+                    config.getWeb(), config.isVirtualThreads());
             server.startAsync();
             return new TenonHttpServer(context, server, applied);
         } catch (RuntimeException e) {
@@ -149,6 +149,15 @@ public final class TenonHttpServer implements AutoCloseable {
      */
     public AppContext appContext() {
         return appContext;
+    }
+
+    /**
+     * Returns the underlying server. Useful for tests that need to trigger a graceful shutdown
+     * directly and observe in-flight request draining.
+     * @return the server
+     */
+    public TenonServer server() {
+        return server;
     }
 
     /**

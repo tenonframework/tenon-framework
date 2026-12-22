@@ -1,10 +1,12 @@
 package org.tenonframework.ioc.bind;
 
+import com.google.inject.Binding;
 import com.google.inject.Injector;
 import com.google.inject.Key;
 import com.google.inject.Provider;
 import com.google.inject.name.Named;
 import org.tenonframework.core.tool.PlaceholderResolver;
+import org.tenonframework.ioc.life.TenonTypeListener;
 import org.tenonframework.ioc.mark.Value;
 
 import java.lang.annotation.Annotation;
@@ -51,6 +53,7 @@ final class BeanMethodProvider<T> implements Provider<T> {
                 throw new IllegalStateException(
                         "@Bean method returned null: " + method.toGenericString());
             }
+            applyLifecycle(injector, result);
             return (T) result;
         } catch (InvocationTargetException e) {
             Throwable cause = e.getTargetException();
@@ -60,6 +63,24 @@ final class BeanMethodProvider<T> implements Provider<T> {
             throw new IllegalStateException(
                     "Cannot access @Bean method: " + method.toGenericString(), e);
         }
+    }
+
+    /**
+     * Applies lifecycle callbacks to an object produced by a factory method. Guice's
+     * {@code TypeListener} does not observe instances returned by a {@code toProvider} binding,
+     * so {@code @Init} and {@code @Destroy} are triggered explicitly here.
+     * @param injector the injector that owns the bean
+     * @param bean the produced bean
+     */
+    private void applyLifecycle(Injector injector, Object bean) {
+        Binding<TenonTypeListener> binding =
+                injector.getExistingBinding(Key.get(TenonTypeListener.class));
+        if (binding == null) {
+            return;
+        }
+        TenonTypeListener listener = binding.getProvider().get();
+        listener.invokeInit(bean);
+        listener.registerDestroy(bean);
     }
 
     /**

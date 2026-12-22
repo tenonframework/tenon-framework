@@ -15,6 +15,8 @@ import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.codec.HttpHandler;
 import org.tenonframework.web.config.MultipartConfig;
+import org.tenonframework.web.config.SerializationConfig;
+import org.tenonframework.web.config.WebConfig;
 import org.tenonframework.web.intercept.Interceptor;
 import org.tenonframework.web.route.ResourceScanner;
 import org.tenonframework.web.route.RouteTrie;
@@ -28,6 +30,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -45,8 +48,17 @@ public final class TenonServer {
     private final int bizThreads;
     private final boolean virtualThreads;
     private final MultipartConfig multipartConfig;
+    private final SerializationConfig serializationConfig;
+
+    /** Default grace period (seconds) for in-flight business tasks to finish during shutdown. */
+    public static final int DEFAULT_DRAIN_TIMEOUT_SECONDS = 30;
 
     private final AtomicBoolean shutdownHookRegistered = new AtomicBoolean();
+    private final AtomicBoolean contextClosed = new AtomicBoolean();
+    private final AtomicBoolean stopped = new AtomicBoolean();
+    /** Shared with every HttpHandler; flipped to false first so no new work enters the pool. */
+    private final AtomicBoolean accepting = new AtomicBoolean(true);
+    private final int drainTimeoutSeconds;
     private volatile Channel serverChannel;
     private volatile EventLoopGroup boss;
     private volatile EventLoopGroup worker;
@@ -104,11 +116,63 @@ public final class TenonServer {
      */
     public TenonServer(int port, AppContext appContext, int bizThreads,
                        MultipartConfig multipartConfig, boolean virtualThreads) {
+        this(port, appContext, bizThreads, multipartConfig, virtualThreads,
+                new SerializationConfig());
+    }
+
+    /**
+     * Creates a new TenonServer from the resolved web configuration.
+     * @param port the port
+     * @param appContext the appContext
+     * @param bizThreads maximum concurrent business tasks
+     * @param webConfig the web-layer configuration
+     * @param virtualThreads whether business tasks run on virtual threads
+     */
+    public TenonServer(int port, AppContext appContext, int bizThreads,
+                       WebConfig webConfig, boolean virtualThreads) {
+        this(port, appContext, bizThreads,
+                webConfig == null ? new MultipartConfig() : webConfig.getMultipart(),
+                virtualThreads,
+                webConfig == null ? new SerializationConfig() : webConfig.getSerialization());
+    }
+
+    /**
+     * Creates a new TenonServer with explicit multipart and serialization settings.
+     * @param port the port
+     * @param appContext the appContext
+     * @param bizThreads maximum concurrent business tasks
+     * @param multipartConfig the multipart upload configuration
+     * @param virtualThreads whether business tasks run on virtual threads
+     * @param serializationConfig the JSON serialization configuration
+     */
+    public TenonServer(int port, AppContext appContext, int bizThreads,
+                       MultipartConfig multipartConfig, boolean virtualThreads,
+                       SerializationConfig serializationConfig) {
+        this(port, appContext, bizThreads, multipartConfig, virtualThreads,
+                serializationConfig, DEFAULT_DRAIN_TIMEOUT_SECONDS);
+    }
+
+    /**
+     * Creates a new TenonServer with an explicit business-pool drain timeout.
+     * @param port the port
+     * @param appContext the appContext
+     * @param bizThreads maximum concurrent business tasks
+     * @param multipartConfig the multipart upload configuration
+     * @param virtualThreads whether business tasks run on virtual threads
+     * @param serializationConfig the JSON serialization configuration
+     * @param drainTimeoutSeconds grace period for in-flight tasks to finish on shutdown
+     */
+    public TenonServer(int port, AppContext appContext, int bizThreads,
+                       MultipartConfig multipartConfig, boolean virtualThreads,
+                       SerializationConfig serializationConfig, int drainTimeoutSeconds) {
         this.port = port;
         this.appContext = appContext;
         this.bizThreads = Math.max(1, bizThreads);
         this.virtualThreads = virtualThreads;
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
+        this.serializationConfig = serializationConfig == null
+                ? new SerializationConfig() : serializationConfig;
+        this.drainTimeoutSeconds = Math.max(0, drainTimeoutSeconds);
     }
 
     /**
@@ -205,7 +269,8 @@ public final class TenonServer {
                                     .addLast(new HttpServerCodec())
                                     .addLast(new HttpObjectAggregator(maxRequestSize))
                                     .addLast(new HttpHandler(routes, pool, interceptors,
-                                            multipartConfig, concurrencyLimiter));
+                                            multipartConfig, concurrencyLimiter,
+                                            serializationConfig, accepting));
                         }
                     });
             ChannelFuture future = bootstrap.bind(port).syncUninterruptibly();
@@ -237,21 +302,53 @@ public final class TenonServer {
      * Stops the server and releases all Netty and business thread pools.
      */
     public synchronized void stop() {
+        // Guard the whole sequence: shutdown hook and start()'s finally may both call stop().
+        if (!stopped.compareAndSet(false, true)) {
+            return;
+        }
+        // 1. Atomically refuse new requests before touching the pool, so no new task is
+        //    submitted while draining. HttpHandler also guards against the submission race.
+        accepting.set(false);
+        // 2. Stop listening for new connections.
         if (serverChannel != null) {
             serverChannel.close().syncUninterruptibly();
             serverChannel = null;
         }
-        if (businessPool != null) {
-            businessPool.shutdownNow();
+        // 3. Drain in-flight business tasks while Netty event loops are still alive, so their
+        //    writeAndFlush responses can still be delivered. Graceful shutdown first, then a
+        //    bounded wait, and only interrupt as a last resort after the timeout.
+        ExecutorService pool = businessPool;
+        if (pool != null) {
             businessPool = null;
+            pool.shutdown();
+            try {
+                if (!pool.awaitTermination(drainTimeoutSeconds, TimeUnit.SECONDS)) {
+                    LOG.warn("Business pool did not drain within " + drainTimeoutSeconds
+                            + "s; forcing shutdownNow()");
+                    pool.shutdownNow();
+                    if (!pool.awaitTermination(5, TimeUnit.SECONDS)) {
+                        LOG.warn("Business pool still active after shutdownNow()");
+                    }
+                }
+            } catch (InterruptedException e) {
+                pool.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
         }
+        // 4. All business tasks are done; now it is safe to tear down the Netty event loops.
+        //    A zero quiet period avoids the default ~2s idle wait; the bounded timeout prevents
+        //    a stuck channel from blocking shutdown indefinitely.
         if (boss != null) {
-            boss.shutdownGracefully().syncUninterruptibly();
+            boss.shutdownGracefully(0, 10, TimeUnit.SECONDS).syncUninterruptibly();
             boss = null;
         }
         if (worker != null) {
-            worker.shutdownGracefully().syncUninterruptibly();
+            worker.shutdownGracefully(0, 10, TimeUnit.SECONDS).syncUninterruptibly();
             worker = null;
+        }
+        // 5. Close the container last so @Destroy callbacks fire after all requests are drained.
+        if (contextClosed.compareAndSet(false, true) && appContext != null) {
+            appContext.close();
         }
     }
 }

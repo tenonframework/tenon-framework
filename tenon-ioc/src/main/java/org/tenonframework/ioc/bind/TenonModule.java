@@ -7,7 +7,6 @@ import com.google.inject.Provider;
 import com.google.inject.Scopes;
 import com.google.inject.matcher.Matchers;
 import com.google.inject.name.Names;
-import com.google.inject.spi.TypeListener;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.ioc.condition.BeanRegistry;
@@ -61,9 +60,11 @@ public final class TenonModule extends AbstractModule {
         // 1. Register the request scope.
         bindScope(RequestScope.class, new RequestScopeImpl());
 
-        // 2. Register the lifecycle listener.
-        TypeListener lifeListener = new TenonTypeListener();
+        // 2. Register the lifecycle listener and expose it so the container and @Bean
+        //    providers can reach the same destroy registry for this injector.
+        TenonTypeListener lifeListener = new TenonTypeListener();
         bindListener(Matchers.any(), lifeListener);
+        bind(TenonTypeListener.class).toInstance(lifeListener);
 
         // 3. Scan and bind components and factory methods.
         Set<Class<?>> boundTypes = new HashSet<>();

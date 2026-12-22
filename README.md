@@ -74,6 +74,14 @@ public class UserController {
 
 Key annotations: `@Component`, `@Config`, `@Bean`, `@ConditionalOnProperty`, `@ConditionalOnBean`, `@ConditionalOnMissingBean`, `@ConditionalOnExpression`, `@Value`, `@Init`, `@Destroy` (ioc.mark); `@Controller` (web.mark); `@Transactional`, `@RequiresRole`, `@Loggable`, `@Order` (aop.mark); JAX-RS 2.1 route and parameter annotations; JSR-330 `@Inject`.
 
+### Lifecycle callbacks
+
+`@Init` runs after a bean is instantiated; `@Destroy` runs when the container closes. Both work on scanned components and on objects returned by `@Bean` factory methods, and both methods must be no-arg. Destroy registries are isolated per application context. Closing the context is idempotent; `TenonServer.stop()` (including the JVM shutdown hook) closes the context automatically, so `@Destroy` fires on normal production shutdown.
+
+### Graceful shutdown
+
+`TenonServer.stop()` shuts down in a fixed order: atomically refuse new requests (HTTP 503) → close the listening channel → wait for in-flight business tasks to finish → then stop the Netty event loops → finally close the application context. Keeping the event loops alive until the business pool has drained guarantees that in-flight handlers can still write their responses. The pool is given a grace period (default 30 s, configurable via the `TenonServer(..., drainTimeoutSeconds)` constructor); only after it expires are tasks forcefully interrupted. `stop()` is idempotent and safe to call from the shutdown hook and from tests.
+
 ### Factory beans
 
 ```java
@@ -120,6 +128,18 @@ web:
     enabled: true
     max-file-size: 1MB
     max-request-size: 10MB
+  serialization:
+    dateFormat: 'yyyy-MM-dd HH:mm:ss'
+    timeZone: 'GMT+8'
+    dateAsMillisecond: false
+    longAsString: false
+    boolAsInt: false
+    nullStringAsEmpty: false
+    nullBoolAsFalse: false
+    nullNumberAsZero: false
+    nullArrayAsEmpty: false
+    nullAsWriteable: false
+    enumAsName: false
 logging:
   appender:
     console:
@@ -145,6 +165,8 @@ Resolution order: `@TenonTest(properties = ...)` in tests, main method arguments
 
 Main arguments accept `--key=value`, `--key value`, `-Dkey=value`, `-Dkey value` and `key=value`.
 
+JSON serialization is configured under `web.serialization` and applied to both request-body binding and controller responses. `dateFormat` and `timeZone` format `Date` and `LocalDateTime`; `dateAsMillisecond: true` switches both to epoch milliseconds instead. `longAsString` writes `long` values as strings, `boolAsInt` writes booleans as `1`/`0`, and `enumAsName: true` writes enum names while the default writes ordinals. By default bean properties with `null` values are omitted. Setting `nullAsWriteable: true` writes all of them, and enabling any `nullStringAsEmpty`, `nullBoolAsFalse`, `nullNumberAsZero` or `nullArrayAsEmpty` switch replaces matching nulls and also makes all bean nulls writable. Kebab-case keys such as `date-format` are accepted as aliases.
+
 ### AOP and data access
 
 AOP uses Guice method interception; no bytecode weaver or `-javaagent` is needed. Any runtime-retained annotation can become a pointcut by registering an `AnnotationAdvice` implementation as a component. Interception applies to Guice-managed beans and public/protected non-final instance methods; self-invocation is not intercepted.
@@ -161,6 +183,7 @@ All example tests are in `examples/example-test-case`.
 - **HTTP tests**: `TenonHttpServer` starts a real Netty server on a random port and provides simple request helpers.
 - **Configuration overrides**: `@TenonTest(properties = {"app.port=19090"})` overrides `config.yml` for that test context and is restored afterwards.
 - **Factory beans**: `BeanFactoryTest` covers `@Bean` creation, named aliases, `@Value` parameters and all four conditional annotations, including class-level and skip paths.
+- **Serialization**: `SerializationConfigTest` covers date, number, boolean, enum and null switches; `SerializationHttpTest` proves that `web.serialization` overrides reach a real HTTP response.
 - **XML mappers**: `XmlMapperTest` checks that `mapper-locations` statements are registered per datasource (including db2's `findByUser`), isolated from other datasources and executable.
 - **Annotation mappers**: `AnnotationMapperTest` covers the four annotation statements of `OrderMapper`, their execution, and an annotation-insert → XML-query round trip proving both styles coexist in one interface.
 

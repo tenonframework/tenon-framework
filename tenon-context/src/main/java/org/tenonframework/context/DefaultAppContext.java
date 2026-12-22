@@ -14,6 +14,7 @@ import org.tenonframework.context.message.MessageSource;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Default AppContext implementation backed by a Guice BeanFactory.
@@ -28,6 +29,7 @@ public class DefaultAppContext implements AppContext {
     private final ApplicationEventMulticaster multicaster;
     private final StandardEnvironment environment;
     private final MessageSource messageSource;
+    private final AtomicBoolean closed = new AtomicBoolean();
 
     /**
      * Creates a new DefaultAppContext.
@@ -172,6 +174,9 @@ public class DefaultAppContext implements AppContext {
      */
     @Override
     public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
         beanFactory.close();
         AppContextHolder.clear();
         LOG.info("Tenon AppContext closed");
