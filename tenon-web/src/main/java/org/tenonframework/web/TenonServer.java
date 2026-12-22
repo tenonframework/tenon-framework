@@ -18,6 +18,7 @@ import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
 import org.tenonframework.web.config.ShutdownConfig;
 import org.tenonframework.web.config.WebConfig;
+import org.tenonframework.web.filter.RequestFilter;
 import org.tenonframework.web.intercept.Interceptor;
 import org.tenonframework.web.route.ResourceScanner;
 import org.tenonframework.web.route.RouteTrie;
@@ -287,6 +288,8 @@ public final class TenonServer {
         RouteTrie routes = new ResourceScanner(appContext).buildRoutes();
         List<Interceptor> interceptors = appContext.getBeansOfType(Interceptor.class);
         interceptors.sort(Comparator.comparingInt(Interceptor::order));
+        List<RequestFilter> requestFilters = appContext.getBeansOfType(RequestFilter.class);
+        requestFilters.sort(Comparator.comparingInt(RequestFilter::order));
         ExecutorService pool = createBusinessPool();
         Semaphore concurrencyLimiter = virtualThreads ? new Semaphore(bizThreads, true) : null;
         int maxRequestSize = (int) Math.min(multipartConfig.getMaxRequestSize(), Integer.MAX_VALUE);
@@ -318,7 +321,7 @@ public final class TenonServer {
                                     .addLast(new HttpObjectAggregator(maxRequestSize))
                                     .addLast(new HttpHandler(routes, pool, interceptors,
                                             multipartConfig, concurrencyLimiter,
-                                            serializationConfig, accepting));
+                                            serializationConfig, accepting, requestFilters));
                         }
                     });
             ChannelFuture future = bootstrap.bind(port).syncUninterruptibly();

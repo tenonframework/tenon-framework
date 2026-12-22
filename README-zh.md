@@ -21,6 +21,7 @@
 | tenon-aop | `org.tenonframework.aop` | Guice AOP：事务、日志、权限、自定义 advice |
 | tenon-data-mybatis | `org.tenonframework.data.mybatis` | HikariCP 数据源、SqlSessionFactory、Mapper Bean、事务 |
 | tenon-web | `org.tenonframework.web` | JAX-RS 风格 MVC on Netty 4，Request / Response / Context 绑定 |
+| tenon-web-cors | `org.tenonframework.web.cors` | 通过路由前 RequestFilter 实现 CORS 预检与响应头注入 |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG 整合、Stub、HTTP 测试服务 |
 | tenon-app | `org.tenonframework.app` | 启动模块：从 `config.yml` 启动服务 |
 
@@ -32,7 +33,7 @@
 | example-data-mybatis | MyBatis 示例：db1/db2 使用 H2，db3 使用 MySQL |
 | example-test-case | 两个示例应用的集中回归测试模块 |
 
-依赖方向：`core <- log-logback`、`core <- ioc <- context <- aop / web`；`app` 依赖 `web` 及其他框架模块；`test` 依赖 `context`、`web`、`app`；`example-test-case` 同时依赖两个示例模块。
+依赖方向：`core <- log-logback`、`core <- ioc <- context <- aop / web`；`web-cors` 依赖 `web`；`app` 依赖 `web` 及其他框架模块；`test` 依赖 `context`、`web`、`app`；`example-test-case` 同时依赖两个示例模块。可选集成模块（AOP、MyBatis、CORS）均通过 `TenonModuleProvider` SPI 自注册。
 
 ## 开发
 
@@ -147,6 +148,15 @@ web:
     nullArrayAsEmpty: false
     nullAsWriteable: false
     enumAsName: false
+  cors:
+    enabled: true
+    allowed-origins: ["https://example.com"]
+    allowed-methods: [GET, POST, PUT, DELETE, OPTIONS]
+    allowed-headers: [Content-Type, Authorization]
+    exposed-headers: [X-Request-Id]
+    allow-credentials: false
+    max-age: 1800
+    path-patterns: ["/api/**"]
 logging:
   appender:
     console:
@@ -181,6 +191,10 @@ AOP 使用 Guice 方法拦截，无需字节码织入器或 `-javaagent`。为�
 数据源在 `config.yml` 顶层 `datasource` 节点下按名称配置，每个数据源拥有独立的 HikariCP 连接池、MyBatis 配置与 Mapper 包。Mapper Bean 按所属 Mapper 包路由，`@Transactional` 使用当前 Mapper 所属的数据源。
 
 SQL 支持两种编写方式：由各数据源 `mapper-locations`（classpath 通配符）指定的 XML Mapper 文件，或直接写在 Mapper 接口上的 `@Select` / `@Insert` / `@Update` / `@Delete` 注解。示例同时覆盖两种方式及混用场景：`UserMapper`（db1）与 `ProductMapper`（db3）使用 XML；`OrderMapper`（db2）在**同一个接口内混用**——`insert`、`findById`、`findAll`、`deleteById` 使用注解，`findByUser` 来自 `mapper/db2/OrderMapper.xml`，因此 db2 也配置了 `mapper-locations`。只要方法不重复定义，两种方式即可共存：框架先注册接口（解析注解），再加载 `mapper-locations` 的 XML，因此 XML 中新增 id 的语句会正常注册。同一个方法不要同时用两种方式定义——注解先注册，同 id 的 XML 语句会被静默忽略、以注解为准（若 XML 先于 Mapper 加载，则会报 `Mapped Statements collection already contains key ...` 并在启动阶段失败）。XML 额外支持 `resultMap`、`<sql>` 片段与 `<include>`；通配符同时支持目录与 jar 内条目展开，因此 fat jar 与 IDE 环境加载相同的 XML 文件。
+
+### CORS
+
+将 `tenon-web-cors` 加入 classpath 即可启用跨域支持，它通过 `TenonModuleProvider` SPI 自注册。CORS 以实现 `RequestFilter` 的方式在**路由匹配之前**运行于 event loop，因此即使没有对应的 Controller 路由，预检 `OPTIONS` 请求也会得到 `204` 响应。配置有两种方式：在 `config.yml` 的 `web.cors` 节点（见上方配置示例），或通过 `@Bean CorsConfiguration` 编程式声明，后者优先。`path-patterns` 使用 Ant 风格匹配（`/**`、`/api/**`、`/api/*`、精确路径），默认 `/**`。启用 `Allow-Credentials` 时会回显具体 Origin 而非 `*`（浏览器会拒绝带凭据的 `*`）；没有 `Origin` 头或来源不被允许的请求不会被改动。
 
 ## 测试
 

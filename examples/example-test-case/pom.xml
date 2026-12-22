@@ -28,5 +28,9 @@
             <groupId>org.tenonframework</groupId>
             <artifactId>tenon-test</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-web-cors</artifactId>
+        </dependency>
     </dependencies>
 </project>

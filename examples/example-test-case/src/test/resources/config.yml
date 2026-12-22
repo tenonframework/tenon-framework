@@ -31,6 +31,17 @@ web:
     nullArrayAsEmpty: false
     nullAsWriteable: false
     enumAsName: false
+  cors:
+    enabled: true
+    allowed-origins:
+      - "https://from-config.example.com"
+    allowed-methods: [GET, POST]
+    allowed-headers: [Content-Type]
+    exposed-headers: [X-Config]
+    allow-credentials: false
+    max-age: 60
+    path-patterns:
+      - /cors/**
 
 logging:
   logger:

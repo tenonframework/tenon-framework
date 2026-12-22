@@ -21,6 +21,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 | tenon-aop | `org.tenonframework.aop` | Guice AOP: transactions, logging, security, custom advice |
 | tenon-data-mybatis | `org.tenonframework.data.mybatis` | HikariCP datasources, SqlSessionFactory, mapper beans, transactions |
 | tenon-web | `org.tenonframework.web` | JAX-RS style MVC on Netty 4, Request / Response / Context binding |
+| tenon-web-cors | `org.tenonframework.web.cors` | CORS preflight and header injection via a pre-routing RequestFilter |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG integration, stubs, HTTP test server |
 | tenon-app | `org.tenonframework.app` | Bootstrap: starts the server from `config.yml` |
 
@@ -32,7 +33,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 | example-data-mybatis | MyBatis example with db1/db2 H2 and db3 MySQL |
 | example-test-case | Centralized regression tests for both examples |
 
-Dependency direction: `core <- log-logback`, `core <- ioc <- context <- aop / web`; `app` depends on `web` and other framework modules; `test` depends on `context`, `web` and `app`; `example-test-case` depends on both example modules.
+Dependency direction: `core <- log-logback`, `core <- ioc <- context <- aop / web`; `web-cors` depends on `web`; `app` depends on `web` and other framework modules; `test` depends on `context`, `web` and `app`; `example-test-case` depends on both example modules. Optional integration modules (AOP, MyBatis, CORS) self-register through the `TenonModuleProvider` SPI.
 
 ## Development
 
@@ -147,6 +148,15 @@ web:
     nullArrayAsEmpty: false
     nullAsWriteable: false
     enumAsName: false
+  cors:
+    enabled: true
+    allowed-origins: ["https://example.com"]
+    allowed-methods: [GET, POST, PUT, DELETE, OPTIONS]
+    allowed-headers: [Content-Type, Authorization]
+    exposed-headers: [X-Request-Id]
+    allow-credentials: false
+    max-age: 1800
+    path-patterns: ["/api/**"]
 logging:
   appender:
     console:
@@ -181,6 +191,10 @@ AOP uses Guice method interception; no bytecode weaver or `-javaagent` is needed
 Datasources are named under the root `datasource` section. Each datasource has its own HikariCP pool, MyBatis configuration and mapper packages. Mapper beans are routed by their mapper package; `@Transactional` uses the owning datasource of the mapper being called.
 
 SQL can be written in two ways: XML mapper files selected by a per-datasource `mapper-locations` classpath pattern, or `@Select` / `@Insert` / `@Update` / `@Delete` annotations on the mapper interface. The example covers both styles and their coexistence: `UserMapper` (db1) and `ProductMapper` (db3) use XML; `OrderMapper` (db2) mixes them in a single interface — `insert`, `findById`, `findAll` and `deleteById` use annotations, while `findByUser` comes from `mapper/db2/OrderMapper.xml`, so db2 also declares `mapper-locations`. The two styles coexist as long as they define different methods: interfaces are registered first (parsing annotations), then `mapper-locations` XML is loaded, so XML statements with new ids are added normally. Never define the same method twice — annotations are registered first, so an XML statement with the same id is silently ignored and the annotation wins (loading XML before the mapper instead fails with `Mapped Statements collection already contains key ...`). XML additionally provides `resultMap`, `<sql>` fragments and `<include>`; wildcard patterns expand for both directories and jar entries, so the shaded fat jar loads the same XML files as the IDE classpath.
+
+### CORS
+
+Add `tenon-web-cors` to the classpath to enable cross-origin support; it self-registers through the `TenonModuleProvider` SPI. CORS is implemented as a `RequestFilter` that runs on the event loop **before route matching**, so a preflight `OPTIONS` request is answered with `204` even when no controller route exists. Configure it either from `web.cors` in `config.yml` (see the configuration block above) or programmatically by declaring a `@Bean CorsConfiguration`; the `@Bean` takes precedence. `path-patterns` uses Ant-style matching (`/**`, `/api/**`, `/api/*`, exact paths) and defaults to `/**`. An `Allow-Credentials` response echoes the concrete origin instead of `*` (which browsers reject with credentials), and requests without an `Origin` header or with a disallowed origin are left untouched.
 
 ## Testing
 

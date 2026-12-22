@@ -86,6 +86,25 @@ public final class ResponseWriter {
     }
 
     /**
+     * Writes a response with no body, carrying only status and headers. Intended for
+     * filter short-circuits such as CORS preflight, which must not have a JSON payload.
+     * @param ctx the ctx
+     * @param request the request
+     * @param status the status
+     * @param headers the headers
+     */
+    public static void writeEmpty(ChannelHandlerContext ctx, FullHttpRequest request,
+                                  HttpResponseStatus status, Map<String, String> headers) {
+        FullHttpResponse response = new DefaultFullHttpResponse(
+                HttpVersion.HTTP_1_1, status, Unpooled.EMPTY_BUFFER);
+        if (headers != null) {
+            headers.forEach(response.headers()::set);
+        }
+        response.headers().set(HttpHeaderNames.CONTENT_LENGTH, 0);
+        writeAndFlush(ctx, request, response);
+    }
+
+    /**
      * Writes an error response for an unhandled exception.
      * @param ctx the ctx
      * @param request the request

@@ -17,6 +17,7 @@ import org.tenonframework.web.adapt.RequestContext;
 import org.tenonframework.web.adapt.ResponseWriter;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
+import org.tenonframework.web.filter.RequestFilter;
 import org.tenonframework.web.context.DefaultContext;
 import org.tenonframework.web.context.DefaultRequest;
 import org.tenonframework.web.context.DefaultResponse;
@@ -30,7 +31,9 @@ import org.tenonframework.ioc.scope.RequestScopeContext;
 
 import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
@@ -50,6 +53,7 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     private final ArgumentResolver argumentResolver;
     private final ExecutorService businessPool;
     private final List<Interceptor> interceptors;
+    private final List<RequestFilter> requestFilters;
     private final MultipartConfig multipartConfig;
     private final Semaphore concurrencyLimiter;
     /** Shared flag owned by the server; once false, new requests are refused during shutdown. */
@@ -133,10 +137,30 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
                        MultipartConfig multipartConfig, Semaphore concurrencyLimiter,
                        SerializationConfig serializationConfig, AtomicBoolean accepting) {
+        this(routes, businessPool, interceptors, multipartConfig, concurrencyLimiter,
+                serializationConfig, accepting, Collections.emptyList());
+    }
+
+    /**
+     * Creates a new HttpHandler with request filters that run before route matching.
+     * @param routes the routes
+     * @param businessPool the businessPool
+     * @param interceptors the interceptors
+     * @param multipartConfig the multipart upload configuration
+     * @param concurrencyLimiter optional limiter used with virtual threads
+     * @param serializationConfig the JSON serialization configuration
+     * @param accepting shared flag that is flipped to false during graceful shutdown
+     * @param requestFilters filters applied before routing, for example CORS preflight handling
+     */
+    public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
+                       MultipartConfig multipartConfig, Semaphore concurrencyLimiter,
+                       SerializationConfig serializationConfig, AtomicBoolean accepting,
+                       List<RequestFilter> requestFilters) {
         super(false);
         this.routes = routes;
         this.businessPool = businessPool;
         this.interceptors = interceptors == null ? Collections.emptyList() : interceptors;
+        this.requestFilters = requestFilters == null ? Collections.emptyList() : requestFilters;
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
         this.concurrencyLimiter = concurrencyLimiter;
         this.accepting = accepting == null ? new AtomicBoolean(true) : accepting;
@@ -175,18 +199,46 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             String remoteAddress = ctx.channel().remoteAddress() == null
                     ? null : ctx.channel().remoteAddress().toString();
             request = new RequestContext(nettyRequest, remoteAddress, multipartConfig);
+
+            // Run request filters (e.g. CORS) before route matching so that preflight
+            // OPTIONS requests without a matching route can still be answered. The same
+            // response instance is reused for the eventual route response so headers set
+            // by filters are carried through.
+            Response webResponse = new DefaultResponse();
+            Request webRequest = new DefaultRequest(request, Collections.emptyMap());
+            Context filterContext = new DefaultContext(webRequest, webResponse);
+            for (RequestFilter filter : requestFilters) {
+                if (!filter.matches(webRequest)) {
+                    continue;
+                }
+                if (!filter.filter(filterContext)) {
+                    HttpResponseStatus status = HttpResponseStatus.valueOf(webResponse.status());
+                    if (webResponse.hasBody()) {
+                        ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
+                                status, webResponse.body(), webResponse.headers());
+                    } else {
+                        ResponseWriter.writeEmpty(ctx, nettyRequest, status, webResponse.headers());
+                    }
+                    request.cleanup();
+                    ReferenceCountUtil.release(nettyRequest);
+                    return;
+                }
+            }
+
             RouteMatch match = routes.match(request.getMethod(), request.getPath());
             if (match == null) {
                 ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
                         HttpResponseStatus.NOT_FOUND,
-                        Collections.singletonMap("error", "not found"), Collections.emptyMap());
+                        Collections.singletonMap("error", "not found"), webResponse.headers());
                 request.cleanup();
                 ReferenceCountUtil.release(nettyRequest);
                 return;
             }
             // Dispatch business logic to an isolated pool so slow code never blocks the event loop.
+            // Carry headers set by filters (e.g. CORS) into the eventual business response.
             RequestContext activeRequest = request;
-            dispatch(ctx, nettyRequest, activeRequest, match);
+            Map<String, String> filterHeaders = new LinkedHashMap<>(webResponse.headers());
+            dispatch(ctx, nettyRequest, activeRequest, match, filterHeaders);
         } catch (Throwable t) {
             LOG.error("Request handling failed before dispatch: " + nettyRequest.uri(), t);
             HttpResponseStatus status = t instanceof MultipartException
@@ -207,14 +259,15 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
      * @param nettyRequest the nettyRequest
      * @param request the request
      * @param match the match
+     * @param filterHeaders headers collected by request filters, carried into the business response
      */
     private void dispatch(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
-                          RequestContext request, RouteMatch match) {
+                          RequestContext request, RouteMatch match, Map<String, String> filterHeaders) {
         if (concurrencyLimiter == null) {
             try {
-                businessPool.execute(() -> handleBusiness(ctx, nettyRequest, request, match));
+                businessPool.execute(() -> handleBusiness(ctx, nettyRequest, request, match, filterHeaders));
             } catch (RejectedExecutionException e) {
-                rejectShuttingDown(ctx, nettyRequest, request);
+                rejectShuttingDown(ctx, nettyRequest, request, filterHeaders);
             }
             return;
         }
@@ -223,7 +276,7 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             ResponseWriter.writeError(serializationMapper, ctx, nettyRequest, HttpResponseStatus.SERVICE_UNAVAILABLE,
-                    e, Collections.emptyMap());
+                    e, filterHeaders);
             request.cleanup();
             ReferenceCountUtil.release(nettyRequest);
             return;
@@ -231,14 +284,14 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
         try {
             businessPool.execute(() -> {
                 try {
-                    handleBusiness(ctx, nettyRequest, request, match);
+                    handleBusiness(ctx, nettyRequest, request, match, filterHeaders);
                 } finally {
                     concurrencyLimiter.release();
                 }
             });
         } catch (RejectedExecutionException e) {
             concurrencyLimiter.release();
-            rejectShuttingDown(ctx, nettyRequest, request);
+            rejectShuttingDown(ctx, nettyRequest, request, filterHeaders);
         } catch (Throwable t) {
             concurrencyLimiter.release();
             throw t;
@@ -252,13 +305,13 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
      * @param ctx the ctx
      * @param nettyRequest the nettyRequest
      * @param request the request
+     * @param headers headers collected by request filters
      */
     private void rejectShuttingDown(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
-                                    RequestContext request) {
+                                    RequestContext request, Map<String, String> headers) {
         ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
                 HttpResponseStatus.SERVICE_UNAVAILABLE,
-                Collections.singletonMap("error", "server is shutting down"),
-                Collections.emptyMap());
+                Collections.singletonMap("error", "server is shutting down"), headers);
         request.cleanup();
         ReferenceCountUtil.release(nettyRequest);
     }
@@ -269,11 +322,16 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
      * @param nettyRequest the nettyRequest
      * @param request the request
      * @param match the match
+     * @param filterHeaders headers collected by request filters, merged into the response
      */
     private void handleBusiness(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
-                                RequestContext request, RouteMatch match) {
+                                RequestContext request, RouteMatch match,
+                                Map<String, String> filterHeaders) {
         RequestScopeContext.begin(); // Start the request scope.
         Response webResponse = new DefaultResponse();
+        if (filterHeaders != null) {
+            filterHeaders.forEach(webResponse::header);
+        }
         try {
             Request webRequest = new DefaultRequest(request, match.getPathParams());
             Context context = new DefaultContext(webRequest, webResponse);
