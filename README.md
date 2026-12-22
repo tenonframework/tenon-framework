@@ -23,6 +23,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 | tenon-web | `org.tenonframework.web` | JAX-RS style MVC on Netty 4, Request / Response / Context binding |
 | tenon-web-cors | `org.tenonframework.web.cors` | CORS preflight and header injection via a pre-routing RequestFilter |
 | tenon-web-i18n | `org.tenonframework.web.i18n` | YAML-driven message bundles and per-request locale resolution |
+| tenon-web-validator | `org.tenonframework.web.validator` | JSR-303 bean validation of controller arguments with i18n messages |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG integration, stubs, HTTP test server |
 | tenon-app | `org.tenonframework.app` | Bootstrap: starts the server from `config.yml` |
 
@@ -34,7 +35,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 | example-data-mybatis | MyBatis example with db1/db2 H2 and db3 MySQL |
 | example-test-case | Centralized regression tests for both examples |
 
-Dependency direction: `core <- log-logback`, `core <- ioc <- context <- aop / web`; `web-cors` and `web-i18n` depend on `web`; `app` depends on `web` and other framework modules; `test` depends on `context`, `web` and `app`; `example-test-case` depends on both example modules. Optional integration modules (AOP, MyBatis, CORS, I18n) self-register through the `TenonModuleProvider` SPI.
+Dependency direction: `core <- log-logback`, `core <- ioc <- context <- aop / web`; `web-cors` and `web-i18n` depend on `web`; `web-validator` depends on `web` and `web-i18n`; `app` depends on `web` and other framework modules; `test` depends on `context`, `web` and `app`; `example-test-case` depends on both example modules. Optional integration modules (AOP, MyBatis, CORS, I18n, Validator) self-register through the `TenonModuleProvider` SPI.
 
 ## Development
 
@@ -74,7 +75,7 @@ public class UserController {
 
 `Context` exposes `request()` and `response()`. Interceptors implement `beforeHandle`, `afterHandle` and `finalProcess`, ordered by `order()`.
 
-Key annotations: `@Component`, `@Config`, `@Bean`, `@ConditionalOnProperty`, `@ConditionalOnBean`, `@ConditionalOnMissingBean`, `@ConditionalOnExpression`, `@Value`, `@Init`, `@Destroy` (ioc.mark); `@Controller` (web.mark); `@Transactional`, `@RequiresRole`, `@Loggable`, `@Order` (aop.mark); JAX-RS 2.1 route and parameter annotations; JSR-330 `@Inject`.
+Key annotations: `@Component`, `@Config`, `@Bean`, `@ConditionalOnProperty`, `@ConditionalOnBean`, `@ConditionalOnMissingBean`, `@ConditionalOnExpression`, `@Value`, `@Init`, `@Destroy` (ioc.mark); `@Controller` (web.mark); `@Transactional`, `@RequiresRole`, `@Loggable`, `@Order` (aop.mark); Jakarta RESTful Web Services 4.0 route and parameter annotations; JSR-330 `@Inject`.
 
 ### Lifecycle callbacks
 
@@ -175,6 +176,13 @@ web:
       en_US:
         greeting: "Hello, {0}"
         welcome: "Welcome to Tenon"
+      # Message keys referenced by JSR-303 constraints; {min}/{value} are interpolated
+      # by Hibernate Validator for the active locale.
+      # user.name.notblank and user.age.min may be placed under the same locale sections.
+  validator:
+    enabled: true
+    fail-fast: false
+    groups: []            # optional validation group class names
 logging:
   appender:
     console:
@@ -220,6 +228,25 @@ Add `tenon-web-i18n` to the classpath to enable internationalization; it self-re
 
 An `I18nFilter` runs before route matching, resolves the locale from `locale-param` first and then `locale-header` (which may be `Accept-Language`), stores it as a request attribute and writes `Content-Language` by default. Inject `MessageSource` into controllers or services and call `getMessage(key, arguments)`; `{0}`-style patterns are formatted with `MessageFormat`. Missing keys return the key itself, and missing messages in a regional locale fall back to its language bundle and then to the default locale. Request attributes set by filters are now shared across all request views of the same exchange.
 
+### Bean validation
+
+Add `tenon-web-validator` to the classpath to enable JSR-303 (Bean Validation 2.0) support; it self-registers through the `TenonModuleProvider` SPI and pulls in `tenon-web-i18n`. Decorate controller method parameters with standard constraints (`@NotBlank`, `@Min`, `@Valid` on a request-body DTO, and so on). After arguments are resolved and before the controller is invoked, the `Jsr303ArgumentValidator` runs the provider's `ExecutableValidator`; any violations are serialized as HTTP 400 with a stable envelope:
+
+```json
+{
+  "error": "validation failed",
+  "violations": [
+    {"field": "create.form.name", "code": "NotBlank", "message": "用户名不能为空", "rejectedValue": ""}
+  ]
+}
+```
+
+Configure `enabled`, `fail-fast` and validation `groups` under `web.validator` in `config.yml` (kebab-case or camelCase keys), or override them with a `@Bean ValidatorConfiguration`, which takes precedence. `fail-fast` limits the response to the first violation. All violations from all registered `ArgumentValidator` beans are collected and returned together.
+
+Constraint messages are resolved for the current request locale. A message such as `@NotBlank(message = "{user.name.notblank}")` is looked up in the `web.i18n` message bundles; `{min}` / `{value}` style variables inside the resolved pattern are then interpolated by Hibernate Validator. Standard keys such as `{jakarta.validation.constraints.NotBlank.message}` and `ValidationMessages.properties` bundles continue to work when no Tenon message is configured. The i18n module contributes a `MessageSource.getMessagePattern(...)` that returns the raw pattern so variables survive formatting.
+
+The web layer owns the `ArgumentValidator` / `ValidationException` / `ValidationError` contracts, so a custom validator can be contributed as a bean without depending on any concrete validation API.
+
 ## Testing
 
 All example tests are in `examples/example-test-case`.
@@ -230,6 +257,7 @@ All example tests are in `examples/example-test-case`.
 - **Factory beans**: `BeanFactoryTest` covers `@Bean` creation, named aliases, `@Value` parameters and all four conditional annotations, including class-level and skip paths.
 - **Serialization**: `SerializationConfigTest` covers date, number, boolean, enum and null switches; `SerializationHttpTest` proves that `web.serialization` overrides reach a real HTTP response.
 - **Internationalization**: `I18nConfigFileTest` covers YAML settings, inline and external messages, locale parameters, `Accept-Language` and fallback; `I18nBeanConfigTest` verifies `@Bean I18nConfiguration` precedence and SPI filter registration.
+- **Bean validation**: `ValidatorConfigFileTest` checks `web.validator` settings, HTTP 400 responses, all violations and localized messages for both locales; `ValidatorBeanConfigTest` verifies `@Bean ValidatorConfiguration` precedence and fail-fast behavior.
 - **XML mappers**: `XmlMapperTest` checks that `mapper-locations` statements are registered per datasource (including db2's `findByUser`), isolated from other datasources and executable.
 - **Annotation mappers**: `AnnotationMapperTest` covers the four annotation statements of `OrderMapper`, their execution, and an annotation-insert → XML-query round trip proving both styles coexist in one interface.
 

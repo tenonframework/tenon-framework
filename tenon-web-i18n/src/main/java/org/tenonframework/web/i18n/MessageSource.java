@@ -34,6 +34,20 @@ public interface MessageSource {
     String getMessage(Locale locale, String key, Object... arguments);
 
     /**
+     * Returns the raw, unformatted message pattern for a key. Unlike {@link #getMessage}, the
+     * returned text is not passed through {@code MessageFormat}, so Bean Validation style
+     * variables such as {@code {min}} or {@code {value}} remain intact for a downstream
+     * interpolator to process. Implementations that do not distinguish raw patterns may keep
+     * the default behavior of returning the formatted message.
+     * @param locale the locale
+     * @param key the message key
+     * @return the raw pattern, or the key itself when it is not found
+     */
+    default String getMessagePattern(Locale locale, String key) {
+        return getMessage(locale, key);
+    }
+
+    /**
      * Resolves the locale for the given request.
      * @param request the request
      * @return the resolved locale

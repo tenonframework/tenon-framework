@@ -4,9 +4,9 @@ import com.google.inject.Inject;
 import org.tenonframework.web.i18n.MessageSource;
 import org.tenonframework.web.mark.Controller;
 
-import javax.ws.rs.GET;
-import javax.ws.rs.Path;
-import javax.ws.rs.QueryParam;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.QueryParam;
 import java.util.LinkedHashMap;
 import java.util.Map;
 

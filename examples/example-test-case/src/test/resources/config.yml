@@ -56,9 +56,16 @@ web:
       zh_CN:
         greeting: "你好，{0}"
         welcome: "欢迎使用 Tenon"
+        user.name.notblank: "用户名不能为空"
+        user.age.min: "年龄必须大于等于 {value}"
       en_US:
         greeting: "Hello, {0}"
         welcome: "Welcome to Tenon"
+        user.name.notblank: "Name must not be blank"
+        user.age.min: "Age must be at least {value}"
+  validator:
+    enabled: true
+    fail-fast: false
 
 logging:
   logger:

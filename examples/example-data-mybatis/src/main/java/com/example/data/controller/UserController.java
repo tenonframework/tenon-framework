@@ -7,10 +7,10 @@ import org.tenonframework.data.mybatis.ds.DataSourceRegistry;
 import org.tenonframework.data.mybatis.session.SqlSessionFactoryRegistry;
 import org.tenonframework.web.mark.Controller;
 
-import javax.ws.rs.GET;
-import javax.ws.rs.POST;
-import javax.ws.rs.Path;
-import javax.ws.rs.PathParam;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;

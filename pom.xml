@@ -22,6 +22,7 @@
         <module>tenon-web</module>
         <module>tenon-web-cors</module>
         <module>tenon-web-i18n</module>
+        <module>tenon-web-validator</module>
         <module>tenon-test</module>
         <module>tenon-app</module>
         <module>examples/example-mvc</module>
@@ -39,7 +40,7 @@
         <guice.version>7.0.0</guice.version>
         <netty.version>4.2.22.Final</netty.version>
         <jackson.version>2.17.2</jackson.version>
-        <jaxrs.version>2.1.1</jaxrs.version>
+        <jaxrs.version>4.0.0</jaxrs.version>
         <slf4j.version>2.0.13</slf4j.version>
         <logback.version>1.4.11</logback.version>
         <junit.version>5.10.2</junit.version>
@@ -51,6 +52,9 @@
         <h2.version>2.6.260</h2.version>
         <mysql.version>8.4.0</mysql.version>
         <aviator.version>5.4.4</aviator.version>
+        <jakarta-validation.version>3.0.2</jakarta-validation.version>
+        <hibernate-validator.version>8.0.0.Final</hibernate-validator.version>
+        <jakarta-el.version>4.0.2</jakarta-el.version>
     </properties>
 
     <dependencyManagement>
@@ -103,6 +107,11 @@
             </dependency>
             <dependency>
                 <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-web-validator</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-test</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -134,8 +143,8 @@
                 <version>${jackson.version}</version>
             </dependency>
             <dependency>
-                <groupId>javax.ws.rs</groupId>
-                <artifactId>javax.ws.rs-api</artifactId>
+                <groupId>jakarta.ws.rs</groupId>
+                <artifactId>jakarta.ws.rs-api</artifactId>
                 <version>${jaxrs.version}</version>
             </dependency>
             <dependency>
@@ -197,6 +206,21 @@
                 <groupId>com.googlecode.aviator</groupId>
                 <artifactId>aviator</artifactId>
                 <version>${aviator.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>jakarta.validation</groupId>
+                <artifactId>jakarta.validation-api</artifactId>
+                <version>${jakarta-validation.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hibernate.validator</groupId>
+                <artifactId>hibernate-validator</artifactId>
+                <version>${hibernate-validator.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.glassfish</groupId>
+                <artifactId>jakarta.el</artifactId>
+                <version>${jakarta-el.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

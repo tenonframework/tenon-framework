@@ -10,9 +10,10 @@ import org.tenonframework.web.Request;
 import org.tenonframework.web.Response;
 import org.tenonframework.web.UploadedFile;
 import org.tenonframework.web.mark.UploadFile;
+import org.tenonframework.web.validation.ArgumentValidator;
 
-import javax.ws.rs.PathParam;
-import javax.ws.rs.QueryParam;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.QueryParam;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
@@ -28,12 +29,13 @@ public final class ArgumentResolver {
 
     private final ConversionService conversionService = new DefaultConversionService();
     private final ObjectMapper objectMapper;
+    private final ArgumentValidator argumentValidator;
 
     /**
      * Creates a resolver with default serialization settings.
      */
     public ArgumentResolver() {
-        this(JacksonObjectMapperFactory.create(new SerializationConfig()));
+        this(JacksonObjectMapperFactory.create(new SerializationConfig()), null);
     }
 
     /**
@@ -41,8 +43,18 @@ public final class ArgumentResolver {
      * @param objectMapper the object mapper used for JSON request bodies
      */
     public ArgumentResolver(ObjectMapper objectMapper) {
+        this(objectMapper, null);
+    }
+
+    /**
+     * Creates a resolver with a configured object mapper and an optional argument validator.
+     * @param objectMapper the object mapper used for JSON request bodies
+     * @param argumentValidator the validator invoked after resolution, may be {@code null}
+     */
+    public ArgumentResolver(ObjectMapper objectMapper, ArgumentValidator argumentValidator) {
         this.objectMapper = objectMapper == null
                 ? JacksonObjectMapperFactory.create(new SerializationConfig()) : objectMapper;
+        this.argumentValidator = argumentValidator;
     }
 
     /**
@@ -58,6 +70,24 @@ public final class ArgumentResolver {
         for (int i = 0; i < parameters.length; i++) {
             Parameter parameter = parameters[i];
             args[i] = resolveOne(parameter, request, pathParams);
+        }
+        return args;
+    }
+
+    /**
+     * Resolves all arguments and then validates them, when an argument validator is configured.
+     * @param method the method
+     * @param request the request
+     * @param pathParams the path parameters
+     * @param context the current web context, supplied to the validator
+     * @param controller the controller instance, supplied to the validator
+     * @return the resolved arguments
+     */
+    public Object[] resolve(Method method, RequestContext request, Map<String, String> pathParams,
+                            org.tenonframework.web.Context context, Object controller) {
+        Object[] args = resolve(method, request, pathParams);
+        if (argumentValidator != null && argumentValidator.supports(controller, method)) {
+            argumentValidator.validate(context, controller, method, args);
         }
         return args;
     }

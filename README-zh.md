@@ -23,6 +23,7 @@
 | tenon-web | `org.tenonframework.web` | JAX-RS 风格 MVC on Netty 4，Request / Response / Context 绑定 |
 | tenon-web-cors | `org.tenonframework.web.cors` | 通过路由前 RequestFilter 实现 CORS 预检与响应头注入 |
 | tenon-web-i18n | `org.tenonframework.web.i18n` | YAML 配置的消息资源与按请求解析语言 |
+| tenon-web-validator | `org.tenonframework.web.validator` | 基于 JSR-303 的 Controller 参数校验与国际化消息 |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG 整合、Stub、HTTP 测试服务 |
 | tenon-app | `org.tenonframework.app` | 启动模块：从 `config.yml` 启动服务 |
 
@@ -34,7 +35,7 @@
 | example-data-mybatis | MyBatis 示例：db1/db2 使用 H2，db3 使用 MySQL |
 | example-test-case | 两个示例应用的集中回归测试模块 |
 
-依赖方向：`core <- log-logback`、`core <- ioc <- context <- aop / web`；`web-cors` 与 `web-i18n` 依赖 `web`；`app` 依赖 `web` 及其他框架模块；`test` 依赖 `context`、`web`、`app`；`example-test-case` 同时依赖两个示例模块。可选集成模块（AOP、MyBatis、CORS、I18n）均通过 `TenonModuleProvider` SPI 自注册。
+依赖方向：`core <- log-logback`、`core <- ioc <- context <- aop / web`；`web-cors` 与 `web-i18n` 依赖 `web`；`web-validator` 依赖 `web` 与 `web-i18n`；`app` 依赖 `web` 及其他框架模块；`test` 依赖 `context`、`web`、`app`；`example-test-case` 同时依赖两个示例模块。可选集成模块（AOP、MyBatis、CORS、I18n、Validator）均通过 `TenonModuleProvider` SPI 自注册。
 
 ## 开发
 
@@ -74,7 +75,7 @@ public class UserController {
 
 `Context` 通过 `request()` 与 `response()` 暴露当前请求和响应。拦截器实现 `beforeHandle`、`afterHandle`、`finalProcess`，按 `order()` 排序执行。
 
-主要注解：`@Component`、`@Config`、`@Bean`、`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`、`@Value`、`@Init`、`@Destroy`（ioc.mark）；`@Controller`（web.mark）；`@Transactional`、`@RequiresRole`、`@Loggable`、`@Order`（aop.mark）；JAX-RS 2.1 路由与参数注解；JSR-330 `@Inject`。
+主要注解：`@Component`、`@Config`、`@Bean`、`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`、`@Value`、`@Init`、`@Destroy`（ioc.mark）；`@Controller`（web.mark）；`@Transactional`、`@RequiresRole`、`@Loggable`、`@Order`（aop.mark）；Jakarta RESTful Web Services 4.0 路由与参数注解；JSR-330 `@Inject`。
 
 ### 生命周期回调
 
@@ -175,6 +176,12 @@ web:
       en_US:
         greeting: "Hello, {0}"
         welcome: "Welcome to Tenon"
+      # JSR-303 约束引用的消息 key；{min}/{value} 由 Hibernate Validator 按当前语言插值
+      # user.name.notblank、user.age.min 可放在同一语言节点下。
+  validator:
+    enabled: true
+    fail-fast: false
+    groups: []            # 可选的校验分组类名
 logging:
   appender:
     console:
@@ -220,6 +227,25 @@ SQL 支持两种编写方式：由各数据源 `mapper-locations`（classpath �
 
 `I18nFilter` 在路由匹配之前运行，先按 `locale-param`、再按 `locale-header`（可为 `Accept-Language`）解析语言，将结果保存为请求属性并默认写入 `Content-Language`。在 Controller 或 Service 中注入 `MessageSource`，调用 `getMessage(key, arguments)` 即可取词，`{0}` 占位符由 `MessageFormat` 格式化。缺少 key 时返回 key 本身；地区语言缺少消息时回退到语言包，再回退到默认语言。Filter 设置的请求属性现在会在同一请求的多个 Request 视图间共享。
 
+### Bean 校验
+
+将 `tenon-web-validator` 加入 classpath 即可启用 JSR-303（Bean Validation 2.0）支持，它通过 `TenonModuleProvider` SPI 自注册，并传递依赖 `tenon-web-i18n`。在 Controller 方法参数上使用标准约束注解（`@NotBlank`、`@Min`，请求体 DTO 上的 `@Valid` 等）。参数解析完成后、Controller 调用之前，`Jsr303ArgumentValidator` 会调用底层校验器的 `ExecutableValidator`；出现违规时以 HTTP 400 返回稳定结构的响应体：
+
+```json
+{
+  "error": "validation failed",
+  "violations": [
+    {"field": "create.form.name", "code": "NotBlank", "message": "用户名不能为空", "rejectedValue": ""}
+  ]
+}
+```
+
+在 `config.yml` 的 `web.validator` 节点配置 `enabled`、`fail-fast` 与校验 `groups`（kebab-case 或 camelCase 均可），也可通过 `@Bean ValidatorConfiguration` 覆盖，后者优先。`fail-fast` 让响应只返回第一个违规。所有已注册 `ArgumentValidator` Bean 的违规项会被合并后一次性返回。
+
+约束消息按当前请求语言解析。形如 `@NotBlank(message = "{user.name.notblank}")` 的消息会在 `web.i18n` 消息包中查找，解析出的模式中的 `{min}` / `{value}` 变量由 Hibernate Validator 继续插值。未配置 Tenon 消息时，标准 key（如 `{jakarta.validation.constraints.NotBlank.message}`）与 `ValidationMessages.properties` 资源包仍然有效。i18n 模块提供的 `MessageSource.getMessagePattern(...)` 返回原始模式，保证变量不被提前格式化。
+
+Web 层持有 `ArgumentValidator` / `ValidationException` / `ValidationError` 契约，因此自定义校验器无需依赖任何具体校验 API 即可作为 Bean 注册。
+
 ## 测试
 
 所有示例测试集中在 `examples/example-test-case`。
@@ -230,6 +256,7 @@ SQL 支持两种编写方式：由各数据源 `mapper-locations`（classpath �
 - **工厂 Bean**：`BeanFactoryTest` 覆盖 `@Bean` 创建、命名别名、`@Value` 参数以及四个条件注解的类级别与创建/跳过路径。
 - **序列化**：`SerializationConfigTest` 覆盖日期、数字、布尔、枚举与 null 开关；`SerializationHttpTest` 验证 `web.serialization` 覆盖项会作用于真实 HTTP 响应。
 - **国际化**：`I18nConfigFileTest` 覆盖 YAML 配置、内联与外部消息、语言参数、`Accept-Language` 与回退；`I18nBeanConfigTest` 验证 `@Bean I18nConfiguration` 优先与 SPI Filter 注册。
+- **Bean 校验**：`ValidatorConfigFileTest` 覆盖 `web.validator` 配置、HTTP 400 响应、全部违规项与两种语言的本地化消息；`ValidatorBeanConfigTest` 验证 `@Bean ValidatorConfiguration` 优先与 fail-fast 行为。
 - **XML Mapper**：`XmlMapperTest` 校验 `mapper-locations` 的语句按数据源注册（含 db2 的 `findByUser`）、彼此隔离且可实际执行。
 - **注解 Mapper**：`AnnotationMapperTest` 覆盖 `OrderMapper` 的四个注解语句注册与执行，并用「注解写入 → XML 查询」验证同一接口内两种方式共存。
 

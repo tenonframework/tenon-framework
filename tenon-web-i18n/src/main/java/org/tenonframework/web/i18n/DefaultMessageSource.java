@@ -67,6 +67,16 @@ public final class DefaultMessageSource implements MessageSource {
     }
 
     @Override
+    public String getMessagePattern(Locale locale, String key) {
+        if (key == null) {
+            return null;
+        }
+        Locale target = locale == null ? configuration.getDefaultLocale() : locale;
+        String pattern = findPattern(target, key);
+        return pattern == null ? key : pattern;
+    }
+
+    @Override
     public Locale resolveLocale(Request request) {
         return localeResolver.resolve(request);
     }

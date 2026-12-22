@@ -36,5 +36,9 @@
             <groupId>org.tenonframework</groupId>
             <artifactId>tenon-web-i18n</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-web-validator</artifactId>
+        </dependency>
     </dependencies>
 </project>

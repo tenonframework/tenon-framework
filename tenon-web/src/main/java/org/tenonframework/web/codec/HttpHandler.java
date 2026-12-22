@@ -25,6 +25,8 @@ import org.tenonframework.web.context.WebContextHolder;
 import org.tenonframework.web.intercept.Interceptor;
 import org.tenonframework.web.intercept.InterceptorChain;
 import org.tenonframework.web.multipart.MultipartException;
+import org.tenonframework.web.validation.ArgumentValidator;
+import org.tenonframework.web.validation.ValidationException;
 import org.tenonframework.web.route.RouteMatch;
 import org.tenonframework.web.route.RouteTrie;
 import org.tenonframework.ioc.scope.RequestScopeContext;
@@ -54,6 +56,7 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     private final ExecutorService businessPool;
     private final List<Interceptor> interceptors;
     private final List<RequestFilter> requestFilters;
+    private final ArgumentValidator argumentValidator;
     private final MultipartConfig multipartConfig;
     private final Semaphore concurrencyLimiter;
     /** Shared flag owned by the server; once false, new requests are refused during shutdown. */
@@ -156,16 +159,37 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
                        MultipartConfig multipartConfig, Semaphore concurrencyLimiter,
                        SerializationConfig serializationConfig, AtomicBoolean accepting,
                        List<RequestFilter> requestFilters) {
+        this(routes, businessPool, interceptors, multipartConfig, concurrencyLimiter,
+                serializationConfig, accepting, requestFilters, null);
+    }
+
+    /**
+     * Creates a new HttpHandler with request filters and an optional argument validator.
+     * @param routes the routes
+     * @param businessPool the businessPool
+     * @param interceptors the interceptors
+     * @param multipartConfig the multipart upload configuration
+     * @param concurrencyLimiter optional limiter used with virtual threads
+     * @param serializationConfig the JSON serialization configuration
+     * @param accepting shared flag that is flipped to false during graceful shutdown
+     * @param requestFilters filters applied before routing, for example CORS preflight handling
+     * @param argumentValidator optional validator applied to resolved controller arguments
+     */
+    public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
+                       MultipartConfig multipartConfig, Semaphore concurrencyLimiter,
+                       SerializationConfig serializationConfig, AtomicBoolean accepting,
+                       List<RequestFilter> requestFilters, ArgumentValidator argumentValidator) {
         super(false);
         this.routes = routes;
         this.businessPool = businessPool;
         this.interceptors = interceptors == null ? Collections.emptyList() : interceptors;
         this.requestFilters = requestFilters == null ? Collections.emptyList() : requestFilters;
+        this.argumentValidator = argumentValidator;
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
         this.concurrencyLimiter = concurrencyLimiter;
         this.accepting = accepting == null ? new AtomicBoolean(true) : accepting;
         this.serializationMapper = JacksonObjectMapperFactory.create(serializationConfig);
-        this.argumentResolver = new ArgumentResolver(this.serializationMapper);
+        this.argumentResolver = new ArgumentResolver(this.serializationMapper, argumentValidator);
     }
 
     /**
@@ -344,7 +368,8 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
                 if (chain.beforeHandle()) {
                     Method method = match.getRoute().getMethod();
                     Object controller = match.getRoute().getController();
-                    Object[] args = argumentResolver.resolve(method, request, match.getPathParams());
+                    Object[] args = argumentResolver.resolve(method, request, match.getPathParams(),
+                            context, controller);
                     result = method.invoke(controller, args);
                     chain.afterHandle(result);
                 }
@@ -360,12 +385,18 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest, status, body,
                     webResponse.headers());
         } catch (Throwable t) {
-            LOG.error("Request handling failed: " + request.getMethod() + " " + request.getPath(), t);
-            HttpResponseStatus status = t instanceof MultipartException
-                    ? HttpResponseStatus.valueOf(((MultipartException) t).status())
-                    : HttpResponseStatus.INTERNAL_SERVER_ERROR;
-            ResponseWriter.writeError(serializationMapper, ctx, nettyRequest, status, t,
-                    webResponse.headers());
+            if (t instanceof ValidationException) {
+                ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
+                        HttpResponseStatus.BAD_REQUEST, ((ValidationException) t).toResponseBody(),
+                        webResponse.headers());
+            } else {
+                LOG.error("Request handling failed: " + request.getMethod() + " " + request.getPath(), t);
+                HttpResponseStatus status = t instanceof MultipartException
+                        ? HttpResponseStatus.valueOf(((MultipartException) t).status())
+                        : HttpResponseStatus.INTERNAL_SERVER_ERROR;
+                ResponseWriter.writeError(serializationMapper, ctx, nettyRequest, status, t,
+                        webResponse.headers());
+            }
         } finally {
             WebContextHolder.clear(); // Remove the thread-local context to prevent leaks.
             RequestScopeContext.end(); // End the request scope to prevent ThreadLocal leaks.

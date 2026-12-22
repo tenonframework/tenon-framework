@@ -2,8 +2,8 @@ package com.example.web;
 
 import org.tenonframework.web.mark.Controller;
 
-import javax.ws.rs.GET;
-import javax.ws.rs.Path;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Date;
