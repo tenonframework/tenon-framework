@@ -1,5 +1,7 @@
 package org.tenonframework.core.tool;
 
+import org.tenonframework.core.thread.ThreadValue;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayDeque;
@@ -50,8 +52,8 @@ public final class PlaceholderResolver {
     private static volatile Map<String, String> commandLine = Collections.emptyMap();
     private static volatile Map<String, String> commandLineNormalized = Collections.emptyMap();
     private static volatile PropertySource overrideSource = PropertySource.EMPTY;
-    private static final ThreadLocal<Deque<PropertySource>> OVERRIDE_STACK =
-            ThreadLocal.withInitial(ArrayDeque::new);
+    private static final ThreadValue<Deque<PropertySource>> OVERRIDE_STACK =
+            ThreadValue.withInitial(ArrayDeque::new);
 
     /**
      * Prevents instantiation of this utility class.

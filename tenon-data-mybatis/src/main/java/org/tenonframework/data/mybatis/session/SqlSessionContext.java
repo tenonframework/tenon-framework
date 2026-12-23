@@ -1,6 +1,7 @@
 package org.tenonframework.data.mybatis.session;
 
 import org.apache.ibatis.session.SqlSession;
+import org.tenonframework.core.thread.ThreadValue;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -8,7 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Holds {@link SqlSession} instances bound to the current thread, keyed by datasource name.
+ * Holds {@link SqlSession} instances bound to the current scope or thread, keyed by datasource name.
  *
  * <p>Mapper proxies consult this holder so that calls made inside a {@code @Transactional}
  * scope share one session and one JDBC connection per datasource, while calls outside any
@@ -20,8 +21,8 @@ import java.util.Map;
  */
 public final class SqlSessionContext {
 
-    private static final ThreadLocal<Map<String, Deque<SqlSession>>> STACKS =
-            ThreadLocal.withInitial(LinkedHashMap::new);
+    private static final ThreadValue<Map<String, Deque<SqlSession>>> STACKS =
+            ThreadValue.withInitial(LinkedHashMap::new);
 
     private SqlSessionContext() {
     }
@@ -67,7 +68,7 @@ public final class SqlSessionContext {
     }
 
     /**
-     * Removes all session stacks from the current thread.
+     * Removes all session stacks from the current scope or thread.
      */
     public static void clearAll() {
         STACKS.remove();

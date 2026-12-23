@@ -1,17 +1,19 @@
 package org.tenonframework.aop.aspect;
 
+import org.tenonframework.core.thread.ThreadValue;
+
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Thread-local holder for the current security subject and its roles.
+ * Holder for the current security subject and its roles, backed by {@link ThreadValue}.
  *
  * @author Tang
  */
 public final class SecurityContext {
 
-    private static final ThreadLocal<Subject> CURRENT = new ThreadLocal<>();
+    private static final ThreadValue<Subject> CURRENT = ThreadValue.newInstance();
 
     /**
      * Creates a new SecurityContext.

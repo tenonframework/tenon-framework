@@ -14,7 +14,7 @@
 
 | 模块 | 包 | 职责 |
 |---|---|---|
-| tenon-core | `org.tenonframework.core` | 资源访问、类型转换、日志适配、工具类 |
+| tenon-core | `org.tenonframework.core` | 资源访问、类型转换、日志适配、工具类、作用域值/线程本地值 |
 | tenon-log-logback | `org.tenonframework.log` | Logback 后端：YAML 驱动的日志级别与滚动文件 |
 | tenon-ioc | `org.tenonframework.ioc` | Guice IOC：构件扫描、作用域、生命周期 |
 | tenon-context | `org.tenonframework.context` | AppContext、事件、环境、i18n |
@@ -116,6 +116,25 @@ public class ApiFilter implements RequestFilter {
 | `ConfigurableAppContext` | 引导期执行一次 `refresh()`、优雅关闭最后一步 `close()`；继承 `AutoCloseable` |
 
 `BeanFactory` 同样为只读接口，因此持有任一接口的代码都无法直接销毁容器。请勿直接调用 `close()`，应使用 `TenonServer.stop()`（或 JVM shutdown hook），它会先排在途请求并停止 Netty event loop。
+
+### 作用域值
+
+`org.tenonframework.core.thread.ThreadValue` 是框架统一的请求级状态容器。Java 25 及以上通过反射创建 JDK `ScopedValue`（编译基线为 `--release 17`），Java 17–24 降级为 `ThreadLocal`；`ThreadValue.backend()` 返回当前后端。
+
+Scoped Value 在其作用域内不可变，而框架代码需要 `set` / `remove`，因此每个作用域绑定一个可变 slot。`HttpHandler` 会为每个业务任务建立结构化作用域，`WebContextHolder`、`RequestScopeContext`、`PlaceholderResolver`、`AbstractTransactionManager`、`SecurityContext` 与 `SqlSessionContext` 全部改用 `ThreadValue`：请求结束即自动解绑，不会在线程池或虚拟线程复用时泄漏。
+
+```java
+private static final ThreadValue<Context> CURRENT = ThreadValue.newInstance();
+
+ThreadValue.scope().with(CURRENT, context).run(() -> {
+    CURRENT.get();                    // "context"
+});                                   // 绑定自动消失
+
+CURRENT.runWhere(other, task);         // 单容器作用域
+CURRENT.callWhere(other, callable);    // 带返回值的作用域
+```
+
+`newInstance()` 初始为空；`withInitial(Supplier)` 在首次 `get()` 时惰性初始化。两种后端下 `get` / `set` / `remove` / `isBound` 均保持类 ThreadLocal 语义；Java 25 在结构化作用域之外同样使用 ThreadLocal slot，因此引导层与测试代码可使用同一套 API。Apache Shiro 自行管理 `ThreadContext`，不受影响。
 
 ### 生命周期回调
 
@@ -359,6 +378,7 @@ YAML Realm 使用 Shiro 的 `SimpleCredentialsMatcher` 比较明文密码。生�
 所有示例测试集中在 `examples/example-test-case`。
 
 - **Service 测试**：使用 `@TenonTest` 与 JUnit 5 的 `TenonExtension`，依赖由 Guice 注入，`@Stub` 字段由 Mockito mock 替换。
+- **作用域值**：`ThreadValueTest` 覆盖两种后端、`withInitial`、嵌套 `runWhere`、`callWhere` 异常、作用域隔离、线程隔离与线程池复用不泄漏；该套件在 JDK 17 的 ThreadLocal 后端下同样通过。
 - **HTTP 测试**：`TenonHttpServer` 在随机端口启动真实 Netty 服务，并提供简化的请求辅助方法。
 - **配置覆盖**：`@TenonTest(properties = {"app.port=19090"})` 在该测试上下文中覆盖 `config.yml`，结束后自动恢复。
 - **工厂 Bean**：`BeanFactoryTest` 覆盖 `@Bean` 创建、命名别名、`@Value` 参数以及四个条件注解的类级别与创建/跳过路径。

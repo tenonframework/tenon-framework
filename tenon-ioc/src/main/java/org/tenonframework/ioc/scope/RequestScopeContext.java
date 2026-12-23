@@ -1,17 +1,20 @@
 package org.tenonframework.ioc.scope;
 
+import org.tenonframework.core.thread.ThreadValue;
+
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Thread-local store holding request-scoped bean instances for the current request.
+ * Store holding request-scoped bean instances for the current request, backed by
+ * {@link ThreadValue}.
  *
  * @author Tang
  */
 public final class RequestScopeContext {
 
-    private static final ThreadLocal<Map<com.google.inject.Key<?>, Object>> HOLDER =
-            ThreadLocal.withInitial(HashMap::new);
+    private static final ThreadValue<Map<com.google.inject.Key<?>, Object>> HOLDER =
+            ThreadValue.withInitial(HashMap::new);
 
     /**
      * Creates a new RequestScopeContext.
@@ -20,14 +23,14 @@ public final class RequestScopeContext {
     }
 
     /**
-     * Starts a new request scope on the current thread.
+     * Starts a new request scope in the current scope or thread.
      */
     public static void begin() {
         HOLDER.set(new HashMap<>());
     }
 
     /**
-     * Ends the current request scope and removes its thread-local state.
+     * Ends the current request scope and removes its state.
      */
     public static void end() {
         HOLDER.remove();

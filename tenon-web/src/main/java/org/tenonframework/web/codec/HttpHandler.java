@@ -30,6 +30,7 @@ import org.tenonframework.web.validation.ValidationException;
 import org.tenonframework.web.route.RouteMatch;
 import org.tenonframework.web.route.RouteTrie;
 import org.tenonframework.ioc.scope.RequestScopeContext;
+import org.tenonframework.core.thread.ThreadValue;
 
 import java.lang.reflect.Method;
 import java.util.Collections;
@@ -293,7 +294,8 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
                           RequestContext request, RouteMatch match, Map<String, String> filterHeaders) {
         if (concurrencyLimiter == null) {
             try {
-                businessPool.execute(() -> handleBusiness(ctx, nettyRequest, request, match, filterHeaders));
+                businessPool.execute(() -> ThreadValue.scope().run(
+                        () -> handleBusiness(ctx, nettyRequest, request, match, filterHeaders)));
             } catch (RejectedExecutionException e) {
                 rejectShuttingDown(ctx, nettyRequest, request, filterHeaders);
             }
@@ -312,7 +314,10 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
         try {
             businessPool.execute(() -> {
                 try {
-                    handleBusiness(ctx, nettyRequest, request, match, filterHeaders);
+                    // A structured scope keeps ThreadValue bindings (web context, request
+                    // scope, transactions) confined to this request on Java 25 and later.
+                    ThreadValue.scope().run(
+                            () -> handleBusiness(ctx, nettyRequest, request, match, filterHeaders));
                 } finally {
                     concurrencyLimiter.release();
                 }
@@ -403,7 +408,7 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             }
         } finally {
             WebContextHolder.clear(); // Remove the thread-local context to prevent leaks.
-            RequestScopeContext.end(); // End the request scope to prevent ThreadLocal leaks.
+            RequestScopeContext.end(); // End the request scope to prevent value leaks.
             request.cleanup(); // Remove temporary files created by multipart parsing.
             ReferenceCountUtil.release(nettyRequest); // Balance the retained aggregated request.
         }

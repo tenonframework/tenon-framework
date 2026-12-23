@@ -14,7 +14,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 
 | Module | Package | Responsibility |
 |---|---|---|
-| tenon-core | `org.tenonframework.core` | Resource access, conversion, logging adapters, utilities |
+| tenon-core | `org.tenonframework.core` | Resource access, conversion, logging adapters, utilities, scoped/thread-local values |
 | tenon-log-logback | `org.tenonframework.log` | Logback backend with YAML-driven levels and rolling appenders |
 | tenon-ioc | `org.tenonframework.ioc` | Guice-based IOC: component scanning, scopes, lifecycle |
 | tenon-context | `org.tenonframework.context` | AppContext, events, environment, i18n |
@@ -116,6 +116,25 @@ public class ApiFilter implements RequestFilter {
 | `ConfigurableAppContext` | `refresh()` once at bootstrap and `close()` as the last step of graceful shutdown; extends `AutoCloseable` |
 
 `BeanFactory` is read-only as well, so code holding either interface cannot tear down the container. Do not call `close()` directly; use `TenonServer.stop()` (or the JVM shutdown hook), which drains in-flight requests and stops the Netty event loops first.
+
+### Scoped values
+
+`org.tenonframework.core.thread.ThreadValue` is the single holder for per-request state. On Java 25 and later it creates a JDK `ScopedValue` through reflection (the build baseline is `--release 17`); on Java 17 to 24 it falls back to `ThreadLocal`. `ThreadValue.backend()` reports the active backend.
+
+A Scoped Value is immutable for the duration of its scope, while framework code needs `set` / `remove`, so each scope binds a mutable slot. `HttpHandler` opens such a scope around every business task, and all framework holders — `WebContextHolder`, `RequestScopeContext`, `PlaceholderResolver`, `AbstractTransactionManager`, `SecurityContext` and `SqlSessionContext` — use `ThreadValue`. Values therefore disappear when a request finishes and cannot leak across pooled or virtual threads.
+
+```java
+private static final ThreadValue<Context> CURRENT = ThreadValue.newInstance();
+
+ThreadValue.scope().with(CURRENT, context).run(() -> {
+    CURRENT.get();                    // "context"
+});                                   // binding gone
+
+CURRENT.runWhere(other, task);         // single-holder scope
+CURRENT.callWhere(other, callable);    // scope with a result
+```
+
+`newInstance()` starts empty; `withInitial(Supplier)` initializes lazily on the first `get()`. `get` / `set` / `remove` / `isBound` keep ThreadLocal-like semantics on both backends, and outside a structured scope Java 25 also uses a ThreadLocal slot, so bootstrap and test code can use the same API. Apache Shiro manages its own `ThreadContext` and is unaffected.
 
 ### Lifecycle callbacks
 
@@ -372,6 +391,7 @@ The YAML realm uses Shiro's `SimpleCredentialsMatcher` for clear-text passwords.
 All example tests are in `examples/example-test-case`.
 
 - **Service tests**: `@TenonTest` with the JUnit 5 `TenonExtension`; dependencies are injected by Guice and `@Stub` fields are replaced by Mockito mocks.
+- **Scoped values**: `ThreadValueTest` covers both backends, `withInitial`, nested `runWhere`, `callWhere` failures, `scope` isolation, thread isolation and pool reuse without leaks; the suite also passes on JDK 17 with the ThreadLocal backend.
 - **HTTP tests**: `TenonHttpServer` starts a real Netty server on a random port and provides simple request helpers.
 - **Configuration overrides**: `@TenonTest(properties = {"app.port=19090"})` overrides `config.yml` for that test context and is restored afterwards.
 - **Factory beans**: `BeanFactoryTest` covers `@Bean` creation, named aliases, `@Value` parameters and all four conditional annotations, including class-level and skip paths.

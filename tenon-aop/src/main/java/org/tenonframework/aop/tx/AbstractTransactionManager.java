@@ -2,9 +2,10 @@ package org.tenonframework.aop.tx;
 
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.core.thread.ThreadValue;
 
 /**
- * Template implementation of TransactionManager handling propagation and thread-local transaction state.
+ * Template implementation of TransactionManager handling propagation and scoped transaction state.
  *
  * @author Tang
  */
@@ -12,7 +13,7 @@ public abstract class AbstractTransactionManager implements TransactionManager {
 
     private static final Log LOG = LogFactory.getLog(AbstractTransactionManager.class);
 
-    private static final ThreadLocal<TransactionStatus> CURRENT = new ThreadLocal<>();
+    private static final ThreadValue<TransactionStatus> CURRENT = ThreadValue.newInstance();
 
     /**
      * Returns a transaction for the given definition.
