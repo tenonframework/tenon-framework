@@ -7,7 +7,8 @@ import type { DefaultTheme } from 'vitepress'
 export default defineConfig({
   title: 'Tenon Framework',
   description: 'A lightweight Java web framework built on Guice 7 and Netty 4 — complete documentation',
-  base: '/',
+  // '/' for local dev and custom domains; CI sets VITEPRESS_BASE for GitHub project Pages.
+  base: process.env.VITEPRESS_BASE || '/',
   cleanUrls: true,
   lastUpdated: true,
   ignoreDeadLinks: false,

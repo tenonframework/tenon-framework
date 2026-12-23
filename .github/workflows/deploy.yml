@@ -41,19 +41,26 @@ jobs:
       with:
           node-version: 24
           cache: npm # or pnpm / yarn
+          # package.json / package-lock.json live in docs/, not at the repo root
+          cache-dependency-path: docs/package-lock.json
     - name: Cache VitePress
       uses: actions/cache@v4
       with:
           path: docs/.vitepress/cache
-          key: ${{ runner.os }}-vitepress-${{ hashFiles('docs/**', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb') }}
+          key: ${{ runner.os }}-vitepress-${{ hashFiles('docs/**', 'docs/package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-vitepress-
     - name: Setup Pages
       uses: actions/configure-pages@v4
     - name: Install dependencies
-      run: npm ci # or pnpm install / yarn install / bun install
+      working-directory: docs
+      run: npm ci
     - name: Build with VitePress
-      run: npm run docs:build # or pnpm docs:build / yarn docs:build / bun run docs:build
+      working-directory: docs
+      env:
+        # Project Pages are served under /<repo>/; set to '/' for a custom domain or org page.
+        VITEPRESS_BASE: /${{ github.event.repository.name }}/
+      run: npm run docs:build
     - name: Upload artifact
       uses: actions/upload-pages-artifact@v3
       with:
