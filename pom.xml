@@ -24,6 +24,7 @@
         <module>tenon-web-i18n</module>
         <module>tenon-web-validator</module>
         <module>tenon-web-static</module>
+        <module>tenon-web-security-shiro</module>
         <module>tenon-test</module>
         <module>tenon-app</module>
         <module>examples/example-mvc</module>
@@ -53,6 +54,7 @@
         <h2.version>2.6.260</h2.version>
         <mysql.version>8.4.0</mysql.version>
         <aviator.version>5.4.4</aviator.version>
+        <shiro.version>3.0.2</shiro.version>
         <jakarta-validation.version>3.0.2</jakarta-validation.version>
         <hibernate-validator.version>8.0.0.Final</hibernate-validator.version>
         <jakarta-el.version>4.0.2</jakarta-el.version>
@@ -114,6 +116,11 @@
             <dependency>
                 <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-web-static</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-web-security-shiro</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -227,6 +234,11 @@
                 <groupId>org.glassfish</groupId>
                 <artifactId>jakarta.el</artifactId>
                 <version>${jakarta-el.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.shiro</groupId>
+                <artifactId>shiro-core</artifactId>
+                <version>${shiro.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

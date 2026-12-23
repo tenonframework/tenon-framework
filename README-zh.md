@@ -25,6 +25,7 @@
 | tenon-web-i18n | `org.tenonframework.web.i18n` | YAML 配置的消息资源与按请求解析语言 |
 | tenon-web-validator | `org.tenonframework.web.validator` | 基于 JSR-303 的 Controller 参数校验与国际化消息 |
 | tenon-web-static | `org.tenonframework.web.staticres` | 从 classpath 与本地目录映射静态资源 |
+| tenon-web-security-shiro | `org.tenonframework.web.shiro` | 整合 Apache Shiro 3：认证、授权与 YAML 过滤链 |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG 整合、Stub、HTTP 测试服务 |
 | tenon-app | `org.tenonframework.app` | 启动模块：从 `config.yml` 启动服务 |
 
@@ -36,7 +37,7 @@
 | example-data-mybatis | MyBatis 示例：db1/db2 使用 H2，db3 使用 MySQL |
 | example-test-case | 两个示例应用的集中回归测试模块 |
 
-依赖方向：`core <- log-logback`、`core <- ioc <- context <- aop / web`；`web-cors`、`web-i18n`、`web-static` 依赖 `web`；`web-validator` 依赖 `web` 与 `web-i18n`；`app` 依赖 `web` 及其他框架模块；`test` 依赖 `context`、`web`、`app`；`example-test-case` 同时依赖两个示例模块。可选集成模块（AOP、MyBatis、CORS、I18n、Validator、Static）均通过 `TenonModuleProvider` SPI 自注册。
+依赖方向：`core <- log-logback`、`core <- ioc <- context <- aop / web`；`web-cors`、`web-i18n`、`web-static` 依赖 `web`；`web-validator` 依赖 `web` 与 `web-i18n`；`app` 依赖 `web` 及其他框架模块；`test` 依赖 `context`、`web`、`app`；`example-test-case` 同时依赖两个示例模块。可选集成模块（AOP、MyBatis、CORS、I18n、Validator、Static、Shiro）均通过 `TenonModuleProvider` SPI 自注册。
 
 ## 开发
 
@@ -228,6 +229,23 @@ web:
     locations:
       - classpath:/static/**   # resources 目录
       - file:./dist/**         # 应用 jar 所在目录
+  security:
+    shiro:
+      enabled: true
+      session-cookie-name: TENONSESSIONID
+      session-timeout: 1800000
+      users:
+        - username: admin
+          password: admin123
+          roles: [admin]
+      roles:
+        admin: [user:*, system:*]
+      filter-chains:
+        /login: anon
+        /public/**: anon
+        /admin/**: authc, roles[admin]
+        /api/**: authc, perms[user:read]
+        /**: authc
 logging:
   appender:
     console:
@@ -318,6 +336,24 @@ public StreamBody export() {
 
 `Path` 响应体长度已知，使用 `Content-Length`；`InputStream` 响应体采用分块传输编码。`HEAD` 请求只返回响应头（含 `Content-Length` 与 `Content-Disposition`），且在没有 `HEAD` 路由时回落到对应的 `GET` 路由。暂未实现 Range 请求、`ETag` 与 `Last-Modified`。
 
+### Apache Shiro 安全
+
+将 `tenon-web-security-shiro` 加入 classpath 即可整合 Apache Shiro 3.0.2，它通过 `TenonModuleProvider` SPI 自注册。配置写在 `config.yml` 的 `web.security.shiro` 节点（也支持更短的 `web.shiro` 别名），或提供 `@Bean ShiroConfiguration`，后者优先。未配置 `filter-chains` 时拦截器是空操作，仅添加依赖不会改变现有路由行为。
+
+由于 Tenon 的 RequestFilter 运行在 Netty event loop，而 Controller 运行在独立业务线程池，本整合采用 `Interceptor` 而非 `RequestFilter`：Shiro 基于 ThreadLocal 的 `Subject` 在 Controller 线程上创建并绑定，因此应用代码可直接调用 `SecurityUtils.getSubject()`；请求结束后清理全部 `ThreadContext` 状态，避免线程池中的 Subject 泄漏到下一个请求。Shiro 原生会话通过 `session-cookie-name` 指定的 Cookie 与 HTTP 桥接：登录时输出 `Set-Cookie`，后续请求据此 sessionId 重建 Subject。
+
+```java
+@POST @Path("/login")
+public Map<String, Object> login(LoginForm form) {
+    SecurityUtils.getSubject().login(new UsernamePasswordToken(form.username, form.password));
+    return Collections.singletonMap("status", "ok");
+}
+```
+
+`users` 声明明文账号，可带 `roles` 与直接的 `permissions`；`roles` 将角色映射到权限串，支持 `user:*` 这类 Shiro 通配语法。`filter-chains` 是有序、首个匹配生效的 Ant 路径映射，值为逗号分隔的规则：`anon`、`authc`、`user`、`guest`、`logout`、`roles[a,b]`、`perms[a,b]`。拒绝时返回 `401` / `403` 的 JSON 错误，配置 `login-url` / `unauthorized-url` 时改为重定向。`logout` 会停止会话并使 Cookie 过期。
+
+YAML Realm 使用 Shiro 的 `SimpleCredentialsMatcher` 比较明文密码。生产环境建议提供 `@Bean Realm`、`@Bean CredentialsMatcher` 或完整的 `@Bean SecurityManager`，优先级依次升高。原生会话默认使用内存 `MemorySessionDAO`；集群部署需通过自定义 `SecurityManager` 接入分布式 `SessionDAO`。作为拦截器，过滤链只作用于匹配到的 Controller 路由，不覆盖由 `RequestFilter` 短路提供的静态资源。
+
 ## 测试
 
 所有示例测试集中在 `examples/example-test-case`。
@@ -331,6 +367,7 @@ public StreamBody export() {
 - **Bean 校验**：`ValidatorConfigFileTest` 覆盖 `web.validator` 配置、HTTP 400 响应、全部违规项与两种语言的本地化消息；`ValidatorBeanConfigTest` 验证 `@Bean ValidatorConfiguration` 优先与 fail-fast 行为。
 - **静态资源**：`StaticConfigFileTest` 覆盖 classpath location、内容类型、缓存头、嵌套文件、回退到 Controller 路由、HEAD 请求与目录穿越防护；`StaticBeanConfigTest` 验证 `@Bean StaticConfiguration` 优先与 `file:` location。
 - **文件下载**：`DownloadHttpTest` 覆盖原始字节、流式文件、分块编码、中文文件名、显式 body、自定义 Content-Type 与 HEAD 响应头；`DownloadBodyTest` 校验 MIME 推断、响应头编码与响应体元数据。
+- **Shiro 安全**：`ShiroConfigTest` 覆盖 YAML 加载、过滤链规则解析、权限解析与 `@Bean` 优先；`ShiroHttpTest` 通过真实 HTTP 验证登录会话、Cookie 桥接、`authc` / `roles` / `perms` / `logout` 链与 Subject 可见性；`ShiroBeanConfigTest` 验证运行中服务的 `@Bean ShiroConfiguration` 优先。
 - **XML Mapper**：`XmlMapperTest` 校验 `mapper-locations` 的语句按数据源注册（含 db2 的 `findByUser`）、彼此隔离且可实际执行。
 - **注解 Mapper**：`AnnotationMapperTest` 覆盖 `OrderMapper` 的四个注解语句注册与执行，并用「注解写入 → XML 查询」验证同一接口内两种方式共存。
 

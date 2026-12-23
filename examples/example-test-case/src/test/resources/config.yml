@@ -72,6 +72,32 @@ web:
     cache-seconds: 60
     locations:
       - classpath:/static/**
+  security:
+    shiro:
+      enabled: true
+      session-cookie-name: TENONSESSIONID
+      users:
+        - username: admin
+          password: admin123
+          roles: [admin]
+        - username: alice
+          password: secret
+          roles: [user]
+          permissions: [report:export]
+        - username: bob
+          password: bob123
+          roles: []
+      roles:
+        admin: [user:*, system:*]
+        user: [user:read]
+      filter-chains:
+        /shiro/public: anon
+        /shiro/login: anon
+        /shiro/logout: logout
+        /shiro/secure: authc
+        /shiro/admin: authc, roles[admin]
+        /shiro/perms: authc, perms[user:read]
+        /shiro/**: authc
 
 logging:
   logger:

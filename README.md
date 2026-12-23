@@ -25,6 +25,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 | tenon-web-i18n | `org.tenonframework.web.i18n` | YAML-driven message bundles and per-request locale resolution |
 | tenon-web-validator | `org.tenonframework.web.validator` | JSR-303 bean validation of controller arguments with i18n messages |
 | tenon-web-static | `org.tenonframework.web.staticres` | Static resource mapping from classpath and file locations |
+| tenon-web-security-shiro | `org.tenonframework.web.shiro` | Apache Shiro 3 authentication, authorization and YAML filter chains |
 | tenon-test | `org.tenonframework.test` | JUnit 5 / TestNG integration, stubs, HTTP test server |
 | tenon-app | `org.tenonframework.app` | Bootstrap: starts the server from `config.yml` |
 
@@ -36,7 +37,7 @@ Tenon is a lightweight Java application framework built on Guice and Netty 4. It
 | example-data-mybatis | MyBatis example with db1/db2 H2 and db3 MySQL |
 | example-test-case | Centralized regression tests for both examples |
 
-Dependency direction: `core <- log-logback`, `core <- ioc <- context <- aop / web`; `web-cors`, `web-i18n` and `web-static` depend on `web`; `web-validator` depends on `web` and `web-i18n`; `app` depends on `web` and other framework modules; `test` depends on `context`, `web` and `app`; `example-test-case` depends on both example modules. Optional integration modules (AOP, MyBatis, CORS, I18n, Validator, Static) self-register through the `TenonModuleProvider` SPI.
+Dependency direction: `core <- log-logback`, `core <- ioc <- context <- aop / web`; `web-cors`, `web-i18n` and `web-static` depend on `web`; `web-validator` depends on `web` and `web-i18n`; `app` depends on `web` and other framework modules; `test` depends on `context`, `web` and `app`; `example-test-case` depends on both example modules. Optional integration modules (AOP, MyBatis, CORS, I18n, Validator, Static, Shiro) self-register through the `TenonModuleProvider` SPI.
 
 ## Development
 
@@ -229,6 +230,23 @@ web:
     locations:
       - classpath:/static/**   # resources directory
       - file:./dist/**         # directory next to the application jar
+  security:
+    shiro:
+      enabled: true
+      session-cookie-name: TENONSESSIONID
+      session-timeout: 1800000
+      users:
+        - username: admin
+          password: admin123
+          roles: [admin]
+      roles:
+        admin: [user:*, system:*]
+      filter-chains:
+        /login: anon
+        /public/**: anon
+        /admin/**: authc, roles[admin]
+        /api/**: authc, perms[user:read]
+        /**: authc
 logging:
   appender:
     console:
@@ -331,6 +349,24 @@ chunked transfer encoding. `HEAD` requests get headers only (including `Content-
 `Content-Disposition`) and fall back to the matching `GET` route when no `HEAD` route exists.
 Range requests, `ETag` and `Last-Modified` are not implemented yet.
 
+### Apache Shiro security
+
+Add `tenon-web-security-shiro` to the classpath to integrate Apache Shiro 3.0.2; it self-registers through the `TenonModuleProvider` SPI. Configure it under `web.security.shiro` in `config.yml` (the shorter `web.shiro` alias is also accepted), or contribute a `@Bean ShiroConfiguration`, which takes precedence. With no `filter-chains` configured the interceptor is a no-op, so adding the dependency alone does not change existing routes.
+
+Because Tenon runs request filters on the Netty event loop but controllers on a separate business pool, the integration is an `Interceptor` rather than a `RequestFilter`: Shiro's thread-local `Subject` is created and bound on the controller thread, so `SecurityUtils.getSubject()` works in application code, and all `ThreadContext` state is removed afterwards to avoid leaking subjects across pooled threads. Native Shiro sessions are bridged to HTTP with the `session-cookie-name` cookie: login issues a `Set-Cookie` header and later requests rebuild the subject from that session id.
+
+```java
+@POST @Path("/login")
+public Map<String, Object> login(LoginForm form) {
+    SecurityUtils.getSubject().login(new UsernamePasswordToken(form.username, form.password));
+    return Collections.singletonMap("status", "ok");
+}
+```
+
+`users` declares clear-text accounts with `roles` and optional direct `permissions`; `roles` maps a role to its permission strings (Shiro wildcard syntax such as `user:*` works). `filter-chains` is an ordered, first-match-wins map of Ant path patterns to comma-separated rules: `anon`, `authc`, `user`, `guest`, `logout`, `roles[a,b]` and `perms[a,b]`. Denied requests return `401` / `403` with a JSON error, or redirect when `login-url` / `unauthorized-url` is set. `logout` stops the session and expires the cookie.
+
+The YAML realm uses Shiro's `SimpleCredentialsMatcher` for clear-text passwords. For production, contribute a `@Bean Realm`, a `@Bean CredentialsMatcher` or a complete `@Bean SecurityManager` — they take precedence in that order. Native sessions are in-memory (`MemorySessionDAO`); plug in a distributed `SessionDAO` through a custom `SecurityManager` for clustered deployments. As an interceptor, the chains apply to matched controller routes only, not to static resources served by `RequestFilter` short-circuits.
+
 ## Testing
 
 All example tests are in `examples/example-test-case`.
@@ -344,6 +380,7 @@ All example tests are in `examples/example-test-case`.
 - **Bean validation**: `ValidatorConfigFileTest` checks `web.validator` settings, HTTP 400 responses, all violations and localized messages for both locales; `ValidatorBeanConfigTest` verifies `@Bean ValidatorConfiguration` precedence and fail-fast behavior.
 - **Static resources**: `StaticConfigFileTest` covers classpath locations, content types, cache headers, nested files, fall-through to controller routes, HEAD requests and path traversal protection; `StaticBeanConfigTest` verifies `@Bean StaticConfiguration` precedence and `file:` locations.
 - **File downloads**: `DownloadHttpTest` covers raw bytes, streamed files, chunked encoding, non-ASCII file names, explicit bodies, custom content types and HEAD headers; `DownloadBodyTest` checks MIME inference, header encoding and body metadata.
+- **Shiro security**: `ShiroConfigTest` covers YAML loading, chain rule parsing, permission resolution and `@Bean` precedence; `ShiroHttpTest` verifies login sessions, cookie bridging, `authc` / `roles` / `perms` / `logout` chains and subject visibility over real HTTP; `ShiroBeanConfigTest` verifies `@Bean ShiroConfiguration` precedence in a live server.
 - **XML mappers**: `XmlMapperTest` checks that `mapper-locations` statements are registered per datasource (including db2's `findByUser`), isolated from other datasources and executable.
 - **Annotation mappers**: `AnnotationMapperTest` covers the four annotation statements of `OrderMapper`, their execution, and an annotation-insert → XML-query round trip proving both styles coexist in one interface.
 
