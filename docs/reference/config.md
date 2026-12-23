@@ -1,0 +1,153 @@
+# Configuration keys
+
+All configuration lives in `config.yml` at the classpath root. String values support `${key}` / `${key:defaultValue}` and nested placeholders; scalar leaves can be overridden by same-name test properties, CLI arguments, system properties and environment variables (see [Configuration](/guide/configuration)). kebab-case and camelCase keys are mostly equivalent.
+
+## app
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `app.name` | string | `tenon-app` | App name, usable in log path placeholders |
+| `app.port` | int | `8080` | HTTP listening port |
+| `app.env` | string | `dev` | Environment identifier for conditional annotations |
+| `app.biz-threads` | int | `max(2, CPU×2)` | Business concurrency / fixed pool size |
+| `app.virtual-threads` | bool | `false` | Virtual threads (requires Java 21+) |
+
+### app.shutdown (seconds)
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `drain-timeout-seconds` | 30 | Wait for in-flight tasks after `shutdown()` |
+| `force-timeout-seconds` | 5 | Wait again after `shutdownNow()` |
+| `netty-quiet-period-seconds` | 0 | `shutdownGracefully` quietPeriod |
+| `netty-timeout-seconds` | 10 | `shutdownGracefully` timeout |
+
+## web.multipart
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Upload switch |
+| `max-file-size` | `1MB` | Single file limit |
+| `max-request-size` | `10MB` | Whole request limit |
+| `file-size-threshold` | `0` | Disk threshold (0 = all files to disk) |
+| `location` | `/tmp/tenon-upload` | Temp directory |
+
+## web.serialization
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `dateFormat` | `yyyy-MM-dd HH:mm:ss` | Date format |
+| `timeZone` | `GMT+8` | Timezone |
+| `dateAsMillisecond` | `false` | Dates as epoch milliseconds |
+| `longAsString` | `false` | Write long as string |
+| `boolAsInt` | `false` | Booleans as 1/0 |
+| `enumAsName` | `false` | Write enum name (default ordinal) |
+| `nullAsWriteable` | `false` | Write all null properties |
+| `nullStringAsEmpty` | `false` | null string → `""` |
+| `nullBoolAsFalse` | `false` | null boolean → `false` |
+| `nullNumberAsZero` | `false` | null number → `0` |
+| `nullArrayAsEmpty` | `false` | null collection → `[]` |
+
+## web.cors
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Switch |
+| `allowed-origins` | empty | Allowed origins |
+| `allowed-methods` | `GET, POST, PUT, DELETE, OPTIONS` | Allowed methods |
+| `allowed-headers` | empty | Allowed request headers |
+| `exposed-headers` | empty | Exposed response headers |
+| `allow-credentials` | `false` | Allow credentials |
+| `max-age` | `1800` | Preflight cache seconds |
+| `path-patterns` | `/**` | Applicable paths (Ant) |
+
+## web.i18n
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Switch |
+| `default-locale` | `zh-CN` | Default locale |
+| `supported-locales` | empty | Supported locales |
+| `locale-param` | `lang` | Query parameter name |
+| `locale-header` | `Accept-Language` | Request header name |
+| `write-content-language` | `true` | Write `Content-Language` |
+| `fallback-to-default` | `true` | Fall back to default locale |
+| `resources` | empty | Classpath message resources |
+| `messages` | empty | Inline messages (take priority) |
+
+## web.validator
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Switch |
+| `fail-fast` | `false` | Return only the first violation |
+| `groups` | empty | Validation group class names |
+
+## web.static
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Switch |
+| `path-pattern` | `/**` | URL prefix (Ant) |
+| `cache-seconds` | `0` | `Cache-Control: max-age`; 0 means no header |
+| `locations` | `classpath:/static/**` | Resource location list |
+
+## web.security.shiro (alias `web.shiro`)
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Switch |
+| `login-url` | null | Redirect when not logged in |
+| `unauthorized-url` | null | Redirect when unauthorized |
+| `session-cookie-name` | `TENONSESSIONID` | Session cookie |
+| `session-timeout` | `1800000` | Session timeout in milliseconds |
+| `users` | empty | `username` / `password` / `roles` / `permissions` |
+| `roles` | empty | Role → permission mapping |
+| `filter-chains` | empty | Ant path → `anon,authc,user,guest,logout,roles[],perms[]` |
+
+## logging
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `logging.logger."root".level` | `INFO` | Root level |
+| `logging.logger."<package>".level` | — | Level for a package |
+| `appender.console.enable` | `true` | Console switch |
+| `appender.console.level` | `INFO` | Console level |
+| `appender.file.enable` | `false` | File switch |
+| `appender.file.name` | — | Path (supports `${app.name}`) |
+| `appender.file.level` | `INFO` | File level |
+| `appender.file.extension` | `.log` | Extension |
+| `appender.file.maxFileSize` | `10MB` | Rolling size |
+| `appender.file.maxHistory` | `7` | Files retained |
+
+## datasource (top level)
+
+| Key | Description |
+| --- | --- |
+| `datasource.<name>.main` | Whether it is the primary datasource |
+| `driver` / `url` / `username` / `password` | JDBC info |
+| `pool-name` / `maximum-pool-size` / `minimum-idle` | HikariCP settings |
+| `mybatis.enabled` | Whether to build a factory |
+| `mybatis.map-underscore-to-camel-case` | Underscore to camel case mapping |
+| `mybatis.mapper-packages` | Mapper interface packages |
+| `mybatis.mapper-locations` | XML glob patterns |
+| `mybatis.type-aliases-packages` | Type alias packages |
+
+## Environment variable naming
+
+Uppercase the dotted path and replace dots and dashes with underscores:
+
+```text
+app.port                     → APP_PORT
+app.shutdown.drain-timeout-seconds → APP_SHUTDOWN_DRAIN_TIMEOUT_SECONDS
+web.multipart.max-file-size  → WEB_MULTIPART_MAX_FILE_SIZE
+```
+
+::: warning Only existing keys can be overridden
+External values can only override scalar leaves **already declared** in `config.yml`; they cannot create new config keys.
+:::
+
+## Next steps
+
+- [Configuration](/guide/configuration)
+- [Annotations](/reference/annotations)
+- [Core API](/reference/api)

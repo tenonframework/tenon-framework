@@ -1,0 +1,153 @@
+# 配置项速查
+
+所有配置写在 classpath 根下的 `config.yml`。字符串值支持 `${key}` / `${key:defaultValue}` 与嵌套占位符；标量叶子可被同名的测试属性、CLI 参数、系统属性、环境变量覆盖（详见 [配置体系](/zh/guide/configuration)）。kebab-case 与 camelCase 键名大多等价。
+
+## app
+
+| 键 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `app.name` | string | `tenon-app` | 应用名，可用于日志路径占位符 |
+| `app.port` | int | `8080` | HTTP 监听端口 |
+| `app.env` | string | `dev` | 环境标识，供条件注解使用 |
+| `app.biz-threads` | int | `max(2, CPU×2)` | 业务并发上限 |
+| `app.virtual-threads` | bool | `false` | 虚拟线程（需 Java 21+） |
+
+### app.shutdown（单位：秒）
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `drain-timeout-seconds` | 30 | `shutdown()` 后等待在途任务 |
+| `force-timeout-seconds` | 5 | `shutdownNow()` 后再等待 |
+| `netty-quiet-period-seconds` | 0 | `shutdownGracefully` quietPeriod |
+| `netty-timeout-seconds` | 10 | `shutdownGracefully` timeout |
+
+## web.multipart
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 上传开关 |
+| `max-file-size` | `1MB` | 单文件上限 |
+| `max-request-size` | `10MB` | 请求上限 |
+| `file-size-threshold` | `0` | 落盘阈值（0 全部落盘） |
+| `location` | `/tmp/tenon-upload` | 临时目录 |
+
+## web.serialization
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `dateFormat` | `yyyy-MM-dd HH:mm:ss` | 日期格式 |
+| `timeZone` | `GMT+8` | 时区 |
+| `dateAsMillisecond` | `false` | 日期改 epoch 毫秒 |
+| `longAsString` | `false` | long 写字符串 |
+| `boolAsInt` | `false` | 布尔写 1/0 |
+| `enumAsName` | `false` | 枚举写名称（默认 ordinal） |
+| `nullAsWriteable` | `false` | 写出全部 null 属性 |
+| `nullStringAsEmpty` | `false` | null 字符串 → `""` |
+| `nullBoolAsFalse` | `false` | null 布尔 → `false` |
+| `nullNumberAsZero` | `false` | null 数字 → `0` |
+| `nullArrayAsEmpty` | `false` | null 集合 → `[]` |
+
+## web.cors
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 开关 |
+| `allowed-origins` | 空 | 允许的来源 |
+| `allowed-methods` | `GET, POST, PUT, DELETE, OPTIONS` | 允许的方法 |
+| `allowed-headers` | 空 | 允许的请求头 |
+| `exposed-headers` | 空 | 暴露的响应头 |
+| `allow-credentials` | `false` | 允许凭证 |
+| `max-age` | `1800` | 预检缓存秒数 |
+| `path-patterns` | `/**` | 生效路径（Ant） |
+
+## web.i18n
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 开关 |
+| `default-locale` | `zh-CN` | 默认语言 |
+| `supported-locales` | 空 | 支持的语言 |
+| `locale-param` | `lang` | 查询参数名 |
+| `locale-header` | `Accept-Language` | 请求头名 |
+| `write-content-language` | `true` | 写 `Content-Language` |
+| `fallback-to-default` | `true` | 回落默认语言 |
+| `resources` | 空 | classpath 消息资源 |
+| `messages` | 空 | 内联消息（优先） |
+
+## web.validator
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 开关 |
+| `fail-fast` | `false` | 只返回首条违规 |
+| `groups` | 空 | 校验分组类名 |
+
+## web.static
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 开关 |
+| `path-pattern` | `/**` | URL 前缀（Ant） |
+| `cache-seconds` | `0` | `Cache-Control: max-age`；0 不写 |
+| `locations` | `classpath:/static/**` | 资源位置列表 |
+
+## web.security.shiro（别名 `web.shiro`）
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 开关 |
+| `login-url` | null | 未登录重定向 |
+| `unauthorized-url` | null | 无权限重定向 |
+| `session-cookie-name` | `TENONSESSIONID` | 会话 cookie |
+| `session-timeout` | `1800000` | 会话超时（毫秒） |
+| `users` | 空 | `username` / `password` / `roles` / `permissions` |
+| `roles` | 空 | 角色 → 权限映射 |
+| `filter-chains` | 空 | Ant 路径 → `anon,authc,user,guest,logout,roles[],perms[]` |
+
+## logging
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `logging.logger."root".level` | `INFO` | 根级别 |
+| `logging.logger."<包>".level` | — | 指定包级别 |
+| `appender.console.enable` | `true` | 控制台开关 |
+| `appender.console.level` | `INFO` | 控制台级别 |
+| `appender.file.enable` | `false` | 文件开关 |
+| `appender.file.name` | — | 路径（支持 `${app.name}`） |
+| `appender.file.level` | `INFO` | 文件级别 |
+| `appender.file.extension` | `.log` | 扩展名 |
+| `appender.file.maxFileSize` | `10MB` | 滚动大小 |
+| `appender.file.maxHistory` | `7` | 保留份数 |
+
+## datasource（顶层）
+
+| 键 | 说明 |
+| --- | --- |
+| `datasource.<name>.main` | 是否主数据源 |
+| `driver` / `url` / `username` / `password` | JDBC 信息 |
+| `pool-name` / `maximum-pool-size` / `minimum-idle` | HikariCP 设置 |
+| `mybatis.enabled` | 是否构建工厂 |
+| `mybatis.map-underscore-to-camel-case` | 下划线转驼峰 |
+| `mybatis.mapper-packages` | Mapper 接口包 |
+| `mybatis.mapper-locations` | XML 通配模式 |
+| `mybatis.type-aliases-packages` | 类型别名包 |
+
+## 环境变量命名
+
+点式路径的点与横线换成下划线并大写：
+
+```text
+app.port                     → APP_PORT
+app.shutdown.drain-timeout-seconds → APP_SHUTDOWN_DRAIN_TIMEOUT_SECONDS
+web.multipart.max-file-size  → WEB_MULTIPART_MAX_FILE_SIZE
+```
+
+::: warning 只有已存在的键可覆盖
+外部值只能覆盖 `config.yml` 中**已经声明**的标量叶子，不能凭空新增配置键。
+:::
+
+## 下一步
+
+- [配置体系](/zh/guide/configuration)
+- [注解速查](/zh/reference/annotations)
+- [核心 API 速查](/zh/reference/api)

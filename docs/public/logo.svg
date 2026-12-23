@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">Tenon Framework</title>
+  <defs>
+    <linearGradient id="tenon-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#43b39a"/>
+      <stop offset="1" stop-color="#247a6a"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded tile in the brand palette -->
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#tenon-bg)"/>
+  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="15.25" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="1.5"/>
+  <!-- The T of Tenon: cap + stem, centred on the tile -->
+  <rect x="15" y="15" width="34" height="8" rx="2" fill="#ffffff"/>
+  <rect x="28" y="21" width="8" height="22" rx="2" fill="#ffffff"/>
+  <!-- Mortise / base: deliberately separated from the stem so nothing crosses it -->
+  <rect x="20" y="46" width="24" height="3" rx="1.5" fill="#ffffff" fill-opacity=".72"/>
+</svg>

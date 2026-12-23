@@ -1,0 +1,165 @@
+# Quick start
+
+## 1. Add dependencies
+
+Tenon is currently distributed as a multi-module Maven project. Add modules as needed (version `1.0.0-SNAPSHOT`):
+
+```xml
+<dependencies>
+  <!-- Bootstrap entry point + web layer; app transitively brings core/ioc/context/aop/web -->
+  <dependency>
+    <groupId>org.tenonframework</groupId>
+    <artifactId>tenon-app</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </dependency>
+
+  <!-- Add only the extensions you need; SPI wires them automatically -->
+  <dependency>
+    <groupId>org.tenonframework</groupId>
+    <artifactId>tenon-web-cors</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </dependency>
+</dependencies>
+```
+
+::: tip Dependency direction
+`tenon-web` already depends transitively on `tenon-core` and `tenon-ioc`, so extension modules only need to declare `tenon-web` (or whatever their own POM declares). Do not repeat core/ioc in your application POM.
+:::
+
+## 2. Write `config.yml`
+
+Place it at `src/main/resources/config.yml`:
+
+```yaml
+app:
+  name: hello-tenon
+  port: 8080
+
+logging:
+  appender:
+    console:
+      enable: true
+      level: INFO
+```
+
+The minimal configuration is just the `app` node; `port` defaults to 8080 and `biz-threads` defaults to `CPU cores × 2`.
+
+## 3. Write the entry point
+
+```java
+package com.example.demo;
+
+import org.tenonframework.app.App;
+
+public class Main {
+    public static void main(String[] args) {
+        App.start(Main.class, args);
+    }
+}
+```
+
+`App.start` does four things: component scanning rooted at `Main`'s package → read and resolve `config.yml` → assemble optional Guice modules through `ServiceLoader` → start the embedded Netty server. It returns a **read-only** `AppContext`; use the `App.start(Main.class)` overload when there are no arguments.
+
+::: warning The entry class package matters
+The scan root is the entry class's package. Controllers, services, `@Component` and `@Config` classes must live in that package or a subpackage, otherwise they are not discovered.
+:::
+
+## 4. Write a service and a controller
+
+```java
+package com.example.demo.service;
+
+import org.tenonframework.ioc.mark.Component;
+
+@Component
+public class UserService {
+    public User find(long id) {
+        return new User(id, "Ada");
+    }
+}
+```
+
+```java
+package com.example.demo.controller;
+
+import com.example.demo.service.UserService;
+import com.google.inject.Inject;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import org.tenonframework.web.Context;
+import org.tenonframework.web.mark.Controller;
+
+@Controller
+@Path("/users")
+public class UserController {
+
+    @Inject private UserService userService;
+
+    @GET
+    @Path("/{id}")
+    public User get(@PathParam("id") long id, Context context) {
+        context.response().header("X-Request-Path", context.request().path());
+        return userService.find(id);
+    }
+
+    @POST
+    public User save(User user) {   // JSON body bound automatically
+        return userService.save(user);
+    }
+}
+```
+
+`@Controller` is Tenon's component marker (equivalent to `@Component` but recognized by the route scanner). Routing and parameter annotations come from **Jakarta RESTful Web Services 4.0** (`jakarta.ws.rs.*`, not `javax.ws.rs.*`).
+
+## 5. Run and verify
+
+```bash
+mvn clean package
+java -jar target/hello-tenon-1.0.0-SNAPSHOT-all.jar
+
+curl -i http://localhost:8080/users/1
+```
+
+Response:
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=UTF-8
+X-Request-Path: /users/1
+
+{"id":1,"name":"Ada"}
+```
+
+## 6. Override configuration (optional)
+
+Change the port without editing the file; see [Configuration](/guide/configuration) for precedence:
+
+```bash
+# Environment variable
+APP_PORT=9090 java -jar app.jar
+
+# Command line arguments
+java -jar app.jar --app.port=9090
+java -jar app.jar -Dapp.port=9090
+
+# JVM system property
+java -Dapp.port=9090 -jar app.jar
+```
+
+## Common first-run issues
+
+| Symptom | Cause and fix |
+| --- | --- |
+| 404, no endpoints exist | Components are not under the entry class package; or `javax.ws.rs.*` annotations were used |
+| `MissingImplementation` / Guice error | Fat jar did not merge `META-INF/services`; make sure you run the Maven Shade `*-all.jar` |
+| Port already in use | `app.port` implicitly overridden by an environment variable; check `APP_PORT` |
+| `@Inject` field is null | The class is not a Guice-managed bean (missing `@Component` / `@Controller` / `@Bean`) |
+| Virtual thread startup failure | Runtime is below Java 21; set `app.virtual-threads: false` |
+
+## Next steps
+
+- [Configuration](/guide/configuration): placeholders, override order, all config sections
+- [MVC and routing](/guide/web/mvc): argument binding, return values, path matching
+- [Example projects](/guide/examples): start from example-mvc / example-data-mybatis

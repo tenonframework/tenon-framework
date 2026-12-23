@@ -10,8 +10,6 @@ release/
 .docs/
 .DS_Store
 
-app-dev.yml
-
 ### STS ###
 .apt_generated
 .classpath
