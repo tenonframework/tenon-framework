@@ -11,6 +11,7 @@ import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
+import io.netty.handler.stream.ChunkedWriteHandler;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.codec.HttpHandler;
@@ -324,6 +325,7 @@ public final class TenonServer {
                             ch.pipeline()
                                     .addLast(new HttpServerCodec())
                                     .addLast(new HttpObjectAggregator(maxRequestSize))
+                                    .addLast(new ChunkedWriteHandler())
                                     .addLast(new HttpHandler(routes, pool, interceptors,
                                             multipartConfig, concurrencyLimiter,
                                             serializationConfig, accepting, requestFilters,

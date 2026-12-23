@@ -298,6 +298,26 @@ Web 层持有 `ArgumentValidator` / `ValidationException` / `ValidationError` �
 
 location 分为 `classpath:/...`（classpath 资源）与 `file:...`（文件系统）。末尾的 `/**` 表示递归根目录。对于 `file:` location，`./` 相对于应用 jar 所在目录解析，因此 `file:./dist/**` 提供 `<jar目录>/dist/` 下的文件；也支持绝对路径如 `file:/opt/app/dist/**`。含 `..` 的路径会被拒绝。配置写在 `config.yml` 的 `web.static` 节点（见上方示例），或通过 `@Bean StaticConfiguration` 提供，后者优先。可选的 `cache-seconds` 会输出 `Cache-Control: max-age=<n>`，为 0 时不输出。
 
+### 文件下载
+
+Controller 方法可以直接返回原始字节或流式响应体，而不必返回 JSON。`RawBody` 在内存中持有 `byte[]`；`StreamBody` 通过 Netty 的 `ChunkedWriteHandler` 从 `Path` 或 `InputStream` 流式写出，大文件不会整体进入内存。两者位于 `org.tenonframework.web.adapt`，也可以通过 `Response.body(...)` 设置，显式 body 会覆盖方法返回值。
+
+```java
+@GET @Path("/report")
+public RawBody report() throws Exception {
+    return RawBody.download(Files.readAllBytes(path), "报告 2026.pdf");
+}
+
+@GET @Path("/export")
+public StreamBody export() {
+    return StreamBody.of(path, "export.bin");
+}
+```
+
+设置文件名后会输出 `Content-Disposition: attachment`，同时给出 ASCII 的 `filename` 兜底值与 RFC 5987 的 `filename*`（UTF-8 百分号编码）参数，因此中文文件名不会乱码；不设置文件名则以内联方式输出字节。`MimeTypes.guess(...)` 根据扩展名推断 `Content-Type`，未识别时为 `application/octet-stream`。通过 `Response.header(...)` 显式设置的 `Content-Type` / `Content-Disposition` 始终优先，`writeJson` 也不再覆盖调用方指定的 `Content-Type`。
+
+`Path` 响应体长度已知，使用 `Content-Length`；`InputStream` 响应体采用分块传输编码。`HEAD` 请求只返回响应头（含 `Content-Length` 与 `Content-Disposition`），且在没有 `HEAD` 路由时回落到对应的 `GET` 路由。暂未实现 Range 请求、`ETag` 与 `Last-Modified`。
+
 ## 测试
 
 所有示例测试集中在 `examples/example-test-case`。
@@ -310,6 +330,7 @@ location 分为 `classpath:/...`（classpath 资源）与 `file:...`（文件系
 - **国际化**：`I18nConfigFileTest` 覆盖 YAML 配置、内联与外部消息、语言参数、`Accept-Language` 与回退；`I18nBeanConfigTest` 验证 `@Bean I18nConfiguration` 优先与 SPI Filter 注册。
 - **Bean 校验**：`ValidatorConfigFileTest` 覆盖 `web.validator` 配置、HTTP 400 响应、全部违规项与两种语言的本地化消息；`ValidatorBeanConfigTest` 验证 `@Bean ValidatorConfiguration` 优先与 fail-fast 行为。
 - **静态资源**：`StaticConfigFileTest` 覆盖 classpath location、内容类型、缓存头、嵌套文件、回退到 Controller 路由、HEAD 请求与目录穿越防护；`StaticBeanConfigTest` 验证 `@Bean StaticConfiguration` 优先与 `file:` location。
+- **文件下载**：`DownloadHttpTest` 覆盖原始字节、流式文件、分块编码、中文文件名、显式 body、自定义 Content-Type 与 HEAD 响应头；`DownloadBodyTest` 校验 MIME 推断、响应头编码与响应体元数据。
 - **XML Mapper**：`XmlMapperTest` 校验 `mapper-locations` 的语句按数据源注册（含 db2 的 `findByUser`）、彼此隔离且可实际执行。
 - **注解 Mapper**：`AnnotationMapperTest` 覆盖 `OrderMapper` 的四个注解语句注册与执行，并用「注解写入 → XML 查询」验证同一接口内两种方式共存。
 

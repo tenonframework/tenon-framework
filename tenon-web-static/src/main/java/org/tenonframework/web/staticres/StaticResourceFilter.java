@@ -9,6 +9,7 @@ import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.Context;
 import org.tenonframework.web.Request;
 import org.tenonframework.web.Response;
+import org.tenonframework.web.adapt.MimeTypes;
 import org.tenonframework.web.adapt.RawBody;
 import org.tenonframework.web.filter.RequestFilter;
 import org.tenonframework.web.route.PathMatcher;
@@ -18,7 +19,6 @@ import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Request filter that serves static resources before route matching.
@@ -101,11 +101,11 @@ public final class StaticResourceFilter implements RequestFilter {
                 byte[] bytes = readAll(stream);
                 Response response = context.response();
                 response.status(200);
-                response.header("Content-Type", contentType(relative));
+                response.header("Content-Type", MimeTypes.guess(relative));
                 if (configuration.getCacheSeconds() > 0) {
                     response.header("Cache-Control", "max-age=" + configuration.getCacheSeconds());
                 }
-                response.body(new RawBody(bytes, contentType(relative)));
+                response.body(new RawBody(bytes, MimeTypes.guess(relative)));
                 return false; // Short-circuit: file found, no route or controller needed.
             } catch (Exception e) {
                 LOG.warn("Failed to serve static resource '" + relative + "': " + e.getMessage());
@@ -178,71 +178,6 @@ public final class StaticResourceFilter implements RequestFilter {
             out.write(buffer, 0, read);
         }
         return out.toByteArray();
-    }
-
-    /**
-     * Infers a content type from the file extension.
-     */
-    private static String contentType(String path) {
-        String name = path.toLowerCase(Locale.ROOT);
-        int dot = name.lastIndexOf('.');
-        String ext = dot >= 0 ? name.substring(dot + 1) : "";
-        String type;
-        switch (ext) {
-            case "html":
-            case "htm":
-                type = "text/html";
-                break;
-            case "css":
-                type = "text/css";
-                break;
-            case "js":
-            case "mjs":
-                type = "application/javascript";
-                break;
-            case "json":
-                type = "application/json";
-                break;
-            case "svg":
-                type = "image/svg+xml";
-                break;
-            case "png":
-            case "jpg":
-            case "jpeg":
-            case "gif":
-            case "webp":
-            case "ico":
-                type = "image/" + ("jpg".equals(ext) ? "jpeg" : ext);
-                break;
-            case "txt":
-            case "log":
-            case "csv":
-                type = "text/plain";
-                break;
-            case "xml":
-                type = "application/xml";
-                break;
-            case "pdf":
-                type = "application/pdf";
-                break;
-            case "woff":
-                type = "font/woff";
-                break;
-            case "woff2":
-                type = "font/woff2";
-                break;
-            case "map":
-                type = "application/json";
-                break;
-            default:
-                type = "application/octet-stream";
-                break;
-        }
-        if (type.startsWith("text/") || "application/javascript".equals(type)
-                || "application/json".equals(type) || "image/svg+xml".equals(type)) {
-            return type + "; charset=UTF-8";
-        }
-        return type;
     }
 
     private static StaticConfiguration resolveConfiguration(Injector injector) {

@@ -299,6 +299,38 @@ Add `tenon-web-static` to the classpath to serve static files; it self-registers
 
 A location is `classpath:/...` (resources) or `file:...` (filesystem). The trailing `/**` marks a recursive root. For `file:` locations, `./` is resolved against the directory containing the running application jar, so `file:./dist/**` serves `<jar-dir>/dist/`; an absolute path such as `file:/opt/app/dist/**` is also accepted. Paths containing `..` are rejected. Configure under `web.static` in `config.yml` (see example above) or supply a `@Bean StaticConfiguration`, which takes precedence. The optional `cache-seconds` adds `Cache-Control: max-age=<n>`; zero omits it.
 
+### File downloads
+
+Controller methods can return raw bytes or a streamed body instead of JSON. `RawBody` holds a
+`byte[]` in memory; `StreamBody` streams from a `Path` or an `InputStream` through Netty's
+`ChunkedWriteHandler`, so large files are never buffered in full. Both types live in
+`org.tenonframework.web.adapt` and can also be set through `Response.body(...)`; an explicit
+body overrides the method return value.
+
+```java
+@GET @Path("/report")
+public RawBody report() throws Exception {
+    return RawBody.download(Files.readAllBytes(path), "报告 2026.pdf");
+}
+
+@GET @Path("/export")
+public StreamBody export() {
+    return StreamBody.of(path, "export.bin");
+}
+```
+
+Setting a file name adds `Content-Disposition: attachment` with both the ASCII `filename`
+fallback and the RFC 5987 `filename*` parameter (UTF-8 percent-encoded), so non-ASCII file names
+survive; without a file name the bytes are served inline. `MimeTypes.guess(...)` infers
+`Content-Type` from the extension with `application/octet-stream` as fallback. An explicit
+`Content-Type` or `Content-Disposition` set through `Response.header(...)` always wins, and
+`writeJson` no longer overrides a caller-supplied `Content-Type`.
+
+A `Path` body has a known size and is sent with `Content-Length`; an `InputStream` body uses
+chunked transfer encoding. `HEAD` requests get headers only (including `Content-Length` and
+`Content-Disposition`) and fall back to the matching `GET` route when no `HEAD` route exists.
+Range requests, `ETag` and `Last-Modified` are not implemented yet.
+
 ## Testing
 
 All example tests are in `examples/example-test-case`.
@@ -311,6 +343,7 @@ All example tests are in `examples/example-test-case`.
 - **Internationalization**: `I18nConfigFileTest` covers YAML settings, inline and external messages, locale parameters, `Accept-Language` and fallback; `I18nBeanConfigTest` verifies `@Bean I18nConfiguration` precedence and SPI filter registration.
 - **Bean validation**: `ValidatorConfigFileTest` checks `web.validator` settings, HTTP 400 responses, all violations and localized messages for both locales; `ValidatorBeanConfigTest` verifies `@Bean ValidatorConfiguration` precedence and fail-fast behavior.
 - **Static resources**: `StaticConfigFileTest` covers classpath locations, content types, cache headers, nested files, fall-through to controller routes, HEAD requests and path traversal protection; `StaticBeanConfigTest` verifies `@Bean StaticConfiguration` precedence and `file:` locations.
+- **File downloads**: `DownloadHttpTest` covers raw bytes, streamed files, chunked encoding, non-ASCII file names, explicit bodies, custom content types and HEAD headers; `DownloadBodyTest` checks MIME inference, header encoding and body metadata.
 - **XML mappers**: `XmlMapperTest` checks that `mapper-locations` statements are registered per datasource (including db2's `findByUser`), isolated from other datasources and executable.
 - **Annotation mappers**: `AnnotationMapperTest` covers the four annotation statements of `OrderMapper`, their execution, and an annotation-insert → XML-query round trip proving both styles coexist in one interface.
 

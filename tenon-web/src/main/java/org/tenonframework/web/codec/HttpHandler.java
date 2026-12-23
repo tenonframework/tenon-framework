@@ -13,7 +13,6 @@ import org.tenonframework.web.Context;
 import org.tenonframework.web.Request;
 import org.tenonframework.web.Response;
 import org.tenonframework.web.adapt.ArgumentResolver;
-import org.tenonframework.web.adapt.RawBody;
 import org.tenonframework.web.adapt.RequestContext;
 import org.tenonframework.web.adapt.ResponseWriter;
 import org.tenonframework.web.config.MultipartConfig;
@@ -238,14 +237,9 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
                 }
                 if (!filter.filter(filterContext)) {
                     HttpResponseStatus status = HttpResponseStatus.valueOf(webResponse.status());
-                    Object body = webResponse.body();
-                    if (body instanceof RawBody) {
-                        RawBody raw = (RawBody) body;
-                        ResponseWriter.writeBytes(ctx, nettyRequest, status,
-                                raw.contentType(), raw.content(), webResponse.headers());
-                    } else if (webResponse.hasBody()) {
-                        ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
-                                status, body, webResponse.headers());
+                    if (webResponse.hasBody()) {
+                        ResponseWriter.writeBody(serializationMapper, ctx, nettyRequest, status,
+                                webResponse.body(), webResponse.headers());
                     } else {
                         ResponseWriter.writeEmpty(ctx, nettyRequest, status, webResponse.headers());
                     }
@@ -256,6 +250,10 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             }
 
             RouteMatch match = routes.match(request.getMethod(), request.getPath());
+            if (match == null && "HEAD".equalsIgnoreCase(request.getMethod())) {
+                // HEAD has no route annotation of its own; serve it through the GET route.
+                match = routes.match("GET", request.getPath());
+            }
             if (match == null) {
                 ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
                         HttpResponseStatus.NOT_FOUND,
@@ -388,7 +386,7 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
 
             Object body = webResponse.hasBody() ? webResponse.body() : result;
             HttpResponseStatus status = HttpResponseStatus.valueOf(webResponse.status());
-            ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest, status, body,
+            ResponseWriter.writeBody(serializationMapper, ctx, nettyRequest, status, body,
                     webResponse.headers());
         } catch (Throwable t) {
             if (t instanceof ValidationException) {

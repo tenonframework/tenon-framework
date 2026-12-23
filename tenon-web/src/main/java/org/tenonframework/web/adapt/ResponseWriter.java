@@ -6,22 +6,27 @@ import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.DefaultFullHttpResponse;
+import io.netty.handler.codec.http.DefaultHttpResponse;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.FullHttpResponse;
+import io.netty.handler.codec.http.HttpChunkedInput;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaderValues;
+import io.netty.handler.codec.http.HttpResponse;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
+import io.netty.handler.stream.ChunkedStream;
 import org.tenonframework.web.codec.JacksonObjectMapperFactory;
 import org.tenonframework.web.config.SerializationConfig;
 
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Map;
 
 /**
- * Serializes controller results and writes HTTP responses back on the channel event loop.
+ * Writes controller results and raw or streamed bodies back on the channel event loop.
  *
  * @author Tang
  */
@@ -29,6 +34,29 @@ public final class ResponseWriter {
 
     private static final ObjectMapper DEFAULT_MAPPER =
             JacksonObjectMapperFactory.create(new SerializationConfig());
+    private static final String JSON_CONTENT_TYPE = "application/json; charset=UTF-8";
+
+    /**
+     * Writes the response body according to its type: {@link RawBody} as raw bytes,
+     * {@link StreamBody} as a chunked stream, anything else as JSON.
+     * @param mapper the configured object mapper
+     * @param ctx the ctx
+     * @param request the request
+     * @param status the status
+     * @param body the body
+     * @param headers the headers
+     */
+    public static void writeBody(ObjectMapper mapper, ChannelHandlerContext ctx, FullHttpRequest request,
+                                 HttpResponseStatus status, Object body, Map<String, String> headers) {
+        if (body instanceof RawBody) {
+            RawBody raw = (RawBody) body;
+            writeBytes(ctx, request, status, raw.contentType(), raw.content(), raw.filename(), headers);
+        } else if (body instanceof StreamBody) {
+            writeStream(ctx, request, status, (StreamBody) body, headers);
+        } else {
+            writeJson(mapper, ctx, request, status, body, headers);
+        }
+    }
 
     /**
      * Writes a JSON response to the client.
@@ -75,12 +103,14 @@ public final class ResponseWriter {
             status = HttpResponseStatus.INTERNAL_SERVER_ERROR;
             bytes = "{\"error\":\"serialization failed\"}".getBytes(StandardCharsets.UTF_8);
         }
-        FullHttpResponse response = new DefaultFullHttpResponse(
-                HttpVersion.HTTP_1_1, status, Unpooled.wrappedBuffer(bytes));
+        FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, status,
+                isHead(request) ? Unpooled.EMPTY_BUFFER : Unpooled.wrappedBuffer(bytes));
         if (headers != null) {
             headers.forEach(response.headers()::set);
         }
-        response.headers().set(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=UTF-8");
+        if (!response.headers().contains(HttpHeaderNames.CONTENT_TYPE)) {
+            response.headers().set(HttpHeaderNames.CONTENT_TYPE, JSON_CONTENT_TYPE);
+        }
         response.headers().set(HttpHeaderNames.CONTENT_LENGTH, bytes.length);
         writeAndFlush(ctx, request, response);
     }
@@ -117,17 +147,100 @@ public final class ResponseWriter {
     public static void writeBytes(ChannelHandlerContext ctx, FullHttpRequest request,
                                   HttpResponseStatus status, String contentType, byte[] bytes,
                                   Map<String, String> headers) {
+        writeBytes(ctx, request, status, contentType, bytes, null, headers);
+    }
+
+    /**
+     * Writes raw bytes, optionally as a download. A user-supplied {@code Content-Type} or
+     * {@code Content-Disposition} header takes precedence over the generated values.
+     * @param ctx the ctx
+     * @param request the request
+     * @param status the status
+     * @param contentType the content type
+     * @param bytes the response bytes
+     * @param filename the download file name, or {@code null} to serve inline
+     * @param headers the response headers
+     */
+    public static void writeBytes(ChannelHandlerContext ctx, FullHttpRequest request,
+                                  HttpResponseStatus status, String contentType, byte[] bytes,
+                                  String filename, Map<String, String> headers) {
         byte[] content = bytes == null ? new byte[0] : bytes;
-        FullHttpResponse response = new DefaultFullHttpResponse(
-                HttpVersion.HTTP_1_1, status, Unpooled.wrappedBuffer(content));
+        boolean head = isHead(request);
+        FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, status,
+                head ? Unpooled.EMPTY_BUFFER : Unpooled.wrappedBuffer(content));
         if (headers != null) {
             headers.forEach(response.headers()::set);
         }
-        response.headers().set(HttpHeaderNames.CONTENT_TYPE,
-                contentType == null || contentType.trim().isEmpty()
-                        ? "application/octet-stream" : contentType);
+        if (!response.headers().contains(HttpHeaderNames.CONTENT_TYPE)) {
+            response.headers().set(HttpHeaderNames.CONTENT_TYPE,
+                    contentType == null || contentType.trim().isEmpty()
+                            ? MimeTypes.OCTET_STREAM : contentType);
+        }
+        if (filename != null
+                && !response.headers().contains(HttpHeaderNames.CONTENT_DISPOSITION)) {
+            response.headers().set(HttpHeaderNames.CONTENT_DISPOSITION,
+                    ContentDisposition.attachment(filename));
+        }
         response.headers().set(HttpHeaderNames.CONTENT_LENGTH, content.length);
         writeAndFlush(ctx, request, response);
+    }
+
+    /**
+     * Writes a streamed body through Netty's {@code ChunkedWriteHandler}, without buffering the
+     * payload. {@code HEAD} requests receive headers only.
+     * @param ctx the ctx
+     * @param request the request
+     * @param status the status
+     * @param body the stream body
+     * @param headers the response headers
+     */
+    public static void writeStream(ChannelHandlerContext ctx, FullHttpRequest request,
+                                   HttpResponseStatus status, StreamBody body,
+                                   Map<String, String> headers) {
+        boolean head = isHead(request);
+        InputStream in = null;
+        if (!head) {
+            try {
+                in = body.open();
+            } catch (Exception e) {
+                writeError(ctx, request, HttpResponseStatus.INTERNAL_SERVER_ERROR, e, headers);
+                return;
+            }
+        }
+        DefaultHttpResponse response = new DefaultHttpResponse(HttpVersion.HTTP_1_1, status);
+        if (headers != null) {
+            headers.forEach(response.headers()::set);
+        }
+        if (!response.headers().contains(HttpHeaderNames.CONTENT_TYPE)) {
+            response.headers().set(HttpHeaderNames.CONTENT_TYPE, body.contentType());
+        }
+        if (body.filename() != null
+                && !response.headers().contains(HttpHeaderNames.CONTENT_DISPOSITION)) {
+            response.headers().set(HttpHeaderNames.CONTENT_DISPOSITION,
+                    ContentDisposition.attachment(body.filename()));
+        }
+        if (body.contentLength() >= 0) {
+            HttpUtil.setContentLength(response, body.contentLength());
+        } else if (!head) {
+            HttpUtil.setTransferEncodingChunked(response, true);
+        }
+        boolean keepAlive = applyConnection(response, request);
+        if (head) {
+            // A full response terminates the message explicitly; writing a plain HttpResponse
+            // with a Content-Length here would leave clients waiting for bytes that never arrive.
+            FullHttpResponse headResponse = new DefaultFullHttpResponse(
+                    HttpVersion.HTTP_1_1, status, Unpooled.EMPTY_BUFFER);
+            headResponse.headers().set(response.headers());
+            headResponse.headers().set(HttpHeaderNames.CONTENT_LENGTH,
+                    body.contentLength() >= 0 ? body.contentLength() : 0);
+            writeAndFlush(ctx, request, headResponse);
+            return;
+        }
+        ctx.write(response);
+        ChannelFuture future = ctx.writeAndFlush(new HttpChunkedInput(new ChunkedStream(in)));
+        if (!keepAlive) {
+            future.addListener(ChannelFutureListener.CLOSE);
+        }
     }
 
     /**
@@ -182,18 +295,31 @@ public final class ResponseWriter {
                 Collections.singletonMap("error", String.valueOf(t.getMessage())), headers);
     }
 
+    private static boolean isHead(FullHttpRequest request) {
+        return request != null && request.method() != null
+                && "HEAD".equalsIgnoreCase(request.method().name());
+    }
+
     /**
-     * Serializes and writes a response on the channel event loop.
+     * Applies connection handling and returns whether the connection should be kept alive.
+     */
+    private static boolean applyConnection(HttpResponse response, FullHttpRequest request) {
+        boolean keepAlive = HttpUtil.isKeepAlive(request);
+        if (keepAlive) {
+            response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.KEEP_ALIVE);
+        }
+        return keepAlive;
+    }
+
+    /**
+     * Writes a complete response on the channel event loop.
      * @param ctx the ctx
      * @param request the request
      * @param response the response
      */
     private static void writeAndFlush(ChannelHandlerContext ctx, FullHttpRequest request,
-                                      FullHttpResponse response) {
-        boolean keepAlive = HttpUtil.isKeepAlive(request);
-        if (keepAlive) {
-            response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.KEEP_ALIVE);
-        }
+                                      HttpResponse response) {
+        boolean keepAlive = applyConnection(response, request);
         ChannelFuture future = ctx.writeAndFlush(response);
         if (!keepAlive) {
             future.addListener(ChannelFutureListener.CLOSE);
