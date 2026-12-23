@@ -57,6 +57,21 @@ class UserControllerHttpTest {
     }
 
     @Test
+    void downloadExportsUsersAsCsv() throws Exception {
+        HttpResponse<String> response = server.get("/users/download");
+
+        assertEquals(200, response.statusCode());
+        String disposition = response.headers().firstValue("Content-Disposition").orElse("");
+        assertTrue(disposition.startsWith("attachment"), disposition);
+        assertTrue(disposition.contains(
+                "filename*=UTF-8''%E7%94%A8%E6%88%B7%E5%88%97%E8%A1%A8.csv"), disposition);
+        assertEquals("text/csv; charset=UTF-8",
+                response.headers().firstValue("Content-Type").orElse(null));
+        assertTrue(response.body().contains("id,name,email"));
+        assertTrue(response.body().contains("1,\"Alice\",\"alice@example.com\""));
+    }
+
+    @Test
     void saveBindsJsonBody() throws Exception {
         HttpResponse<String> response = server.postJson("/users",
                 "{\"id\":77,\"name\":\"Dave\",\"email\":\"dave@example.com\"}");

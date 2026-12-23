@@ -9,6 +9,7 @@ import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.Context;
 import org.tenonframework.web.Request;
 import org.tenonframework.web.Response;
+import org.tenonframework.web.adapt.RawBody;
 import org.tenonframework.web.mark.Controller;
 
 import com.google.inject.Inject;
@@ -18,6 +19,10 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * Example MVC controller exposing user operations over JAX-RS style routes.
@@ -29,6 +34,9 @@ import jakarta.ws.rs.PathParam;
 public class UserController {
 
     private static final Log LOG = LogFactory.getLog(UserController.class);
+    private static final String UTF8_BOM = "\uFEFF";
+    private static final String CSV_FILE_NAME = "用户列表.csv";
+    private static final String CSV_CONTENT_TYPE = "text/csv; charset=UTF-8";
 
     @Inject
     private UserService userService;
@@ -104,6 +112,47 @@ public class UserController {
         info.put("isPost", request.isPost());
         info.put("cookies", request.cookies());
         return info;
+    }
+
+    /**
+     * Exports all users as a UTF-8 CSV download.
+     *
+     * <p>The file name is fixed on the server side, so no client input can reach the
+     * {@code Content-Disposition} header. A UTF-8 BOM is prepended so spreadsheet applications
+     * open the file with the correct encoding. For large exports return a
+     * {@link org.tenonframework.web.adapt.StreamBody} instead of buffering the whole payload.</p>
+     *
+     * @return the CSV download body
+     */
+    @GET
+    @Path("/download")
+    public RawBody download() {
+        List<User> users = userService.findAll();
+        users.sort(Comparator.comparingLong(User::getId));
+        StringBuilder csv = new StringBuilder(UTF8_BOM).append("id,name,email\n");
+        for (User user : users) {
+            csv.append(user.getId()).append(',')
+                    .append(csvCell(user.getName())).append(',')
+                    .append(csvCell(user.getEmail())).append('\n');
+        }
+        return RawBody.download(csv.toString().getBytes(StandardCharsets.UTF_8),
+                CSV_CONTENT_TYPE, CSV_FILE_NAME);
+    }
+
+    /**
+     * Quotes a CSV cell and neutralizes spreadsheet formula injection.
+     * @param value the raw value
+     * @return the quoted cell
+     */
+    private static String csvCell(String value) {
+        String text = value == null ? "" : value;
+        if (!text.isEmpty()) {
+            char first = text.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@') {
+                text = "'" + text;
+            }
+        }
+        return "\"" + text.replace("\"", "\"\"") + "\"";
     }
 
     /**
