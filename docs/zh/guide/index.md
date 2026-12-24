@@ -1,6 +1,6 @@
 # 框架简介
 
-Tenon 是一个基于 **Guice 7** 和 **Netty 4** 的轻量级 Java 应用框架，提供 JAX-RS 风格路由、小型 IOC 容器、Guice 方法拦截式 AOP、多数据源 MyBatis 集成和嵌入式 HTTP 服务器。**不依赖 Spring**。
+Tenon 是一个基于 **Guice 7** 和 **Netty 4** 的轻量级 Java 应用框架，提供 JAX-RS 风格路由、小型 IOC 容器、Guice 方法拦截式 AOP、多数据源 MyBatis 集成和嵌入式 HTTP 服务器。
 
 ## 设计取向
 

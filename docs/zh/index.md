@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Tenon Framework
   text: 轻量级 Java Web 框架
-  tagline: Guice 7 + Netty 4 + Jakarta RESTful Web Services 4.0，无 Spring 依赖，从一份 config.yml 启动。
+  tagline: Guice 7 + Netty 4 + Jakarta RESTful Web Services 4.0，从一份 config.yml 启动。
   image:
     src: /logo.svg
     alt: Tenon Framework
@@ -48,7 +48,7 @@ features:
 
 ## 一句话认识 Tenon
 
-Tenon 把 **Guice 的装配能力** 和 **Netty 的网络能力** 拼在一起，用一份 `config.yml` 驱动，提供 JAX-RS 风格的 MVC 开发体验。它不依赖 Spring，编译基线为 Java 17，推荐运行在 Java 25 上。
+Tenon 把 **Guice 的装配能力** 和 **Netty 的网络能力** 拼在一起，用一份 `config.yml` 驱动，提供 JAX-RS 风格的 MVC 开发体验。编译基线为 Java 17，推荐运行在 Java 25 上。
 
 ```java
 public class Main {

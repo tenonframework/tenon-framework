@@ -1,6 +1,6 @@
 # IOC 与依赖注入
 
-Tenon 的容器基于 **Guice 7** 与 JSR-330，不引入 Spring。核心类型在 `org.tenonframework.ioc`：
+Tenon 的容器基于 **Guice 7** 与 JSR-330。核心类型在 `org.tenonframework.ioc`：
 
 - `ClassPathScanner`：扫描目录与 jar 内的类资源
 - `TenonModule`：把扫描结果绑定进 Guice

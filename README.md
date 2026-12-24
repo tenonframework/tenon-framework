@@ -2,7 +2,7 @@
 
 ## Overview
 
-Tenon is a lightweight Java application framework built on Guice and Netty 4. It provides JAX-RS style routing, a small IOC container, Guice-based AOP, multi-datasource MyBatis integration and an embedded HTTP server. It does not depend on Spring.
+Tenon is a lightweight Java application framework built on Guice and Netty 4. It provides JAX-RS style routing, a small IOC container, Guice-based AOP, multi-datasource MyBatis integration and an embedded HTTP server.
 
 - Java 17 compile baseline, Java 25 runtime, optional virtual threads
 - Application bootstrap from a single `config.yml`

@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Tenon Framework
   text: Lightweight Java web framework
-  tagline: Guice 7 + Netty 4 + Jakarta RESTful Web Services 4.0. No Spring. Started from a single config.yml.
+  tagline: Guice 7 + Netty 4 + Jakarta RESTful Web Services 4.0. Started from a single config.yml.
   image:
     src: /logo.svg
     alt: Tenon Framework
@@ -48,7 +48,7 @@ features:
 
 ## Tenon in one paragraph
 
-Tenon combines **Guice's wiring** with **Netty's networking**, driven by a single `config.yml`, to deliver a JAX-RS style MVC experience. It does not depend on Spring. The compile baseline is Java 17 and Java 25 is the recommended runtime.
+Tenon combines **Guice's wiring** with **Netty's networking**, driven by a single `config.yml`, to deliver a JAX-RS style MVC experience. The compile baseline is Java 17 and Java 25 is the recommended runtime.
 
 ```java
 public class Main {
@@ -83,5 +83,3 @@ public class UserController {
 | Multi-datasource and XML / annotation SQL | [MyBatis](/guide/data/mybatis) |
 | Unit and HTTP integration tests | [Testing](/guide/testing) |
 | Look up config keys / annotations / API | [Reference](/reference/config) |
-
-> Built with [VitePress](https://vitepress.dev/). Local preview: `cd docs && npm install && npm run docs:dev`.

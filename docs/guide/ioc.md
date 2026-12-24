@@ -1,6 +1,6 @@
 # IOC and dependency injection
 
-Tenon's container is based on **Guice 7** and JSR-330, with no Spring. Core types live in `org.tenonframework.ioc`:
+Tenon's container is based on **Guice 7** and JSR-330. Core types live in `org.tenonframework.ioc`:
 
 - `ClassPathScanner`: scans class resources in directories and jars
 - `TenonModule`: binds scan results into Guice

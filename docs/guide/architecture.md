@@ -87,7 +87,6 @@ All framework-owned request state uses `ThreadValue<T>`: a reflective `ScopedVal
 
 | Constraint | Detail |
 | --- | --- |
-| No Spring | Dependency injection uses only JSR-330 `@Inject` + Guice |
 | No bytecode enhancement | AOP is Guice method interception; no `-javaagent` or AspectJ |
 | Compiled with `--release 17` | Even though source reflects into JDK 25 `ScopedValue`, the artifact is Java 17 bytecode |
 | `jakarta.*` namespace | JAX-RS 4.0 and Bean Validation 3.0 both use jakarta |

@@ -2,7 +2,7 @@
 
 ## 基本介绍
 
-一个基于 Guice 与 Netty 4 的轻量级 Java 应用框架，提供 JAX-RS 风格路由、IOC 容器、基于 Guice 的 AOP、多数据源 MyBatis 整合和内嵌 HTTP 服务，不依赖 Spring。
+一个基于 Guice 与 Netty 4 的轻量级 Java 应用框架，提供 JAX-RS 风格路由、IOC 容器、基于 Guice 的 AOP、多数据源 MyBatis 整合和内嵌 HTTP 服务。
 
 - Java 17 编译基线，Java 25 运行，可选虚拟线程
 - 通过单一 `config.yml` 启动应用

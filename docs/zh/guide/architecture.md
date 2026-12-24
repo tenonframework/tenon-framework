@@ -87,7 +87,6 @@ tenon-core
 
 | 约束 | 说明 |
 | --- | --- |
-| 无 Spring | 依赖注入只用 JSR-330 `@Inject` + Guice |
 | 无字节码增强 | AOP 是 Guice 方法拦截，不需要 `-javaagent` 或 AspectJ |
 | `--release 17` 编译 | 即使源码用反射调用 JDK 25 `ScopedValue`，产物仍是 Java 17 字节码 |
 | `jakarta.*` 命名空间 | JAX-RS 4.0、Bean Validation 3.0 全部使用 jakarta |
