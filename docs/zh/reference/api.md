@@ -94,6 +94,20 @@
 | `core.tool.SizeUtils` | `1MB` 之类大小解析 |
 | `core.tool.StringUtils` / `Assert` / `AnnotationUtils` | 通用工具 |
 
+## 数据对象与分页
+
+| 类型 | API |
+| --- | --- |
+| `data.page.PageRequest` | `of`、`first`、`next`、`previous`、`withPage`、`withSize`、`withSort`、`offset`、`limit`、`endOffset`、`getSort` |
+| `data.page.Paging` | `offset`、`totalPages`、`clampPage`、`lastOffset`、`window`、`slice`、`sort` |
+| `data.page.Page<T>` | `of`、`empty`、`getContent`、`getTotal`、`getTotalPages`、`getNavPages`、`hasNext`、`hasPrevious`、`map` |
+| `data.page.Sort` / `Order` / `Direction` | `parse`、`by`、`and`、`getOrders`、`getDirection`、`from` |
+| `data.result.QueryResult<T>` | `of`、`empty`、`withMetadata`、`withElapsedMillis`、`asPage`、`map`、`getRows` |
+| `data.mybatis.page.PageQuery` | `query`（可指定数据源以复用事务会话） |
+| `data.mybatis.page.OrderBy` | `of`（白名单，可选兜底唯一键） |
+
+完整契约见 [数据对象与分页](/zh/guide/data/data-objects)。
+
 ## 测试
 
 | 类型 | API |

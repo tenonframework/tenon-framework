@@ -26,6 +26,10 @@
             <artifactId>tenon-aop</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-data</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.mybatis</groupId>
             <artifactId>mybatis</artifactId>
         </dependency>

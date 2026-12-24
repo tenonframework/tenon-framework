@@ -18,6 +18,7 @@
         <module>tenon-ioc</module>
         <module>tenon-context</module>
         <module>tenon-aop</module>
+        <module>tenon-data</module>
         <module>tenon-data-mybatis</module>
         <module>tenon-web</module>
         <module>tenon-web-cors</module>
@@ -86,6 +87,11 @@
             <dependency>
                 <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-aop</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-data</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

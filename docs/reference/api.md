@@ -94,6 +94,20 @@
 | `core.tool.SizeUtils` | Parse sizes like `1MB` |
 | `core.tool.StringUtils` / `Assert` / `AnnotationUtils` | General utilities |
 
+## Data objects and paging
+
+| Type | API |
+| --- | --- |
+| `data.page.PageRequest` | `of`, `first`, `next`, `previous`, `withPage`, `withSize`, `withSort`, `offset`, `limit`, `endOffset`, `getSort` |
+| `data.page.Paging` | `offset`, `totalPages`, `clampPage`, `lastOffset`, `window`, `slice`, `sort` |
+| `data.page.Page<T>` | `of`, `empty`, `getContent`, `getTotal`, `getTotalPages`, `getNavPages`, `hasNext`, `hasPrevious`, `map` |
+| `data.page.Sort` / `Order` / `Direction` | `parse`, `by`, `and`, `getOrders`, `getDirection`, `from` |
+| `data.result.QueryResult<T>` | `of`, `empty`, `withMetadata`, `withElapsedMillis`, `asPage`, `map`, `getRows` |
+| `data.mybatis.page.PageQuery` | `query` (with or without an active datasource session) |
+| `data.mybatis.page.OrderBy` | `of` (whitelist, optional tie breaker) |
+
+See [Data objects and paging](/guide/data/data-objects) for the full contract.
+
 ## Testing
 
 | Type | API |

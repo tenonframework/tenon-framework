@@ -171,6 +171,7 @@ function enSidebar(): DefaultTheme.Sidebar {
         text: 'Data and testing',
         collapsed: false,
         items: [
+          { text: 'Data objects and paging', link: '/guide/data/data-objects' },
           { text: 'MyBatis multi-datasource', link: '/guide/data/mybatis' },
           { text: 'Testing', link: '/guide/testing' },
           { text: 'Example projects', link: '/guide/examples' },
@@ -245,6 +246,7 @@ function zhSidebar(): DefaultTheme.Sidebar {
         text: '数据与测试',
         collapsed: false,
         items: [
+          { text: '数据对象与分页', link: '/zh/guide/data/data-objects' },
           { text: 'MyBatis 多数据源', link: '/zh/guide/data/mybatis' },
           { text: '测试', link: '/zh/guide/testing' },
           { text: '示例工程导览', link: '/zh/guide/examples' },

@@ -19,6 +19,8 @@ Tenon 是基于 **Guice 7**、**Netty 4** 与 **Jakarta RESTful Web Services 4.0
 
 **按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存）。
 
+**数据对象** — `tenon-data` 提供不可变的 `PageRequest`、`Page<T>`、`QueryResult<T>`、`Sort` / `Order` 与无状态的 `Paging` 算法；`tenon-data-mybatis` 另提供 `PageQuery` 分页助手与基于白名单的 `OrderBy` 片段生成。
+
 **运行时状态** — `ThreadValue<T>` 统一承载请求级状态：Java 25 反射使用 `ScopedValue`，Java 17–24 降级 `ThreadLocal`，并为每个业务任务建立结构化作用域。
 
 **测试支持** — `@TenonTest` + JUnit 5 `TenonExtension`、Guice 注入、`@Stub` Mockito mock、真实 Netty HTTP 测试服务 `TenonHttpServer`，以及单测试级配置覆盖。
