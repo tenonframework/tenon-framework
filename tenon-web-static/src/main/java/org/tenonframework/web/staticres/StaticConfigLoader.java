@@ -1,12 +1,10 @@
 package org.tenonframework.web.staticres;
 
+import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.core.tool.PlaceholderResolver;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -25,7 +23,6 @@ import java.util.Map;
 public final class StaticConfigLoader {
 
     private static final Log LOG = LogFactory.getLog(StaticConfigLoader.class);
-    private static final String CONFIG_RESOURCE = "config.yml";
     private static final String KEY_WEB = "web";
     private static final String KEY_STATIC = "static";
 
@@ -41,19 +38,16 @@ public final class StaticConfigLoader {
      */
     public static StaticConfiguration load() {
         StaticConfiguration config = new StaticConfiguration();
-        InputStream in = openResource();
-        if (in == null) {
+        Map<String, Object> loaded = ConfigResources.load();
+        if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; static resource mapping will use default settings");
             return config;
         }
-        try (InputStream stream = in) {
-            Object loaded = new Yaml(new SafeConstructor()).load(stream);
-            if (loaded instanceof Map) {
-                Map<?, ?> root = PlaceholderResolver.resolveConfig(asMap(loaded));
-                Map<?, ?> web = sectionOf(root, KEY_WEB);
-                Map<?, ?> section = sectionOf(web, KEY_STATIC);
-                apply(config, section);
-            }
+        try {
+            Map<?, ?> root = PlaceholderResolver.resolveConfig(loaded);
+            Map<?, ?> web = sectionOf(root, KEY_WEB);
+            Map<?, ?> section = sectionOf(web, KEY_STATIC);
+            apply(config, section);
         } catch (Exception e) {
             throw new IllegalStateException("Failed to parse static settings from config.yml", e);
         }
@@ -85,19 +79,6 @@ public final class StaticConfigLoader {
         if (cacheSeconds != null) {
             config.setCacheSeconds(cacheSeconds);
         }
-    }
-
-    /**
-     * Opens the config resource from the context or system class loader.
-     * @return the stream, or {@code null} when absent
-     */
-    private static InputStream openResource() {
-        ClassLoader context = Thread.currentThread().getContextClassLoader();
-        InputStream in = context != null ? context.getResourceAsStream(CONFIG_RESOURCE) : null;
-        if (in == null) {
-            in = StaticConfigLoader.class.getClassLoader().getResourceAsStream(CONFIG_RESOURCE);
-        }
-        return in;
     }
 
     private static Map<?, ?> sectionOf(Map<?, ?> parent, String key) {
@@ -173,8 +154,4 @@ public final class StaticConfigLoader {
         return result;
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<?, ?> asMap(Object value) {
-        return (Map<?, ?>) value;
-    }
 }

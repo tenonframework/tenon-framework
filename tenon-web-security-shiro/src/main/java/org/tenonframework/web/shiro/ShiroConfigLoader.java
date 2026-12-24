@@ -1,12 +1,10 @@
 package org.tenonframework.web.shiro;
 
+import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.core.tool.PlaceholderResolver;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -51,7 +49,6 @@ import java.util.Map;
 public final class ShiroConfigLoader {
 
     private static final Log LOG = LogFactory.getLog(ShiroConfigLoader.class);
-    private static final String CONFIG_RESOURCE = "config.yml";
 
     private ShiroConfigLoader() {
     }
@@ -64,23 +61,20 @@ public final class ShiroConfigLoader {
      */
     public static ShiroConfiguration load() {
         ShiroConfiguration config = new ShiroConfiguration();
-        InputStream in = openResource();
-        if (in == null) {
+        Map<String, Object> loaded = ConfigResources.load();
+        if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; Shiro will use default settings");
             return config;
         }
-        try (InputStream stream = in) {
-            Object loaded = new Yaml(new SafeConstructor()).load(stream);
-            if (loaded instanceof Map) {
-                Map<?, ?> root = PlaceholderResolver.resolveConfig(asMap(loaded));
-                Map<?, ?> web = sectionOf(root, "web");
-                Map<?, ?> security = sectionOf(web, "security");
-                Map<?, ?> shiro = sectionOf(security, "shiro");
-                if (shiro.isEmpty()) {
-                    shiro = sectionOf(web, "shiro");
-                }
-                apply(config, shiro);
+        try {
+            Map<?, ?> root = PlaceholderResolver.resolveConfig(loaded);
+            Map<?, ?> web = sectionOf(root, "web");
+            Map<?, ?> security = sectionOf(web, "security");
+            Map<?, ?> shiro = sectionOf(security, "shiro");
+            if (shiro.isEmpty()) {
+                shiro = sectionOf(web, "shiro");
             }
+            apply(config, shiro);
         } catch (Exception e) {
             throw new IllegalStateException("Failed to parse Shiro settings from config.yml", e);
         }
@@ -188,19 +182,6 @@ public final class ShiroConfigLoader {
         config.setFilterChains(chains);
     }
 
-    /**
-     * Opens the config resource from the context or system class loader.
-     * @return the stream, or {@code null} when absent
-     */
-    private static InputStream openResource() {
-        ClassLoader context = Thread.currentThread().getContextClassLoader();
-        InputStream in = context != null ? context.getResourceAsStream(CONFIG_RESOURCE) : null;
-        if (in == null) {
-            in = ShiroConfigLoader.class.getClassLoader().getResourceAsStream(CONFIG_RESOURCE);
-        }
-        return in;
-    }
-
     private static Map<?, ?> sectionOf(Map<?, ?> parent, String key) {
         Object value = parent.get(key);
         return value instanceof Map ? (Map<?, ?>) value : Collections.emptyMap();
@@ -280,8 +261,4 @@ public final class ShiroConfigLoader {
         return value != null ? value : map.get(camel);
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<?, ?> asMap(Object value) {
-        return (Map<?, ?>) value;
-    }
 }

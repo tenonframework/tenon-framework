@@ -1,6 +1,47 @@
 # Configuration
 
-Tenon uses a single `config.yml` at the classpath root. `ConfigLoader` parses it into `AppConfig` (application settings), a property map (for `Environment` / `@Value` / conditional annotations) and `LoggingConfig`; each extension module reads its own subsection.
+Tenon loads `config.yml` from the classpath root plus an optional environment-specific profile file. `ConfigLoader` parses the merged result into `AppConfig` (application settings), a property map (for `Environment` / `@Value` / conditional annotations) and `LoggingConfig`; each extension module reads its own subsection from the same merged source.
+
+## Configuration files and profiles
+
+`ConfigResources` resolves the active YAML sources before any loader reads them:
+
+1. **Base file**: `config.yml` on the classpath, or an external file specified by `config.path`.
+2. **Profile file**: when `app.env` is `dev`, `config-dev.yml` is loaded next to the base file (or on the classpath for the classpath base). The profile map is deep-merged over the base map: nested maps merge recursively, while scalars and lists from the profile replace the base values.
+3. **Strict check**: if `app.env` is declared but the profile file is missing, startup fails with an `IllegalStateException` naming the missing file. An explicitly specified external `config.path` that is missing also fails startup. A missing classpath `config.yml` with no `config.path` keeps using defaults.
+
+```yaml
+# config.yml
+app:
+  name: my-app
+  port: 8080
+  env: dev
+```
+```yaml
+# config-dev.yml
+app:
+  port: 9090
+web:
+  cors:
+    enabled: true
+```
+
+`app.env` can also be set externally (`--app.env=prod`, `-Dapp.env=prod`, `APP_ENV=prod`), which selects `config-prod.yml` instead. If the base file already is the profile-specific file (for example `-Dconfig.path=/opt/config-dev.yml` with `app.env=dev`), no second profile file is loaded.
+
+### External config file
+
+Specify the base file with any of these forms:
+
+```bash
+java -Dconfig.path=/opt/tenon/config.yml -jar app.jar
+java -jar app.jar --config.path=/opt/tenon/config.yml
+java -jar app.jar --config.path /opt/tenon/config.yml
+java -jar app.jar -Dconfig.path=/opt/tenon/config.yml
+CONFIG_PATH=/opt/tenon/config.yml java -jar app.jar
+java -jar app.jar --config.path=classpath:config.yml
+```
+
+With `-Dconfig.path=/opt/tenon/config.yml` and `app.env=dev`, the profile file is resolved as `/opt/tenon/config-dev.yml`. A relative file name without a directory also falls back to the classpath.
 
 ## Full configuration example
 
@@ -174,10 +215,10 @@ JVM system properties (-Dkey=value)
         ↓
 environment variables (APP_PORT, APP_ENV …)
         ↓
-config.yml file values
+config.yml + config-<app.env>.yml merged values
 ```
 
-**Only keys that already exist in `config.yml` can be implicitly overridden** — an environment variable cannot inject a config leaf that the file does not declare.
+**Only keys that already exist in the merged configuration files can be implicitly overridden** — an environment variable cannot inject a config leaf that no file declares.
 
 ### Environment variable naming
 

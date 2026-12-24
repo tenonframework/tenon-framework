@@ -1,5 +1,6 @@
 package org.tenonframework.web.validator;
 
+import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.core.tool.PlaceholderResolver;
@@ -32,7 +33,6 @@ import java.util.Map;
 public final class ValidatorConfigLoader {
 
     private static final Log LOG = LogFactory.getLog(ValidatorConfigLoader.class);
-    private static final String CONFIG_RESOURCE = "config.yml";
 
     private ValidatorConfigLoader() {
     }
@@ -43,17 +43,13 @@ public final class ValidatorConfigLoader {
      */
     public static ValidatorConfiguration load() {
         ValidatorConfiguration config = new ValidatorConfiguration();
-        InputStream in = openResource(CONFIG_RESOURCE);
-        if (in == null) {
+        Map<String, Object> loaded = ConfigResources.load();
+        if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; validator will use default settings");
             return config;
         }
-        try (InputStream stream = in) {
-            Object loaded = new Yaml(new SafeConstructor()).load(stream);
-            if (!(loaded instanceof Map)) {
-                return config;
-            }
-            Map<?, ?> root = PlaceholderResolver.resolveConfig(asMap(loaded));
+        try {
+            Map<?, ?> root = PlaceholderResolver.resolveConfig(loaded);
             Map<?, ?> web = sectionOf(root, "web");
             Map<?, ?> section = sectionOf(web, "validator");
             applySettings(config, section);

@@ -1,5 +1,6 @@
 package org.tenonframework.web.i18n;
 
+import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.core.tool.PlaceholderResolver;
@@ -46,7 +47,6 @@ import java.util.Map;
 public final class I18nConfigLoader {
 
     private static final Log LOG = LogFactory.getLog(I18nConfigLoader.class);
-    private static final String CONFIG_RESOURCE = "config.yml";
     private static final String CLASSPATH_PREFIX = "classpath:";
 
     private I18nConfigLoader() {
@@ -58,17 +58,13 @@ public final class I18nConfigLoader {
      */
     public static I18nConfiguration load() {
         I18nConfiguration config = new I18nConfiguration();
-        InputStream in = openResource(CONFIG_RESOURCE);
-        if (in == null) {
+        Map<String, Object> loaded = ConfigResources.load();
+        if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; i18n will use default settings");
             return config;
         }
-        try (InputStream stream = in) {
-            Object loaded = new Yaml(new SafeConstructor()).load(stream);
-            if (!(loaded instanceof Map)) {
-                return config;
-            }
-            Map<?, ?> root = PlaceholderResolver.resolveConfig(asMap(loaded));
+        try {
+            Map<?, ?> root = PlaceholderResolver.resolveConfig(loaded);
             Map<?, ?> web = sectionOf(root, "web");
             Map<?, ?> i18n = sectionOf(web, "i18n");
             applySettings(config, i18n);

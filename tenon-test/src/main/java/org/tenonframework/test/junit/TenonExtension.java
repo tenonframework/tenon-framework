@@ -36,10 +36,18 @@ public final class TenonExtension implements BeforeAllCallback, TestInstancePost
         }
         boolean applied = TenonTestContext.applyProperties(testClass);
         context.getStore(NAMESPACE).put(KEY_PROPERTIES_APPLIED, applied);
-        Injector injector = TenonTestContext.createInjector(testClass, ann.basePackages());
-        ConfigurableAppContext appContext = TenonTestContext.createContext(injector);
-        context.getStore(NAMESPACE).put(Injector.class, injector);
-        context.getStore(NAMESPACE).put(ConfigurableAppContext.class, appContext);
+        Injector injector;
+        try {
+            injector = TenonTestContext.createInjector(testClass, ann.basePackages());
+            ConfigurableAppContext appContext = TenonTestContext.createContext(injector);
+            context.getStore(NAMESPACE).put(Injector.class, injector);
+            context.getStore(NAMESPACE).put(ConfigurableAppContext.class, appContext);
+        } catch (RuntimeException e) {
+            if (applied) {
+                TenonTestContext.clearProperties();
+            }
+            throw e;
+        }
     }
 
     /**

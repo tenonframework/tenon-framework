@@ -15,7 +15,7 @@ Tenon 是基于 **Guice 7**、**Netty 4** 与 **Jakarta RESTful Web Services 4.0
 
 **IOC / AOP** — Guice 7 + JSR-330，类路径扫描，`@Bean` 工厂方法，四种条件装配（`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`），`@Value` / `@Init` / `@Destroy`，无需 javaagent 的方法拦截式 AOP，`@Transactional` 与 `@RequiresRole`。
 
-**配置体系** — 单一 `config.yml`，支持 `${xx}`、`${xx:default}` 与嵌套占位符；支持环境变量、命令行参数、JVM 系统属性及 `@TenonTest(properties = ...)` 覆盖。
+**配置体系** — `config.yml` 与 `config-<app.env>.yml` 深度合并（profile 缺失直接启动报错），支持外部 `-Dconfig.path` / `--config.path`、`${xx}`、`${xx:default}` 与嵌套占位符；支持环境变量、命令行参数、JVM 系统属性及 `@TenonTest(properties = ...)` 覆盖。
 
 **按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、WebSocket 端点与会话广播、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存）。
 

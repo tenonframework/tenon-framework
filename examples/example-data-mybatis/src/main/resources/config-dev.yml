@@ -1,0 +1,2 @@
+# Development profile for example-data-mybatis, loaded when app.env=dev.
+# Values declared here deep-merge over config.yml and take precedence.

@@ -38,7 +38,7 @@ features:
     link: /zh/guide/extensions/
   - icon: 🛠️
     title: 配置即一切
-    details: 单一 config.yml，支持 ${占位符}、默认值、嵌套占位符，以及环境变量 / JVM 参数 / CLI / 测试属性覆盖。
+    details: config.yml 与 config-<app.env>.yml 深度合并，支持外部 -Dconfig.path / --config.path、${占位符}、默认值、嵌套占位符，以及环境变量 / JVM 参数 / CLI / 测试属性覆盖。
     link: /zh/guide/configuration
   - icon: 🧵
     title: 结构化作用域值

@@ -1,6 +1,6 @@
 # 配置项速查
 
-所有配置写在 classpath 根下的 `config.yml`。字符串值支持 `${key}` / `${key:defaultValue}` 与嵌套占位符；标量叶子可被同名的测试属性、CLI 参数、系统属性、环境变量覆盖（详见 [配置体系](/zh/guide/configuration)）。kebab-case 与 camelCase 键名大多等价。
+配置写在 classpath 根下的 `config.yml`（或通过 `-Dconfig.path` / `--config.path` 指定的外部文件），并可选叠加深度合并的 `config-<app.env>.yml` profile 文件。字符串值支持 `${key}` / `${key:defaultValue}` 与嵌套占位符；标量叶子可被同名的测试属性、CLI 参数、系统属性、环境变量覆盖（详见 [配置体系](/zh/guide/configuration)）。kebab-case 与 camelCase 键名大多等价。
 
 ## app
 

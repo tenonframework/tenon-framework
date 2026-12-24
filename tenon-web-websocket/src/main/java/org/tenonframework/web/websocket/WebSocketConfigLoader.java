@@ -1,12 +1,10 @@
 package org.tenonframework.web.websocket;
 
+import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.core.tool.PlaceholderResolver;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -42,7 +40,6 @@ import java.util.Map;
 public final class WebSocketConfigLoader {
 
     private static final Log LOG = LogFactory.getLog(WebSocketConfigLoader.class);
-    private static final String CONFIG_RESOURCE = "config.yml";
     private static final String KEY_WEB = "web";
     private static final String KEY_WEBSOCKET = "websocket";
 
@@ -56,21 +53,17 @@ public final class WebSocketConfigLoader {
      * @return the resolved configuration
      */
     public static WebSocketConfiguration load() {
-        InputStream in = openResource();
-        if (in == null) {
+        Map<String, Object> loaded = ConfigResources.load();
+        if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; WebSocket will use default settings");
             return new WebSocketConfiguration();
         }
-        try (InputStream stream = in) {
-            Object loaded = new Yaml(new SafeConstructor()).load(stream);
-            if (loaded instanceof Map) {
-                Map<?, ?> root = PlaceholderResolver.resolveConfig(asMap(loaded));
-                return from(sectionOf(root, KEY_WEB));
-            }
+        try {
+            Map<?, ?> root = PlaceholderResolver.resolveConfig(loaded);
+            return from(sectionOf(root, KEY_WEB));
         } catch (Exception e) {
             throw new IllegalStateException("Failed to parse WebSocket settings from config.yml", e);
         }
-        return new WebSocketConfiguration();
     }
 
     /**
@@ -144,19 +137,6 @@ public final class WebSocketConfigLoader {
         if (dispatch != null) {
             config.setDispatchToBusinessPool(dispatch);
         }
-    }
-
-    /**
-     * Opens the config resource from the context or system class loader.
-     * @return the stream, or {@code null} when absent
-     */
-    private static InputStream openResource() {
-        ClassLoader context = Thread.currentThread().getContextClassLoader();
-        InputStream in = context != null ? context.getResourceAsStream(CONFIG_RESOURCE) : null;
-        if (in == null) {
-            in = WebSocketConfigLoader.class.getClassLoader().getResourceAsStream(CONFIG_RESOURCE);
-        }
-        return in;
     }
 
     private static Map<?, ?> sectionOf(Map<?, ?> parent, String key) {
@@ -240,8 +220,4 @@ public final class WebSocketConfigLoader {
         return value != null ? value : map.get(camel);
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<?, ?> asMap(Object value) {
-        return (Map<?, ?>) value;
-    }
 }

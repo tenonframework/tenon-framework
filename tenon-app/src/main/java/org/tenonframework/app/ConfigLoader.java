@@ -1,5 +1,6 @@
 package org.tenonframework.app;
 
+import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.core.tool.PlaceholderResolver;
@@ -11,10 +12,6 @@ import org.tenonframework.log.config.LoggingConfig;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
 import org.tenonframework.web.config.ShutdownConfig;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
-
-import java.io.InputStream;
 import java.util.Collections;
 import java.util.Map;
 
@@ -83,7 +80,6 @@ import java.util.Map;
 public final class ConfigLoader {
 
     private static final Log LOG = LogFactory.getLog(ConfigLoader.class);
-    private static final String CONFIG_RESOURCE = "config.yml";
     private static final String KEY_APP = "app";
     private static final String KEY_WEB = "web";
     private static final String KEY_NAME = "name";
@@ -152,82 +148,43 @@ public final class ConfigLoader {
      * @return the resolved configuration
      */
     public static AppConfig load() {
-        InputStream in = openResource();
-        if (in == null) {
+        Map<String, Object> root = ConfigResources.load();
+        if (root.isEmpty()) {
             LOG.warn("config.yml not found on classpath; using defaults");
             return new AppConfig();
         }
-        try (InputStream stream = in) {
-            Object loaded = new Yaml(new SafeConstructor()).load(stream);
-            AppConfig config = new AppConfig();
-            if (loaded instanceof Map) {
-                apply(config, resolveRoot(asMap(loaded)));
-            } else {
-                LOG.warn("config.yml root is not a map; using defaults");
-            }
-            return config;
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to parse config.yml", e);
-        }
+        AppConfig config = new AppConfig();
+        apply(config, resolveRoot(root));
+        return config;
     }
 
     /**
-     * Loads the resolved configuration map from the {@code config.yml} classpath resource.
+     * Loads the resolved configuration map from the active configuration sources.
      * The map is used as the property source for conditional bean expressions.
      * @return the resolved configuration map, never {@code null}
      */
     public static Map<String, Object> loadProperties() {
-        InputStream in = openResource();
-        if (in == null) {
+        Map<String, Object> root = ConfigResources.load();
+        if (root.isEmpty()) {
             LOG.warn("config.yml not found on classpath; using empty properties");
             return Collections.emptyMap();
         }
-        try (InputStream stream = in) {
-            Object loaded = new Yaml(new SafeConstructor()).load(stream);
-            if (loaded instanceof Map) {
-                return resolveRoot(asMap(loaded));
-            }
-            return Collections.emptyMap();
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to parse config.yml properties", e);
-        }
+        return resolveRoot(root);
     }
 
     /**
-     * Loads the logging configuration from the {@code config.yml} classpath resource.
+     * Loads the logging configuration from the active configuration sources.
      * @return the resolved logging configuration, never {@code null}
      */
     public static LoggingConfig loadLogging() {
-        InputStream in = openResource();
-        if (in == null) {
+        Map<String, Object> root = ConfigResources.load();
+        if (root.isEmpty()) {
             LOG.warn("config.yml not found on classpath; using default logging settings");
             return new LoggingConfig();
         }
-        try (InputStream stream = in) {
-            Object loaded = new Yaml(new SafeConstructor()).load(stream);
-            LoggingConfig config = new LoggingConfig();
-            if (loaded instanceof Map) {
-                applyLogging(config, resolveRoot(asMap(loaded)));
-            } else {
-                LOG.warn("config.yml root is not a map; using default logging settings");
-            }
-            return config;
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to parse logging settings from config.yml", e);
-        }
-    }
-
-    /**
-     * Opens the config resource from the context or system class loader.
-     * @return the input stream, or {@code null} when the resource is absent
-     */
-    private static InputStream openResource() {
-        ClassLoader context = Thread.currentThread().getContextClassLoader();
-        InputStream in = context != null ? context.getResourceAsStream(CONFIG_RESOURCE) : null;
-        if (in == null) {
-            in = ConfigLoader.class.getClassLoader().getResourceAsStream(CONFIG_RESOURCE);
-        }
-        return in;
+        LoggingConfig config = new LoggingConfig();
+        applyLogging(config, resolveRoot(root));
+        return config;
     }
 
     /**
@@ -531,13 +488,4 @@ public final class ConfigLoader {
         return PlaceholderResolver.resolveConfig(root);
     }
 
-    /**
-     * Casts an object to a generic map.
-     * @param value the object
-     * @return the map view
-     */
-    @SuppressWarnings("unchecked")
-    private static Map<?, ?> asMap(Object value) {
-        return (Map<?, ?>) value;
-    }
 }

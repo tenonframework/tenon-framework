@@ -1,0 +1,2 @@
+# Development profile for example-mvc, loaded when app.env=dev.
+# Values declared here deep-merge over config.yml and take precedence.

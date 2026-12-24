@@ -1,0 +1,2 @@
+# Test profile loaded when app.env=test (e.g. @TenonTest(properties = "app.env=test")).
+# Values declared here deep-merge over config.yml and take precedence.

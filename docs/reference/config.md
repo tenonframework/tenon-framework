@@ -1,6 +1,6 @@
 # Configuration keys
 
-All configuration lives in `config.yml` at the classpath root. String values support `${key}` / `${key:defaultValue}` and nested placeholders; scalar leaves can be overridden by same-name test properties, CLI arguments, system properties and environment variables (see [Configuration](/guide/configuration)). kebab-case and camelCase keys are mostly equivalent.
+Configuration lives in `config.yml` at the classpath root (or an external file passed via `-Dconfig.path` / `--config.path`) plus an optional `config-<app.env>.yml` profile file deep-merged over it. String values support `${key}` / `${key:defaultValue}` and nested placeholders; scalar leaves can be overridden by same-name test properties, CLI arguments, system properties and environment variables (see [Configuration](/guide/configuration)). kebab-case and camelCase keys are mostly equivalent.
 
 ## app
 

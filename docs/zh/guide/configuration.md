@@ -1,6 +1,47 @@
 # 配置体系
 
-Tenon 使用 classpath 根下的单一 `config.yml`。`ConfigLoader` 把它解析为 `AppConfig`（应用设置）、属性 Map（供 `Environment` / `@Value` / 条件注解使用）和 `LoggingConfig`；各扩展模块自己读取对应子节。
+Tenon 从 classpath 根加载 `config.yml`，并可选加载环境专属的 profile 文件。`ConfigLoader` 把合并后的结果解析为 `AppConfig`（应用设置）、属性 Map（供 `Environment` / `@Value` / 条件注解使用）和 `LoggingConfig`；各扩展模块从同一份合并配置中读取对应子节。
+
+## 配置文件与环境 profile
+
+`ConfigResources` 在加载器读取之前先确定实际生效的 YAML 配置源：
+
+1. **基础文件**：classpath 下的 `config.yml`，或由 `config.path` 指定的外部文件。
+2. **Profile 文件**：当 `app.env = dev` 时，加载基础文件同目录下的 `config-dev.yml`（基础文件来自 classpath 时则从 classpath 加载）。Profile 配置深度合并覆盖基础配置：嵌套 Map 递归合并，标量与列表由 Profile 替换。
+3. **严格校验**：声明了 `app.env` 但找不到对应 profile 文件时，启动直接抛 `IllegalStateException` 并指明缺失文件；显式通过 `config.path` 指定的外部文件不存在时同样启动报错。未指定 `config.path` 且 classpath 下没有 `config.yml` 时仍保持原有默认配置行为。
+
+```yaml
+# config.yml
+app:
+  name: my-app
+  port: 8080
+  env: dev
+```
+```yaml
+# config-dev.yml
+app:
+  port: 9090
+web:
+  cors:
+    enabled: true
+```
+
+`app.env` 也可由外部参数覆盖（`--app.env=prod`、`-Dapp.env=prod`、`APP_ENV=prod`），从而加载 `config-prod.yml`。若基础文件本身已是对应 profile 文件（例如 `-Dconfig.path=/opt/config-dev.yml` 且 `app.env=dev`），不会重复追加 profile 后缀。
+
+### 指定外部配置文件
+
+支持以下形式：
+
+```bash
+java -Dconfig.path=/opt/tenon/config.yml -jar app.jar
+java -jar app.jar --config.path=/opt/tenon/config.yml
+java -jar app.jar --config.path /opt/tenon/config.yml
+java -jar app.jar -Dconfig.path=/opt/tenon/config.yml
+CONFIG_PATH=/opt/tenon/config.yml java -jar app.jar
+java -jar app.jar --config.path=classpath:config.yml
+```
+
+例如 `-Dconfig.path=/opt/tenon/config.yml` 且 `app.env=dev` 时，会继续加载 `/opt/tenon/config-dev.yml`。不带目录的相对文件名也会回退到 classpath 查找。
 
 ## 完整配置示例
 
@@ -174,10 +215,10 @@ JVM 系统属性（-Dkey=value）
         ↓
 环境变量（APP_PORT、APP_ENV …）
         ↓
-config.yml 文件值
+config.yml + config-<app.env>.yml 合并后的文件值
 ```
 
-**只有 `config.yml` 中已存在的键才会被隐式覆盖**——不能凭空用环境变量注入一个文件里没有的配置叶子。
+**只有合并后的配置文件中已存在的键才会被隐式覆盖**——不能凭空用环境变量注入一个文件里没有的配置叶子。
 
 ### 环境变量命名
 

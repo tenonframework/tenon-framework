@@ -38,7 +38,7 @@ features:
     link: /guide/extensions/
   - icon: 🛠️
     title: Configuration is everything
-    details: A single config.yml with ${placeholders}, defaults, nested placeholders, plus overrides from environment variables, JVM properties, CLI args and test properties.
+    details: config.yml deep-merged with config-<app.env>.yml, external -Dconfig.path / --config.path, ${placeholders}, defaults, nested placeholders, plus overrides from environment variables, JVM properties, CLI args and test properties.
     link: /guide/configuration
   - icon: 🧵
     title: Structured scoped values
