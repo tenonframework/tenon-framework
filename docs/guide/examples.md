@@ -1,6 +1,6 @@
 # Example projects
 
-Four example modules cover the framework's main usage; reading their source in order is recommended.
+Six runnable example modules cover the framework's main usage, plus a centralized regression suite; reading their source in order is recommended.
 
 ## example-mvc
 
@@ -66,6 +66,21 @@ WS   ws://localhost:8080/ws/echo          text -> "echo:<text>", binary echo, pi
 
 The `chat` endpoint replies with `welcome:`, `nickname:`, `online:`, `chat:`, `join:` and `leave:` text frames; opening two browser tabs on `/ws/chat` shows broadcasting immediately.
 
+## example-grpc-api / example-grpc-server / example-grpc-client
+
+A trio of gRPC examples using **etcd** as the service registry. `example-grpc-api` publishes the shared `@Remote` contract depended on by both provider and consumer; start a local etcd on `127.0.0.1:2379`, run the server (optionally multiple instances on different ports), then run the client to watch round-robin discovery and `RpcContext` metadata propagation in action.
+
+| Path | Demonstrates |
+| --- | --- |
+| `example-grpc-api/src/main/java/com/example/grpc/api/Greeter.java` | Single `@Remote("example.Greeter")` contract shared by client and server via Maven dependency |
+| `server/GreeterImpl.java` | `@RpcService` implementation exposing `greet`, `traceId`, `serverInfo` |
+| `server/resources/config.yml` | `rpc.grpc.server-enabled`, `advertise-host`, `registry-enabled` and `rpc.etcd` lease settings |
+| `client/GreeterController.java` | `GET /greeter?name=...` HTTP endpoint delegating to the RPC service |
+| `client/GreeterConsumer.java` | Injects the `@Remote` proxy and propagates `X-Trace-Id` via `RpcContext.callWith(...)` |
+| `client/resources/config.yml` | `rpc.grpc.discovery-enabled`, `rpc.etcd` endpoints and prefix |
+
+See [RPC](/guide/rpc) and each example's README for commands and expected output.
+
 ## example-test-case
 
 Centralized regression tests sharing `src/test/resources/config.yml` (all config sections of the example applications merged). See [Testing](/guide/testing) for the coverage list.
@@ -77,6 +92,10 @@ mvn clean package
 java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
+# With a local etcd running on 127.0.0.1:2379:
+java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-SNAPSHOT-all.jar
+curl 'http://localhost:8082/greeter?name=Tenon' -H 'X-Trace-Id: demo-trace-01'
 ```
 
 ```bash

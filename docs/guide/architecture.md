@@ -2,7 +2,7 @@
 
 ## Module overview
 
-The project contains 21 Maven modules: 16 framework modules (including `tenon-app`), 4 example modules and 1 root aggregator POM.
+The project contains 27 Maven modules: 19 framework modules (including `tenon-app`), 7 example modules and 1 root aggregator POM.
 
 ### Framework modules
 
@@ -15,6 +15,9 @@ The project contains 21 Maven modules: 16 framework modules (including `tenon-ap
 | `tenon-aop` | `org.tenonframework.aop` | Guice method interception: transactions, logging, roles, custom annotation aspects |
 | `tenon-data` | `org.tenonframework.data` | Immutable paging / sorting / query result objects (`PageRequest`, `Paging`, `Page<T>`, `QueryResult<T>`) |
 | `tenon-data-mybatis` | `org.tenonframework.data.mybatis` | HikariCP datasources, `SqlSessionFactory`, mapper beans, transaction management |
+| `tenon-rpc` | `org.tenonframework.rpc` | Transport-neutral remote proxy, timeout, retry, `ThreadValue` metadata propagation and `ServiceRegistry` SPI |
+| `tenon-rpc-grpc` | `org.tenonframework.rpc.grpc` | gRPC Netty transport and embedded gRPC server (`@RpcService`) |
+| `tenon-rpc-registry-etcd` | `org.tenonframework.rpc.registry.etcd` | etcd v3 service registry with lease keep-alive, watch and cache |
 | `tenon-web` | `org.tenonframework.web` | JAX-RS style MVC on Netty 4, Request/Response/Context, server |
 | `tenon-web-cors` | `org.tenonframework.web.cors` | CORS preflight and response header injection (leading `RequestFilter`) |
 | `tenon-web-i18n` | `org.tenonframework.web.i18n` | YAML message bundles and per-request Locale resolution |
@@ -32,6 +35,9 @@ The project contains 21 Maven modules: 16 framework modules (including `tenon-ap
 | `example-mvc` | MVC example: controllers, services, interceptors, upload, download, custom AOP annotation |
 | `example-data-mybatis` | MyBatis example: db1/db2 H2 + db3 MySQL, XML and annotation SQL mixed |
 | `example-websocket` | WebSocket example: chat broadcast, `@Bean` echo endpoint, browser client and MVC coexistence |
+| `example-grpc-api` | Shared `@Remote("example.Greeter")` contract depended on by both gRPC examples |
+| `example-grpc-server` | gRPC provider example registering itself in etcd with a lease |
+| `example-grpc-client` | gRPC consumer example discovering providers via etcd with `RpcContext` propagation |
 | `example-test-case` | Centralized regression tests sharing one `config.yml` |
 
 ## Dependency direction
@@ -42,6 +48,7 @@ tenon-core
   └── tenon-ioc
         └── tenon-context
               ├── tenon-aop ──────────┐
+              ├── tenon-rpc ──────────┼── tenon-rpc-grpc ── tenon-rpc-registry-etcd
               └── tenon-web ◄─────────┼── tenon-web-cors
                     │                 ├── tenon-web-i18n
                     │                 ├── tenon-web-static
@@ -56,7 +63,7 @@ tenon-core
               examples/*
 ```
 
-`tenon-data-mybatis` depends on `tenon-aop` (transaction management) and `tenon-core`. All optional integration modules (AOP, MyBatis, CORS, i18n, Validator, Static, Shiro, WebSocket) self-register through the `TenonModuleProvider` SPI — see [Extension overview](/guide/extensions/).
+`tenon-data-mybatis` depends on `tenon-aop` (transaction management) and `tenon-core`; `tenon-rpc` depends on `tenon-ioc`, `tenon-rpc-grpc` depends on `tenon-rpc` + `tenon-context`, and `tenon-rpc-registry-etcd` depends on `tenon-rpc` + jetcd. All optional integration modules (AOP, MyBatis, RPC, gRPC, etcd registry, CORS, i18n, Validator, Static, Shiro, WebSocket) self-register through the `TenonModuleProvider` SPI — see [Extension overview](/guide/extensions/) and [RPC](/guide/rpc).
 
 ::: tip POM hygiene
 `tenon-web` already brings in `core` and `ioc` transitively, so extension module POMs must not declare those two again.

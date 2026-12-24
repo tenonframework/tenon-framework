@@ -175,3 +175,22 @@ datasource:
         - com.example.data.mapper3
       mapper-locations:
         - classpath:mapper/db3/*.xml
+
+rpc:
+  enabled: true
+  timeout-millis: 3000
+  retries: 2
+  retry-delay-millis: 50
+  retry-on: [timeout, connect, unavailable]
+  propagation:
+    enabled: true
+    prefix: x-tenon-
+  grpc:
+    enabled: true
+    server-enabled: false
+    server-host: 127.0.0.1
+    server-port: 50051
+    client-target: 127.0.0.1:50051
+    max-inbound-message-size: 4194304
+    use-tls: false
+    shutdown-timeout-seconds: 5

@@ -46,5 +46,6 @@ Netty event loop
 ## 下一步
 
 - [快速开始](/zh/guide/getting-started)：搭出第一个可运行的应用
-- [架构与模块](/zh/guide/architecture)：了解 21 个 Maven 模块的职责与依赖方向
+- [架构与模块](/zh/guide/architecture)：了解 23 个 Maven 模块的职责与依赖方向
 - [配置体系](/zh/guide/configuration)：把 `config.yml` 写对
+- [远程调用](/zh/guide/rpc)：`@Remote` 代理、超时、重试与 gRPC 服务

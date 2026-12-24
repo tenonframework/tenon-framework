@@ -17,7 +17,7 @@ Tenon is a lightweight Java application framework built on **Guice 7**, **Netty 
 
 **Configuration** — `config.yml` deep-merged with `config-<app.env>.yml` (missing profile fails startup), external `-Dconfig.path` / `--config.path`, `${xx}`, `${xx:default}` and nested placeholders; overrides from environment variables, CLI arguments, JVM properties and `@TenonTest(properties = ...)`.
 
-**Opt-in extensions** (registered through the `TenonModuleProvider` SPI) — CORS, i18n message bundles, Jakarta Bean Validation with localized messages, static resource mapping, Apache Shiro 3 authentication / YAML filter chains, WebSocket endpoints with session broadcasting, MyBatis with HikariCP multi-datasource and annotation + XML mappers.
+**Opt-in extensions** (registered through the `TenonModuleProvider` SPI) — CORS, i18n message bundles, Jakarta Bean Validation with localized messages, static resource mapping, Apache Shiro 3 authentication / YAML filter chains, WebSocket endpoints with session broadcasting, MyBatis with HikariCP multi-datasource and annotation + XML mappers, and RPC (`tenon-rpc` + `tenon-rpc-grpc` + `tenon-rpc-registry-etcd`) with proxies, deadlines, retries, `ThreadValue` metadata propagation, an embedded gRPC Netty server and etcd-based service discovery.
 
 **Data objects** — `tenon-data` provides immutable `PageRequest`, `Page<T>`, `QueryResult<T>`, `Sort`/`Order` and the stateless `Paging` algorithms; `tenon-data-mybatis` adds a `PageQuery` helper and whitelist-based `OrderBy` fragment generation.
 

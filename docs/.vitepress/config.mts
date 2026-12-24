@@ -178,6 +178,13 @@ function enSidebar(): DefaultTheme.Sidebar {
           { text: 'Example projects', link: '/guide/examples' },
         ],
       },
+      {
+        text: 'RPC',
+        collapsed: false,
+        items: [
+          { text: 'Remote calls and gRPC', link: '/guide/rpc' },
+        ],
+      },
     ],
     '/reference/': [
       {
@@ -252,6 +259,13 @@ function zhSidebar(): DefaultTheme.Sidebar {
           { text: 'MyBatis 多数据源', link: '/zh/guide/data/mybatis' },
           { text: '测试', link: '/zh/guide/testing' },
           { text: '示例工程导览', link: '/zh/guide/examples' },
+        ],
+      },
+      {
+        text: '远程调用',
+        collapsed: false,
+        items: [
+          { text: 'RPC 与 gRPC', link: '/zh/guide/rpc' },
         ],
       },
     ],

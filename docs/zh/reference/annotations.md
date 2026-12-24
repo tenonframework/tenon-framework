@@ -38,6 +38,14 @@
 | `@Controller` | 类 | 组件 + 路由来源 |
 | `@UploadFile` | 参数 | `value` 指定表单字段名，绑定 `UploadedFile` |
 
+## RPC 标记（`org.tenonframework.rpc.mark`、`org.tenonframework.rpc.grpc.mark`）
+
+| 注解 | 目标 | 说明 |
+| --- | --- | --- |
+| `@Remote` | 接口 | 声明远程服务契约；`value` 为服务名，另有可选 `group` / `version`；`@Remote` 类型字段自动注入代理 |
+| `@RemoteMethod` | 方法 | 覆盖单次调用的 `name`、`timeoutMillis` 与 `retries` |
+| `@RpcService` | 类 | 组合了 `@Component`；将实现 `@Remote` 接口的 Tenon 组件暴露到内嵌 gRPC 服务端，并在绑定 `ServiceRegistry` 时自动注册 |
+
 ## 路由与参数（Jakarta RESTful Web Services 4.0，`jakarta.ws.rs`）
 
 | 注解 | 说明 |
@@ -91,6 +99,8 @@
 | 收文件 | `@UploadFile` |
 | 校验请求体 | `@Valid` + `jakarta.validation` 约束 |
 | 写测试 | `@TenonTest`（+ `@Stub`） |
+| 声明远程服务 | `@Remote`（+ `@RemoteMethod`） |
+| 通过 gRPC 暴露远程服务 | `@RpcService` |
 
 ## 下一步
 

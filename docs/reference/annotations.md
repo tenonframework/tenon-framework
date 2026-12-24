@@ -38,6 +38,14 @@ Custom aspects implement `AnnotationAdvice` (`org.tenonframework.aop.advice`) wi
 | `@Controller` | Class | Component + route source |
 | `@UploadFile` | Parameter | `value` names the form field, binds `UploadedFile` |
 
+## RPC markers (`org.tenonframework.rpc.mark`, `org.tenonframework.rpc.grpc.mark`)
+
+| Annotation | Target | Description |
+| --- | --- | --- |
+| `@Remote` | Interface | Marks a remote service contract; `value` is the service name, plus optional `group` and `version`; proxies are injected into `@Remote`-typed fields |
+| `@RemoteMethod` | Method | Overrides `name`, `timeoutMillis` and `retries` for one remote call |
+| `@RpcService` | Class | Meta-annotated with `@Component`; exposes a Tenon component implementing `@Remote` interfaces through the embedded gRPC server and registers it in `ServiceRegistry` when bound |
+
 ## Routing and parameters (Jakarta RESTful Web Services 4.0, `jakarta.ws.rs`)
 
 | Annotation | Description |
@@ -91,6 +99,8 @@ Messages can use `{key}` pointing into the `web.i18n` bundle, with variables int
 | Receive a file | `@UploadFile` |
 | Validate a request body | `@Valid` + `jakarta.validation` constraints |
 | Write a test | `@TenonTest` (+ `@Stub`) |
+| Declare a remote service | `@Remote` (+ `@RemoteMethod`) |
+| Expose a remote service via gRPC | `@RpcService` |
 
 ## Next steps
 

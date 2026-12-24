@@ -120,6 +120,46 @@ Configuration lives in `config.yml` at the classpath root (or an external file p
 | `handle-close-frames` | `false` | Let Netty consume close frames |
 | `dispatch-to-business-pool` | `true` | Run endpoint callbacks on the business executor |
 
+## rpc
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Enable remote client proxies |
+| `timeout-millis` | `3000` | Default deadline in milliseconds |
+| `retries` | `2` | Retries after the initial attempt |
+| `retry-delay-millis` | `100` | Fixed delay between retries |
+| `retry-on` | `[timeout, connect, unavailable]` | Retryable categories; `all` enables all retryable failures |
+| `propagation.enabled` | `true` | Propagate `RpcContext` metadata via `ThreadValue` |
+| `propagation.prefix` | `x-tenon-` | Wire prefix for propagated metadata keys |
+
+## rpc.grpc
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Enable the gRPC transport |
+| `server-enabled` | `true` | Start the embedded gRPC server on context refresh |
+| `server-host` | `0.0.0.0` | Server bind host |
+| `server-port` | `50051` | Server bind port |
+| `client-target` | `localhost:50051` | Client channel target when no registry is bound |
+| `advertise-host` | auto-detected | Host published to the registry |
+| `registry-enabled` | `true` | Publish `@RpcService` instances to `ServiceRegistry` |
+| `discovery-enabled` | `true` | Resolve client targets via `ServiceRegistry` |
+| `max-inbound-message-size` | `4194304` | Maximum gRPC message size in bytes |
+| `use-tls` | `false` | Use TLS for client channels |
+| `shutdown-timeout-seconds` | `5` | Graceful shutdown wait |
+
+## rpc.etcd
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Bind the etcd registry when `tenon-rpc-registry-etcd` is present |
+| `endpoints` | `[http://127.0.0.1:2379]` | etcd v3 client endpoints |
+| `prefix` | `/tenon/rpc` | Key prefix for registered instances |
+| `ttl-seconds` | `15` | Lease TTL in seconds |
+| `connect-timeout-millis` | `3000` | etcd client connect / operation timeout |
+| `refresh-interval-seconds` | `5` | Periodic cache convergence interval |
+| `user` / `password` | `""` | Optional etcd authentication credentials |
+
 ## logging
 
 | Key | Default | Description |

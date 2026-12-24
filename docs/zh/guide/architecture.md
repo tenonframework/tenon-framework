@@ -2,7 +2,7 @@
 
 ## 模块全景
 
-工程包含 21 个 Maven 模块：16 个框架模块（含 `tenon-app`）、4 个示例模块和 1 个根聚合 POM。
+工程包含 27 个 Maven 模块：19 个框架模块（含 `tenon-app`）、7 个示例模块和 1 个根聚合 POM。
 
 ### 框架模块
 
@@ -15,6 +15,9 @@
 | `tenon-aop` | `org.tenonframework.aop` | Guice 方法拦截：事务、日志、角色、自定义注解切面 |
 | `tenon-data` | `org.tenonframework.data` | 不可变分页 / 排序 / 查询结果对象（`PageRequest`、`Paging`、`Page<T>`、`QueryResult<T>`） |
 | `tenon-data-mybatis` | `org.tenonframework.data.mybatis` | HikariCP 数据源、`SqlSessionFactory`、Mapper Bean、事务管理 |
+| `tenon-rpc` | `org.tenonframework.rpc` | 传输无关的远程代理、超时、重试、`ThreadValue` 元数据传播与 `ServiceRegistry` SPI |
+| `tenon-rpc-grpc` | `org.tenonframework.rpc.grpc` | gRPC Netty 传输与内嵌 gRPC 服务端（`@RpcService`） |
+| `tenon-rpc-registry-etcd` | `org.tenonframework.rpc.registry.etcd` | etcd v3 服务注册中心：租约保活、Watch 与本地缓存 |
 | `tenon-web` | `org.tenonframework.web` | Netty 4 上的 JAX-RS 风格 MVC、Request/Response/Context、服务器 |
 | `tenon-web-cors` | `org.tenonframework.web.cors` | CORS 预检与响应头注入（前置 `RequestFilter`） |
 | `tenon-web-i18n` | `org.tenonframework.web.i18n` | YAML 消息包与按请求解析 Locale |
@@ -32,6 +35,9 @@
 | `example-mvc` | MVC 示例：Controller、Service、拦截器、上传、下载、自定义 AOP 注解 |
 | `example-data-mybatis` | MyBatis 示例：db1/db2 H2 + db3 MySQL，XML 与注解 SQL 混用 |
 | `example-websocket` | WebSocket 示例：聊天广播、`@Bean` 回显端点、浏览器客户端与 MVC 共存 |
+| `example-grpc-api` | 共享 `@Remote("example.Greeter")` 契约，供两个 gRPC 示例共同依赖 |
+| `example-grpc-server` | gRPC 服务端示例：通过租约将自身注册到 etcd |
+| `example-grpc-client` | gRPC 消费端示例：从 etcd 发现服务并传播 `RpcContext` |
 | `example-test-case` | 集中式回归测试，共享一份 `config.yml` |
 
 ## 依赖方向
@@ -42,6 +48,7 @@ tenon-core
   └── tenon-ioc
         └── tenon-context
               ├── tenon-aop ──────────┐
+              ├── tenon-rpc ──────────┼── tenon-rpc-grpc ── tenon-rpc-registry-etcd
               └── tenon-web ◄─────────┼── tenon-web-cors
                     │                 ├── tenon-web-i18n
                     │                 ├── tenon-web-static
@@ -56,7 +63,7 @@ tenon-core
               examples/*
 ```
 
-`tenon-data-mybatis` 依赖 `tenon-aop`（事务管理）与 `tenon-core`。可选集成模块（AOP、MyBatis、CORS、i18n、Validator、Static、Shiro、WebSocket）都通过 `TenonModuleProvider` SPI 自注册，详见 [扩展机制总览](/zh/guide/extensions/)。
+`tenon-data-mybatis` 依赖 `tenon-aop`（事务管理）与 `tenon-core`；`tenon-rpc` 依赖 `tenon-ioc`，`tenon-rpc-grpc` 依赖 `tenon-rpc` 与 `tenon-context`，`tenon-rpc-registry-etcd` 依赖 `tenon-rpc` 与 jetcd。可选集成模块（AOP、MyBatis、RPC、gRPC、etcd 注册中心、CORS、i18n、Validator、Static、Shiro、WebSocket）都通过 `TenonModuleProvider` SPI 自注册，详见 [扩展机制总览](/zh/guide/extensions/) 与 [远程调用](/zh/guide/rpc)。
 
 ::: tip POM 优化
 `tenon-web` 已传递依赖 `core` 与 `ioc`，扩展模块 POM 不应再重复声明这两个依赖。

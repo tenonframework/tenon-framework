@@ -20,6 +20,9 @@
         <module>tenon-aop</module>
         <module>tenon-data</module>
         <module>tenon-data-mybatis</module>
+        <module>tenon-rpc</module>
+        <module>tenon-rpc-grpc</module>
+        <module>tenon-rpc-registry-etcd</module>
         <module>tenon-web</module>
         <module>tenon-web-cors</module>
         <module>tenon-web-i18n</module>
@@ -32,6 +35,9 @@
         <module>examples/example-mvc</module>
         <module>examples/example-data-mybatis</module>
         <module>examples/example-websocket</module>
+        <module>examples/example-grpc-api</module>
+        <module>examples/example-grpc-server</module>
+        <module>examples/example-grpc-client</module>
         <module>examples/example-test-case</module>
     </modules>
 
@@ -61,6 +67,8 @@
         <jakarta-validation.version>3.0.2</jakarta-validation.version>
         <hibernate-validator.version>8.0.0.Final</hibernate-validator.version>
         <jakarta-el.version>4.0.2</jakarta-el.version>
+        <grpc.version>1.86.0</grpc.version>
+        <jetcd.version>0.8.8</jetcd.version>
     </properties>
 
     <dependencyManagement>
@@ -99,6 +107,21 @@
             <dependency>
                 <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-data-mybatis</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-rpc</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-rpc-grpc</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-rpc-registry-etcd</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -148,6 +171,22 @@
             </dependency>
 
             <!-- Third-party dependencies -->
+            <!-- Align all Netty split artifacts (e.g. gRPC's netty-codec-http2) with netty-all. -->
+            <dependency>
+                <groupId>io.netty</groupId>
+                <artifactId>netty-bom</artifactId>
+                <version>${netty.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- Align all gRPC artifacts, including jetcd's transitive ones. -->
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-bom</artifactId>
+                <version>${grpc.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>com.google.inject</groupId>
                 <artifactId>guice</artifactId>
@@ -252,6 +291,21 @@
                 <groupId>org.apache.shiro</groupId>
                 <artifactId>shiro-core</artifactId>
                 <version>${shiro.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-netty</artifactId>
+                <version>${grpc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-stub</artifactId>
+                <version>${grpc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.etcd</groupId>
+                <artifactId>jetcd-core</artifactId>
+                <version>${jetcd.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

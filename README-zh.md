@@ -17,7 +17,7 @@ Tenon 是基于 **Guice 7**、**Netty 4** 与 **Jakarta RESTful Web Services 4.0
 
 **配置体系** — `config.yml` 与 `config-<app.env>.yml` 深度合并（profile 缺失直接启动报错），支持外部 `-Dconfig.path` / `--config.path`、`${xx}`、`${xx:default}` 与嵌套占位符；支持环境变量、命令行参数、JVM 系统属性及 `@TenonTest(properties = ...)` 覆盖。
 
-**按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、WebSocket 端点与会话广播、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存）。
+**按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、WebSocket 端点与会话广播、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存），以及 RPC（`tenon-rpc` + `tenon-rpc-grpc` + `tenon-rpc-registry-etcd`）：客户端代理、超时、重试、`ThreadValue` 元数据传播、内嵌 gRPC Netty 服务端与基于 etcd 的服务注册发现。
 
 **数据对象** — `tenon-data` 提供不可变的 `PageRequest`、`Page<T>`、`QueryResult<T>`、`Sort` / `Order` 与无状态的 `Paging` 算法；`tenon-data-mybatis` 另提供 `PageQuery` 分页助手与基于白名单的 `OrderBy` 片段生成。
 

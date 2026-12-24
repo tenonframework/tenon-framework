@@ -1,6 +1,6 @@
 # 示例工程导览
 
-四个示例模块覆盖了框架的主要用法，建议按顺序阅读源码。
+六个可运行示例模块覆盖了框架的主要用法，另有一个集中式回归测试工程，建议按顺序阅读源码。
 
 ## example-mvc
 
@@ -66,6 +66,21 @@ WS   ws://localhost:8080/ws/echo          文本 -> "echo:<text>"，二进制回
 
 聊天端点会返回 `welcome:`、`nickname:`、`online:`、`chat:`、`join:`、`leave:` 文本帧；在 `/ws/chat` 上打开两个浏览器标签页即可看到广播效果。
 
+## example-grpc-api / example-grpc-server / example-grpc-client
+
+以 **etcd** 作为注册中心的 gRPC 服务注册/发现示例。`example-grpc-api` 发布共享 `@Remote` 契约，服务端与消费端共同依赖；先在本机 `127.0.0.1:2379` 启动 etcd，再启动服务端（可启动多个实例监听不同端口），最后运行消费端即可看到轮询发现与 `RpcContext` 元数据传播。
+
+| 路径 | 演示内容 |
+| --- | --- |
+| `example-grpc-api/src/main/java/com/example/grpc/api/Greeter.java` | 通过 Maven 依赖共享的单一 `@Remote("example.Greeter")` 服务契约 |
+| `server/GreeterImpl.java` | `@RpcService` 实现，提供 `greet`、`traceId`、`serverInfo` |
+| `server/resources/config.yml` | `rpc.grpc.server-enabled`、`advertise-host`、`registry-enabled` 与 `rpc.etcd` 租约配置 |
+| `client/GreeterController.java` | `GET /greeter?name=...` HTTP 接口，内部调用 RPC 服务 |
+| `client/GreeterConsumer.java` | 注入 `@Remote` 代理，通过 `RpcContext.callWith(...)` 传播 `X-Trace-Id` |
+| `client/resources/config.yml` | `rpc.grpc.discovery-enabled`、`rpc.etcd` 地址与前缀 |
+
+启动命令与预期输出见 [RPC](/zh/guide/rpc) 及各示例 README。
+
 ## example-test-case
 
 集中式回归测试，共享 `src/test/resources/config.yml`（合并各示例应用的全部配置节）。覆盖清单见 [测试](/zh/guide/testing)。
@@ -77,6 +92,10 @@ mvn clean package
 java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
+# 本机启动 etcd（127.0.0.1:2379）后：
+java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-SNAPSHOT-all.jar
+curl 'http://localhost:8082/greeter?name=Tenon' -H 'X-Trace-Id: demo-trace-01'
 ```
 
 ```bash

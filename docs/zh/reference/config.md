@@ -120,6 +120,46 @@
 | `handle-close-frames` | `false` | 由 Netty 消费 close 帧 |
 | `dispatch-to-business-pool` | `true` | 端点回调运行在业务线程池 |
 
+## rpc
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 启用远程客户端代理 |
+| `timeout-millis` | `3000` | 默认调用截止时间（毫秒） |
+| `retries` | `2` | 首次尝试之外的重试次数 |
+| `retry-delay-millis` | `100` | 重试固定间隔 |
+| `retry-on` | `[timeout, connect, unavailable]` | 允许重试的失败类别；`all` 表示全部可重试失败 |
+| `propagation.enabled` | `true` | 通过 `ThreadValue` 传播 `RpcContext` 元数据 |
+| `propagation.prefix` | `x-tenon-` | 元数据传输键前缀 |
+
+## rpc.grpc
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 启用 gRPC 传输 |
+| `server-enabled` | `true` | 上下文刷新时启动内嵌 gRPC 服务端 |
+| `server-host` | `0.0.0.0` | 服务端绑定地址 |
+| `server-port` | `50051` | 服务端绑定端口 |
+| `client-target` | `localhost:50051` | 未绑定注册中心时的客户端通道目标 |
+| `advertise-host` | 自动探测 | 注册到注册中心的主机名 |
+| `registry-enabled` | `true` | 是否将 `@RpcService` 实例发布到 `ServiceRegistry` |
+| `discovery-enabled` | `true` | 是否通过 `ServiceRegistry` 解析客户端目标 |
+| `max-inbound-message-size` | `4194304` | gRPC 最大消息字节数 |
+| `use-tls` | `false` | 客户端通道启用 TLS |
+| `shutdown-timeout-seconds` | `5` | 优雅停机等待秒数 |
+
+## rpc.etcd
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 存在 `tenon-rpc-registry-etcd` 时是否绑定 etcd 注册中心 |
+| `endpoints` | `[http://127.0.0.1:2379]` | etcd v3 客户端地址列表 |
+| `prefix` | `/tenon/rpc` | 服务实例键前缀 |
+| `ttl-seconds` | `15` | 租约 TTL（秒） |
+| `connect-timeout-millis` | `3000` | etcd 连接与操作超时 |
+| `refresh-interval-seconds` | `5` | 本地缓存定期收敛间隔 |
+| `user` / `password` | `""` | 可选的 etcd 认证凭据 |
+
 ## logging
 
 | 键 | 默认值 | 说明 |

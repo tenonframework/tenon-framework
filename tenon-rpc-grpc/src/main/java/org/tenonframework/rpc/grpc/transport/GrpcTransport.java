@@ -1,0 +1,188 @@
+package org.tenonframework.rpc.grpc.transport;
+
+import com.google.inject.Inject;
+import io.grpc.CallOptions;
+import io.grpc.Channel;
+import io.grpc.ClientInterceptors;
+import io.grpc.ManagedChannel;
+import io.grpc.ManagedChannelBuilder;
+import io.grpc.Metadata;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+import io.grpc.stub.ClientCalls;
+import io.grpc.stub.MetadataUtils;
+import org.tenonframework.core.log.Log;
+import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.ioc.mark.Destroy;
+import org.tenonframework.rpc.exception.RpcException;
+import org.tenonframework.rpc.grpc.codec.GrpcCodec;
+import org.tenonframework.rpc.grpc.codec.GrpcEnvelope;
+import org.tenonframework.rpc.grpc.codec.GrpcProtocol;
+import org.tenonframework.rpc.grpc.config.GrpcConfiguration;
+import org.tenonframework.rpc.message.RpcRequest;
+import org.tenonframework.rpc.message.RpcResponse;
+import org.tenonframework.rpc.registry.ServiceInstance;
+import org.tenonframework.rpc.registry.ServiceRegistry;
+import org.tenonframework.rpc.transport.RpcTransport;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * gRPC implementation of {@link RpcTransport} using the generic Tenon JSON envelope protocol.
+ *
+ * <p>Propagated metadata is carried as gRPC {@link Metadata} headers and deadlines are enforced
+ * natively through {@link CallOptions#withDeadlineAfter(long, TimeUnit)}.</p>
+ *
+ * @author Tang
+ */
+public final class GrpcTransport implements RpcTransport {
+
+    private static final Log LOG = LogFactory.getLog(GrpcTransport.class);
+
+    private final GrpcConfiguration config;
+    private final GrpcCodec codec;
+    private final Map<String, ManagedChannel> channels = new ConcurrentHashMap<>();
+    private final AtomicInteger selector = new AtomicInteger();
+    private volatile ServiceRegistry registry;
+
+    /**
+     * Creates a transport with resolved gRPC settings.
+     * @param config the gRPC configuration
+     * @param codec the envelope codec
+     */
+    @Inject
+    public GrpcTransport(GrpcConfiguration config, GrpcCodec codec) {
+        this.config = config;
+        this.codec = codec;
+    }
+
+    /**
+     * Optional service registry used to resolve provider instances for outgoing calls.
+     * @param registry the registry, when a registry module is on the classpath
+     */
+    @Inject(optional = true)
+    public void setServiceRegistry(ServiceRegistry registry) {
+        this.registry = registry;
+    }
+
+    @Override
+    public String name() {
+        return "grpc";
+    }
+
+    @Override
+    public boolean supportsTimeout() {
+        return true;
+    }
+
+    @Override
+    public RpcResponse invoke(RpcRequest request) throws Exception {
+        if (!config.isEnabled()) {
+            throw new RpcException("DISABLED", "gRPC transport is disabled", false);
+        }
+        Metadata metadata = toMetadata(request.headers());
+        Channel intercepted = ClientInterceptors.intercept(channel(resolveTarget(request)),
+                MetadataUtils.newAttachHeadersInterceptor(metadata));
+        CallOptions options = CallOptions.DEFAULT.withDeadlineAfter(
+                request.timeoutMillis() > 0 ? request.timeoutMillis() : 3000,
+                TimeUnit.MILLISECONDS);
+        try {
+            byte[] responseBytes = ClientCalls.blockingUnaryCall(
+                    intercepted, GrpcProtocol.INVOKE, options, codec.encodeRequest(request));
+            GrpcEnvelope envelope = codec.decodeEnvelope(responseBytes);
+            if (envelope.getErrorCode() != null) {
+                return RpcResponse.failure(new RpcException(envelope.getErrorCode(),
+                        envelope.getErrorMessage(), envelope.isRetryable()));
+            }
+            return RpcResponse.ok(codec.decodeResult(envelope.getResultJson(), request.returnType()));
+        } catch (StatusRuntimeException e) {
+            Status.Code code = e.getStatus().getCode();
+            boolean retryable = code == Status.Code.UNAVAILABLE
+                    || code == Status.Code.DEADLINE_EXCEEDED
+                    || code == Status.Code.RESOURCE_EXHAUSTED;
+            throw new RpcException(code.name(), e.getStatus().getDescription(), retryable, e);
+        }
+    }
+
+    private String resolveTarget(RpcRequest request) {
+        ServiceRegistry current = registry;
+        if (current == null || !config.isDiscoveryEnabled()) {
+            return config.getClientTarget();
+        }
+        List<ServiceInstance> instances = current.discover(
+                request.service(), request.group(), request.version());
+        if (instances.isEmpty()) {
+            throw new RpcException("UNAVAILABLE",
+                    "No provider registered for " + request.service(), true);
+        }
+        int index = Math.floorMod(selector.getAndIncrement(), instances.size());
+        return instances.get(index).address();
+    }
+
+    /**
+     * Returns the lazily initialized channel for the configured static client target.
+     * @return the channel
+     */
+    public ManagedChannel channel() {
+        return channel(config.getClientTarget());
+    }
+
+    private ManagedChannel channel(String target) {
+        return channels.computeIfAbsent(target, this::createChannel);
+    }
+
+    private ManagedChannel createChannel(String target) {
+        ManagedChannelBuilder<?> builder = ManagedChannelBuilder.forTarget(target)
+                .maxInboundMessageSize(config.getMaxInboundMessageSize());
+        if (config.isUseTls()) {
+            builder.useTransportSecurity();
+        } else {
+            builder.usePlaintext();
+        }
+        LOG.info("Created gRPC channel targeting " + target);
+        return builder.build();
+    }
+
+    private static Metadata toMetadata(Map<String, String> headers) {
+        Metadata metadata = new Metadata();
+        if (headers == null) {
+            return metadata;
+        }
+        for (Map.Entry<String, String> entry : headers.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null) {
+                continue;
+            }
+            try {
+                Metadata.Key<String> key = Metadata.Key.of(entry.getKey(),
+                        Metadata.ASCII_STRING_MARSHALLER);
+                metadata.put(key, entry.getValue());
+            } catch (IllegalArgumentException e) {
+                LOG.warn("Skipping invalid gRPC metadata key: " + entry.getKey());
+            }
+        }
+        return metadata;
+    }
+
+    /**
+     * Shuts down the gRPC client channel on application shutdown.
+     */
+    @Destroy
+    public void close() {
+        for (ManagedChannel current : channels.values()) {
+            current.shutdown();
+            try {
+                if (!current.awaitTermination(config.getShutdownTimeoutSeconds(), TimeUnit.SECONDS)) {
+                    current.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                current.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
+        channels.clear();
+    }
+}
