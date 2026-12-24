@@ -165,6 +165,7 @@ function enSidebar(): DefaultTheme.Sidebar {
           { text: 'Validator', link: '/guide/extensions/validator' },
           { text: 'Static resources', link: '/guide/extensions/static' },
           { text: 'Shiro security', link: '/guide/extensions/shiro' },
+          { text: 'WebSocket', link: '/guide/extensions/websocket' },
         ],
       },
       {
@@ -240,6 +241,7 @@ function zhSidebar(): DefaultTheme.Sidebar {
           { text: '参数校验 Validator', link: '/zh/guide/extensions/validator' },
           { text: '静态资源', link: '/zh/guide/extensions/static' },
           { text: 'Shiro 安全', link: '/zh/guide/extensions/shiro' },
+          { text: 'WebSocket', link: '/zh/guide/extensions/websocket' },
         ],
       },
       {

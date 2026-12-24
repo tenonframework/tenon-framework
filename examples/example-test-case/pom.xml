@@ -52,5 +52,9 @@
             <groupId>org.tenonframework</groupId>
             <artifactId>tenon-web-security-shiro</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-web-websocket</artifactId>
+        </dependency>
     </dependencies>
 </project>

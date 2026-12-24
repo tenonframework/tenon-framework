@@ -108,6 +108,20 @@
 
 See [Data objects and paging](/guide/data/data-objects) for the full contract.
 
+## WebSocket
+
+| Type | API |
+| --- | --- |
+| `web.pipeline.ChannelPipelineCustomizer` | `customize(pipeline, businessPool)`, `order` |
+| `websocket.WebSocketHandler` | `getPath`, `matches`, `onOpen`, `onMessage`, `onClose`, `onError` |
+| `websocket.WebSocketSession` | `getId`, `getPath`, `getUri`, `getSubprotocol`, `getHeaders`, `getAttributes`, `send`, `ping`, `pong`, `close` |
+| `websocket.WebSocketMessage` | `of`, `getType`, `getText`, `getBytes`, `getStatusCode`, `getReason` |
+| `websocket.WebSocketSessionRegistry` | `register`, `unregister`, `find`, `sessions`, `broadcast`, `sendTo`, `closeAll` |
+| `websocket.WebSocketConfiguration` | `setPath`, `setSubprotocols`, `setMaxFrameSize`, `toProtocolConfig` |
+| `websocket.WebSocketPipelineCustomizer` | `customize`, `getConfiguration`, `getRegistry`, `getHandlers` |
+
+See [WebSocket](/guide/extensions/websocket) for the full contract.
+
 ## Testing
 
 | Type | API |

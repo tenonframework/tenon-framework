@@ -17,7 +17,7 @@ Tenon is a lightweight Java application framework built on **Guice 7**, **Netty 
 
 **Configuration** — single `config.yml` with `${xx}`, `${xx:default}` and nested placeholders; overrides from environment variables, CLI arguments, JVM properties and `@TenonTest(properties = ...)`.
 
-**Opt-in extensions** (registered through the `TenonModuleProvider` SPI) — CORS, i18n message bundles, Jakarta Bean Validation with localized messages, static resource mapping, Apache Shiro 3 authentication / YAML filter chains, MyBatis with HikariCP multi-datasource and annotation + XML mappers.
+**Opt-in extensions** (registered through the `TenonModuleProvider` SPI) — CORS, i18n message bundles, Jakarta Bean Validation with localized messages, static resource mapping, Apache Shiro 3 authentication / YAML filter chains, WebSocket endpoints with session broadcasting, MyBatis with HikariCP multi-datasource and annotation + XML mappers.
 
 **Data objects** — `tenon-data` provides immutable `PageRequest`, `Page<T>`, `QueryResult<T>`, `Sort`/`Order` and the stateless `Paging` algorithms; `tenon-data-mybatis` adds a `PageQuery` helper and whitelist-based `OrderBy` fragment generation.
 
@@ -101,11 +101,11 @@ curl http://localhost:8080/hello
 
 The response is the JSON string `"hello tenon"` — every return value other than `RawBody` / `StreamBody` is serialized as JSON.
 
-Runnable examples live in `examples/`: `example-mvc` (controller / service / interceptors), `example-data-mybatis` (multi-datasource), `example-test-case` (regression tests). Configuration keys, annotations and API details are in the [reference docs](docs/reference/config.md).
+Runnable examples live in `examples/`: `example-mvc` (controller / service / interceptors), `example-data-mybatis` (multi-datasource), `example-websocket` (WebSocket chat, echo and browser client), `example-test-case` (regression tests). Configuration keys, annotations and API details are in the [reference docs](docs/reference/config.md).
 
 ## Testing
 
-All regression tests are centralized in `examples/example-test-case`, using a shared `src/test/resources/config.yml` merged from both examples.
+All regression tests are centralized in `examples/example-test-case`, using a shared `src/test/resources/config.yml` merged from the example applications.
 
 ```bash
 mvn test                                  # full reactor
@@ -129,6 +129,7 @@ Modules are built in dependency order. `mvn package` also attaches a self-contai
 ```bash
 java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
 ```
 
 Documentation site (VitePress 1.6.4):

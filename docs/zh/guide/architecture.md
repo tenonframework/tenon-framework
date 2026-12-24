@@ -2,7 +2,7 @@
 
 ## 模块全景
 
-工程包含 18 个 Maven 模块：14 个框架模块（含 `tenon-app`）、3 个示例模块和 1 个根聚合 POM。
+工程包含 21 个 Maven 模块：16 个框架模块（含 `tenon-app`）、4 个示例模块和 1 个根聚合 POM。
 
 ### 框架模块
 
@@ -13,6 +13,7 @@
 | `tenon-ioc` | `org.tenonframework.ioc` | Guice 容器：类路径扫描、Bean 定义、作用域、生命周期、条件装配 |
 | `tenon-context` | `org.tenonframework.context` | `AppContext`、环境、事件、消息源、JNDI 模板 |
 | `tenon-aop` | `org.tenonframework.aop` | Guice 方法拦截：事务、日志、角色、自定义注解切面 |
+| `tenon-data` | `org.tenonframework.data` | 不可变分页 / 排序 / 查询结果对象（`PageRequest`、`Paging`、`Page<T>`、`QueryResult<T>`） |
 | `tenon-data-mybatis` | `org.tenonframework.data.mybatis` | HikariCP 数据源、`SqlSessionFactory`、Mapper Bean、事务管理 |
 | `tenon-web` | `org.tenonframework.web` | Netty 4 上的 JAX-RS 风格 MVC、Request/Response/Context、服务器 |
 | `tenon-web-cors` | `org.tenonframework.web.cors` | CORS 预检与响应头注入（前置 `RequestFilter`） |
@@ -20,6 +21,7 @@
 | `tenon-web-validator` | `org.tenonframework.web.validator` | JSR-303 控制器参数校验，消息接入 i18n |
 | `tenon-web-static` | `org.tenonframework.web.staticres` | classpath / 文件系统静态资源映射 |
 | `tenon-web-security-shiro` | `org.tenonframework.web.shiro` | Apache Shiro 3 认证授权与 YAML 过滤链 |
+| `tenon-web-websocket` | `org.tenonframework.web.websocket` | WebSocket 端点、会话、广播与管道定制 |
 | `tenon-test` | `org.tenonframework.test` | JUnit 5 / TestNG 集成、`@Stub`、HTTP 测试服务器 |
 | `tenon-app` | `org.tenonframework.app` | 启动门面：读取 `config.yml` 并启动服务器 |
 
@@ -29,6 +31,7 @@
 | --- | --- |
 | `example-mvc` | MVC 示例：Controller、Service、拦截器、上传、下载、自定义 AOP 注解 |
 | `example-data-mybatis` | MyBatis 示例：db1/db2 H2 + db3 MySQL，XML 与注解 SQL 混用 |
+| `example-websocket` | WebSocket 示例：聊天广播、`@Bean` 回显端点、浏览器客户端与 MVC 共存 |
 | `example-test-case` | 集中式回归测试，共享一份 `config.yml` |
 
 ## 依赖方向
@@ -43,7 +46,8 @@ tenon-core
                     │                 ├── tenon-web-i18n
                     │                 ├── tenon-web-static
                     │                 ├── tenon-web-validator (依赖 i18n)
-                    │                 └── tenon-web-security-shiro
+                    │                 ├── tenon-web-security-shiro
+                    │                 └── tenon-web-websocket
                     │
               tenon-app (依赖 web + 其他框架模块)
                     │
@@ -52,7 +56,7 @@ tenon-core
               examples/*
 ```
 
-`tenon-data-mybatis` 依赖 `tenon-aop`（事务管理）与 `tenon-core`。可选集成模块（AOP、MyBatis、CORS、i18n、Validator、Static、Shiro）都通过 `TenonModuleProvider` SPI 自注册，详见 [扩展机制总览](/zh/guide/extensions/)。
+`tenon-data-mybatis` 依赖 `tenon-aop`（事务管理）与 `tenon-core`。可选集成模块（AOP、MyBatis、CORS、i18n、Validator、Static、Shiro、WebSocket）都通过 `TenonModuleProvider` SPI 自注册，详见 [扩展机制总览](/zh/guide/extensions/)。
 
 ::: tip POM 优化
 `tenon-web` 已传递依赖 `core` 与 `ioc`，扩展模块 POM 不应再重复声明这两个依赖。

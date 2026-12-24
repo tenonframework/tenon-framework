@@ -2,7 +2,7 @@
 
 ## Module overview
 
-The project contains 18 Maven modules: 14 framework modules (including `tenon-app`), 3 example modules and 1 root aggregator POM.
+The project contains 21 Maven modules: 16 framework modules (including `tenon-app`), 4 example modules and 1 root aggregator POM.
 
 ### Framework modules
 
@@ -13,6 +13,7 @@ The project contains 18 Maven modules: 14 framework modules (including `tenon-ap
 | `tenon-ioc` | `org.tenonframework.ioc` | Guice container: classpath scanning, bean definitions, scopes, lifecycle, conditional wiring |
 | `tenon-context` | `org.tenonframework.context` | `AppContext`, environment, events, message source, JNDI template |
 | `tenon-aop` | `org.tenonframework.aop` | Guice method interception: transactions, logging, roles, custom annotation aspects |
+| `tenon-data` | `org.tenonframework.data` | Immutable paging / sorting / query result objects (`PageRequest`, `Paging`, `Page<T>`, `QueryResult<T>`) |
 | `tenon-data-mybatis` | `org.tenonframework.data.mybatis` | HikariCP datasources, `SqlSessionFactory`, mapper beans, transaction management |
 | `tenon-web` | `org.tenonframework.web` | JAX-RS style MVC on Netty 4, Request/Response/Context, server |
 | `tenon-web-cors` | `org.tenonframework.web.cors` | CORS preflight and response header injection (leading `RequestFilter`) |
@@ -20,6 +21,7 @@ The project contains 18 Maven modules: 14 framework modules (including `tenon-ap
 | `tenon-web-validator` | `org.tenonframework.web.validator` | JSR-303 controller argument validation with i18n messages |
 | `tenon-web-static` | `org.tenonframework.web.staticres` | Classpath / filesystem static resource mapping |
 | `tenon-web-security-shiro` | `org.tenonframework.web.shiro` | Apache Shiro 3 authentication / authorization with YAML filter chains |
+| `tenon-web-websocket` | `org.tenonframework.web.websocket` | WebSocket endpoints, sessions, broadcasting and pipeline customization |
 | `tenon-test` | `org.tenonframework.test` | JUnit 5 / TestNG integration, `@Stub`, HTTP test server |
 | `tenon-app` | `org.tenonframework.app` | Bootstrap facade: read `config.yml` and start the server |
 
@@ -29,6 +31,7 @@ The project contains 18 Maven modules: 14 framework modules (including `tenon-ap
 | --- | --- |
 | `example-mvc` | MVC example: controllers, services, interceptors, upload, download, custom AOP annotation |
 | `example-data-mybatis` | MyBatis example: db1/db2 H2 + db3 MySQL, XML and annotation SQL mixed |
+| `example-websocket` | WebSocket example: chat broadcast, `@Bean` echo endpoint, browser client and MVC coexistence |
 | `example-test-case` | Centralized regression tests sharing one `config.yml` |
 
 ## Dependency direction
@@ -43,7 +46,8 @@ tenon-core
                     │                 ├── tenon-web-i18n
                     │                 ├── tenon-web-static
                     │                 ├── tenon-web-validator (depends on i18n)
-                    │                 └── tenon-web-security-shiro
+                    │                 ├── tenon-web-security-shiro
+                    │                 └── tenon-web-websocket
                     │
               tenon-app (depends on web + other framework modules)
                     │
@@ -52,7 +56,7 @@ tenon-core
               examples/*
 ```
 
-`tenon-data-mybatis` depends on `tenon-aop` (transaction management) and `tenon-core`. All optional integration modules (AOP, MyBatis, CORS, i18n, Validator, Static, Shiro) self-register through the `TenonModuleProvider` SPI — see [Extension overview](/guide/extensions/).
+`tenon-data-mybatis` depends on `tenon-aop` (transaction management) and `tenon-core`. All optional integration modules (AOP, MyBatis, CORS, i18n, Validator, Static, Shiro, WebSocket) self-register through the `TenonModuleProvider` SPI — see [Extension overview](/guide/extensions/).
 
 ::: tip POM hygiene
 `tenon-web` already brings in `core` and `ioc` transitively, so extension module POMs must not declare those two again.

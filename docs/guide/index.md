@@ -46,5 +46,5 @@ The key difference: `RequestFilter` runs on the **event loop**, **before** route
 ## Next steps
 
 - [Quick start](/guide/getting-started): build the first runnable application
-- [Architecture](/guide/architecture): responsibilities and dependency direction of the 18 Maven modules
+- [Architecture](/guide/architecture): responsibilities and dependency direction of the 21 Maven modules
 - [Configuration](/guide/configuration): get `config.yml` right

@@ -25,6 +25,7 @@ public interface TenonModuleProvider {
 | 52 | `tenon-web-validator` | `ValidatorConfiguration`, `Jsr303ArgumentValidator` |
 | 53 | `tenon-web-static` | `StaticConfiguration`, `StaticResourceFilter` |
 | 54 | `tenon-web-security-shiro` | `ShiroConfiguration`, `SecurityManager`, `ShiroInterceptor` |
+| 55 | `tenon-web-websocket` | `WebSocketSessionRegistry`, `WebSocketPipelineCustomizer` |
 | 100 | `tenon-data-mybatis` | Datasources, mapper beans, transaction manager |
 
 ## Unified configuration precedence
@@ -42,6 +43,7 @@ Every extension module follows the same convention:
 | Validator | `web.validator` | `ValidatorConfiguration` |
 | Static | `web.static` | `StaticConfiguration` |
 | Shiro | `web.security.shiro` / `web.shiro` | `ShiroConfiguration` |
+| WebSocket | `web.websocket` | `WebSocketConfiguration` |
 
 ```java
 @Config
@@ -65,6 +67,7 @@ With no `filter-chains` configured, the Shiro interceptor is a no-op, so merely 
 | --- | --- | --- |
 | `RequestFilter` (event loop, before routing) | CORS, i18n, static resources | Can handle requests with no route (e.g. OPTIONS preflight) |
 | `Interceptor` (business thread, after routing) | Shiro | Can access `Route` and use the thread-bound `Subject` |
+| `ChannelPipelineCustomizer` (channel initialization) | WebSocket | Inserts protocol handlers before `HttpHandler` |
 
 Custom extensions can also implement `RequestFilter` / `Interceptor` directly and mark them `@Component`; see [Filters, interceptors and path matching](/guide/web/filter-interceptor).
 
@@ -75,4 +78,5 @@ Custom extensions can also implement `RequestFilter` / `Interceptor` directly an
 - [Validator](/guide/extensions/validator)
 - [Static resources](/guide/extensions/static)
 - [Shiro security](/guide/extensions/shiro)
+- [WebSocket](/guide/extensions/websocket)
 - [MyBatis multi-datasource](/guide/data/mybatis) (also SPI-wired)

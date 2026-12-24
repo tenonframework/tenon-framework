@@ -104,6 +104,22 @@ All configuration lives in `config.yml` at the classpath root. String values sup
 | `roles` | empty | Role → permission mapping |
 | `filter-chains` | empty | Ant path → `anon,authc,user,guest,logout,roles[],perms[]` |
 
+## web.websocket
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Switch |
+| `path` | `/ws` | Handshake path |
+| `subprotocols` | empty | Advertised subprotocols |
+| `max-frame-size` | `65536` | Maximum frame payload in bytes |
+| `handshake-timeout-millis` | `10000` | Handshake timeout |
+| `idle-timeout-seconds` | `0` | Read-idle timeout; 0 disables |
+| `allowed-origins` | empty (any) | Origin whitelist |
+| `check-starts-with` | `false` | Prefix-match handshake path |
+| `drop-pong-frames` | `true` | Let Netty consume pong frames |
+| `handle-close-frames` | `false` | Let Netty consume close frames |
+| `dispatch-to-business-pool` | `true` | Run endpoint callbacks on the business executor |
+
 ## logging
 
 | Key | Default | Description |

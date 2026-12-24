@@ -162,4 +162,4 @@ java -Dapp.port=9090 -jar app.jar
 
 - [Configuration](/guide/configuration): placeholders, override order, all config sections
 - [MVC and routing](/guide/web/mvc): argument binding, return values, path matching
-- [Example projects](/guide/examples): start from example-mvc / example-data-mybatis
+- [Example projects](/guide/examples): start from example-mvc / example-data-mybatis / example-websocket

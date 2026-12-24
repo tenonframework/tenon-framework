@@ -17,7 +17,7 @@ Tenon 是基于 **Guice 7**、**Netty 4** 与 **Jakarta RESTful Web Services 4.0
 
 **配置体系** — 单一 `config.yml`，支持 `${xx}`、`${xx:default}` 与嵌套占位符；支持环境变量、命令行参数、JVM 系统属性及 `@TenonTest(properties = ...)` 覆盖。
 
-**按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存）。
+**按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、WebSocket 端点与会话广播、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存）。
 
 **数据对象** — `tenon-data` 提供不可变的 `PageRequest`、`Page<T>`、`QueryResult<T>`、`Sort` / `Order` 与无状态的 `Paging` 算法；`tenon-data-mybatis` 另提供 `PageQuery` 分页助手与基于白名单的 `OrderBy` 片段生成。
 
@@ -101,11 +101,11 @@ curl http://localhost:8080/hello
 
 响应为 JSON 字符串 `"hello tenon"` —— 除 `RawBody` / `StreamBody` 外，返回值统一按 JSON 序列化。
 
-可运行示例位于 `examples/`：`example-mvc`（Controller / Service / 拦截器）、`example-data-mybatis`（多数据源）、`example-test-case`（集中回归测试）。配置项、注解与 API 明细见[参考手册](docs/zh/reference/config.md)。
+可运行示例位于 `examples/`：`example-mvc`（Controller / Service / 拦截器）、`example-data-mybatis`（多数据源）、`example-websocket`（WebSocket 聊天、回显与浏览器客户端）、`example-test-case`（集中回归测试）。配置项、注解与 API 明细见[参考手册](docs/zh/reference/config.md)。
 
 ## 测试
 
-所有回归测试集中在 `examples/example-test-case`，使用共享的 `src/test/resources/config.yml` 合并两个示例应用的配置。
+所有回归测试集中在 `examples/example-test-case`，使用共享的 `src/test/resources/config.yml` 合并各示例应用的配置。
 
 ```bash
 mvn test                                  # 全 Reactor
@@ -129,6 +129,7 @@ mvn clean install
 ```bash
 java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
 ```
 
 文档站（VitePress 1.6.4）：

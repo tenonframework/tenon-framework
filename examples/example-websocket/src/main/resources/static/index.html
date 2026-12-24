@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tenon WebSocket Example</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { max-width: 780px; margin: 40px auto; padding: 0 16px; line-height: 1.5; }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    p.hint { color: #888; font-size: 13px; margin-top: 0; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0; }
+    select, input, button { font: inherit; padding: 7px 10px; border: 1px solid #aaa; border-radius: 6px; }
+    input { flex: 1; min-width: 180px; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    #status { font-size: 13px; font-weight: 600; }
+    #status.on { color: #1a9c50; }
+    #status.off { color: #c0392b; }
+    #log { height: 320px; overflow-y: auto; border: 1px solid #ccc; border-radius: 6px;
+           padding: 10px; background: rgba(127,127,127,.06); font: 13px/1.6 ui-monospace, monospace; }
+    #log div { white-space: pre-wrap; word-break: break-word; }
+    #log .sys { color: #888; }
+    #log .in { color: #1a7fd4; }
+    code { background: rgba(127,127,127,.15); padding: 1px 4px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Tenon WebSocket Example</h1>
+  <p class="hint">Served by <code>tenon-web-static</code> from <code>classpath:/static/**</code>.
+     WebSocket upgrades and MVC routes share the same Netty port.</p>
+
+  <div class="bar">
+    <select id="endpoint">
+      <option value="/ws/chat">/ws/chat &mdash; chat + broadcast</option>
+      <option value="/ws/echo">/ws/echo &mdash; frame echo</option>
+    </select>
+    <button id="connect">Connect</button>
+    <button id="disconnect" disabled>Disconnect</button>
+    <span id="status" class="off">Disconnected</span>
+  </div>
+
+  <div class="bar">
+    <input id="message" placeholder="Type a message and press Enter" disabled>
+    <button id="send" disabled>Send</button>
+  </div>
+
+  <div id="log"></div>
+  <p class="hint">Chat commands: <code>/name Alice</code> sets a nickname, <code>/count</code> asks for the
+     online count. Open two tabs on <code>/ws/chat</code> to see broadcasting.
+     HTTP check: <code>curl http://localhost:8080/api/status</code>.</p>
+
+  <script>
+    const log = document.getElementById('log');
+    const status = document.getElementById('status');
+    const endpoint = document.getElementById('endpoint');
+    const message = document.getElementById('message');
+    const connectBtn = document.getElementById('connect');
+    const disconnectBtn = document.getElementById('disconnect');
+    const sendBtn = document.getElementById('send');
+    let socket = null;
+
+    function append(text, cls) {
+      const line = document.createElement('div');
+      line.className = cls || '';
+      line.textContent = text;
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function setConnected(connected) {
+      connectBtn.disabled = connected;
+      disconnectBtn.disabled = !connected;
+      message.disabled = !connected;
+      sendBtn.disabled = !connected;
+      endpoint.disabled = connected;
+      status.textContent = connected ? 'Connected (' + socket.protocol + ')' : 'Disconnected';
+      status.className = connected ? 'on' : 'off';
+    }
+
+    connectBtn.onclick = function () {
+      const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + endpoint.value;
+      append('Connecting to ' + url + ' with subprotocol "chat" ...', 'sys');
+      // "chat" is advertised by web.websocket.subprotocols in config.yml.
+      socket = new WebSocket(url, 'chat');
+      socket.onopen = function () { append('Opened', 'sys'); setConnected(true); };
+      socket.onmessage = function (event) { append('< ' + event.data, 'in'); };
+      socket.onerror = function () { append('WebSocket error', 'sys'); };
+      socket.onclose = function (event) {
+        append('Closed: ' + event.code + ' ' + event.reason, 'sys');
+        setConnected(false);
+        socket = null;
+      };
+    };
+
+    disconnectBtn.onclick = function () {
+      if (socket) { socket.close(1000, 'browser disconnect'); }
+    };
+
+    function send() {
+      const text = message.value;
+      if (!text || !socket || socket.readyState !== WebSocket.OPEN) { return; }
+      socket.send(text);
+      append('> ' + text);
+      message.value = '';
+    }
+
+    sendBtn.onclick = send;
+    message.onkeydown = function (event) { if (event.key === 'Enter') { send(); } };
+  </script>
+</body>
+</html>

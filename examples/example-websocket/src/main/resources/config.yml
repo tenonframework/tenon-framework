@@ -1,0 +1,40 @@
+app:
+  name: example-websocket
+  port: 8080
+
+web:
+  # Serves the browser client in src/main/resources/static/index.html.
+  static:
+    enabled: true
+    path-pattern: /**
+    cache-seconds: 0
+    locations:
+      - classpath:/static/**
+  websocket:
+    enabled: true
+    # check-starts-with lets /ws/chat and /ws/echo share this handshake prefix.
+    path: /ws
+    subprotocols: [chat]
+    max-frame-size: 65536
+    handshake-timeout-millis: 10000
+    idle-timeout-seconds: 0
+    allowed-origins: []
+    check-starts-with: true
+    drop-pong-frames: true
+    # Keep false so close frames reach endpoints and onClose receives the real status.
+    handle-close-frames: false
+    dispatch-to-business-pool: true
+
+logging:
+  logger:
+    "root":
+      console:
+        enable: true
+        level: INFO
+      file:
+        enable: false
+        name: "logs/${app.name}"
+        level: INFO
+        extension: ".log"
+    "io.netty":
+      level: WARN

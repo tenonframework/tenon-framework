@@ -104,6 +104,22 @@
 | `roles` | 空 | 角色 → 权限映射 |
 | `filter-chains` | 空 | Ant 路径 → `anon,authc,user,guest,logout,roles[],perms[]` |
 
+## web.websocket
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 开关 |
+| `path` | `/ws` | 握手路径 |
+| `subprotocols` | 空 | 声明的子协议 |
+| `max-frame-size` | `65536` | 单帧最大载荷字节数 |
+| `handshake-timeout-millis` | `10000` | 握手超时（毫秒） |
+| `idle-timeout-seconds` | `0` | 读空闲超时（秒）；0 关闭检测 |
+| `allowed-origins` | 空（任意） | Origin 白名单 |
+| `check-starts-with` | `false` | 握手路径按前缀匹配 |
+| `drop-pong-frames` | `true` | 由 Netty 消费 pong 帧 |
+| `handle-close-frames` | `false` | 由 Netty 消费 close 帧 |
+| `dispatch-to-business-pool` | `true` | 端点回调运行在业务线程池 |
+
 ## logging
 
 | 键 | 默认值 | 说明 |

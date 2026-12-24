@@ -75,7 +75,7 @@ class UserHttpTest {
 
 ## 共享配置
 
-`examples/example-test-case/src/test/resources/config.yml` 合并了两个示例应用的全部配置节（CORS、i18n、Validator、Static、Shiro、MyBatis 3 个数据源……），是所有回归测试的基线。`ClassPathScanner` 同时支持目录与 jar 资源，`mvn test` 与 `mvn -pl examples/example-test-case test` 都能跑。
+`examples/example-test-case/src/test/resources/config.yml` 合并了各示例应用的全部配置节（CORS、i18n、Validator、Static、Shiro、WebSocket、MyBatis 3 个数据源……），是所有回归测试的基线。`ClassPathScanner` 同时支持目录与 jar 资源，`mvn test` 与 `mvn -pl examples/example-test-case test` 都能跑。
 
 ```bash
 mvn test

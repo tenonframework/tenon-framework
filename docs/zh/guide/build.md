@@ -39,6 +39,7 @@ JAVA_HOME=/path/to/jdk25 mvn clean package
 ```bash
 java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
 ```
 
 Shade 会合并 `META-INF/services` 描述符，因此 Guice AOP 与 MyBatis 的 `TenonModuleProvider` 在 fat jar 里仍然生效。服务器绑定 `config.yml` 中的 `app.port`。

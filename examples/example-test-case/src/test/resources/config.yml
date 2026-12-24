@@ -72,6 +72,18 @@ web:
     cache-seconds: 60
     locations:
       - classpath:/static/**
+  websocket:
+    enabled: true
+    path: /ws
+    subprotocols: [chat]
+    max-frame-size: 65536
+    handshake-timeout-millis: 10000
+    idle-timeout-seconds: 0
+    allowed-origins: []
+    check-starts-with: true
+    drop-pong-frames: true
+    handle-close-frames: false
+    dispatch-to-business-pool: true
   security:
     shiro:
       enabled: true

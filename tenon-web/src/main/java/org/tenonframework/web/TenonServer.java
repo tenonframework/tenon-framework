@@ -21,6 +21,7 @@ import org.tenonframework.web.config.ShutdownConfig;
 import org.tenonframework.web.config.WebConfig;
 import org.tenonframework.web.filter.RequestFilter;
 import org.tenonframework.web.intercept.Interceptor;
+import org.tenonframework.web.pipeline.ChannelPipelineCustomizer;
 import org.tenonframework.web.validation.ArgumentValidator;
 import org.tenonframework.web.validation.CompositeArgumentValidator;
 import org.tenonframework.web.route.ResourceScanner;
@@ -296,6 +297,9 @@ public final class TenonServer {
         List<ArgumentValidator> validators = appContext.getBeansOfType(ArgumentValidator.class);
         ArgumentValidator argumentValidator = validators.isEmpty()
                 ? null : new CompositeArgumentValidator(validators);
+        List<ChannelPipelineCustomizer> pipelineCustomizers =
+                appContext.getBeansOfType(ChannelPipelineCustomizer.class);
+        pipelineCustomizers.sort(Comparator.comparingInt(ChannelPipelineCustomizer::order));
         ExecutorService pool = createBusinessPool();
         Semaphore concurrencyLimiter = virtualThreads ? new Semaphore(bizThreads, true) : null;
         int maxRequestSize = (int) Math.min(multipartConfig.getMaxRequestSize(), Integer.MAX_VALUE);
@@ -325,7 +329,13 @@ public final class TenonServer {
                             ch.pipeline()
                                     .addLast(new HttpServerCodec())
                                     .addLast(new HttpObjectAggregator(maxRequestSize))
-                                    .addLast(new ChunkedWriteHandler())
+                                    .addLast(new ChunkedWriteHandler());
+                            // Protocol upgrades (WebSocket, ...) install their handlers here so
+                            // that non-upgrade HTTP requests still fall through to the MVC handler.
+                            for (ChannelPipelineCustomizer customizer : pipelineCustomizers) {
+                                customizer.customize(ch.pipeline(), pool);
+                            }
+                            ch.pipeline()
                                     .addLast(new HttpHandler(routes, pool, interceptors,
                                             multipartConfig, concurrencyLimiter,
                                             serializationConfig, accepting, requestFilters,

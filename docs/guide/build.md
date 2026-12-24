@@ -39,6 +39,7 @@ JAVA_HOME=/path/to/jdk25 mvn clean package
 ```bash
 java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
 ```
 
 Shade merges `META-INF/services` descriptors, so Guice AOP and the MyBatis `TenonModuleProvider` still work inside the fat jar. The server binds `app.port` from `config.yml`.

@@ -75,7 +75,7 @@ class UserHttpTest {
 
 ## Shared configuration
 
-`examples/example-test-case/src/test/resources/config.yml` merges all config sections of the two example applications (CORS, i18n, Validator, Static, Shiro, 3 MyBatis datasources …) and is the baseline for all regression tests. `ClassPathScanner` handles both directories and jar resources, so both `mvn test` and `mvn -pl examples/example-test-case test` work.
+`examples/example-test-case/src/test/resources/config.yml` merges all config sections of the example applications (CORS, i18n, Validator, Static, Shiro, WebSocket, 3 MyBatis datasources …) and is the baseline for all regression tests. `ClassPathScanner` handles both directories and jar resources, so both `mvn test` and `mvn -pl examples/example-test-case test` work.
 
 ```bash
 mvn test

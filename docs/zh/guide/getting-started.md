@@ -162,4 +162,4 @@ java -Dapp.port=9090 -jar app.jar
 
 - [配置体系](/zh/guide/configuration)：占位符、覆盖顺序、全部配置节
 - [MVC 与路由](/zh/guide/web/mvc)：参数绑定、返回值、路径匹配
-- [示例工程导览](/zh/guide/examples)：直接照着 example-mvc / example-data-mybatis 改
+- [示例工程导览](/zh/guide/examples)：直接照着 example-mvc / example-data-mybatis / example-websocket 改
