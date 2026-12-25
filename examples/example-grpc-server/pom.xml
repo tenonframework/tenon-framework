@@ -5,9 +5,9 @@
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>org.tenonframework</groupId>
-        <artifactId>tenon-parent</artifactId>
+        <artifactId>tenon-examples</artifactId>
         <version>1.0.0-SNAPSHOT</version>
-        <relativePath>../../pom.xml</relativePath>
+        <relativePath>../pom.xml</relativePath>
     </parent>
     <artifactId>example-grpc-server</artifactId>
     <name>Tenon Example gRPC Server</name>

@@ -14,7 +14,7 @@ export JAVA_HOME=/path/to/jdk17
 mvn clean install
 ```
 
-模块由 Maven reactor 按依赖顺序自动构建。
+模块由 Maven reactor 按依赖顺序自动构建。`examples/` 下的示例会随 reactor 一起编译和测试，但 `tenon-examples` 统一跳过了 `install`、`deploy`、GPG 签名、sources/javadoc jar 与 Central 发布，因此仅框架模块会被安装或发布。
 
 ## 常用命令
 

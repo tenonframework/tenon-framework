@@ -14,7 +14,7 @@ export JAVA_HOME=/path/to/jdk17
 mvn clean install
 ```
 
-The Maven reactor builds modules in dependency order.
+The Maven reactor builds modules in dependency order. Modules under `examples/` are compiled and tested with the reactor, but `tenon-examples` inherits skip flags for `install`, `deploy`, GPG signing, sources/javadoc jars and Central publishing, so only framework artifacts are installed or published.
 
 ## Common commands
 
