@@ -14,7 +14,7 @@ import org.tenonframework.web.TenonServer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Verifies that {@code @Destroy} lifecycle callbacks actually fire for both component beans and
+ * Verifies that {@code @PreDestroy} lifecycle callbacks actually fire for both component beans and
  * {@code @Bean} factory-produced objects, that destroy registries are isolated per injector,
  * and that server shutdown closes the container.
  *
@@ -45,12 +45,12 @@ class DestroyLifecycleTest {
         GuiceBeanFactory factory = newFactory();
 
         LifecycleProbe probe = factory.getBean(LifecycleProbe.class);
-        assertEquals(1, LifecycleProbe.INIT_COUNT.get(), "@Init should fire on instantiation");
-        assertEquals(0, LifecycleProbe.DESTROY_COUNT.get(), "@Destroy must not fire before close");
+        assertEquals(1, LifecycleProbe.INIT_COUNT.get(), "@PostConstruct should fire on instantiation");
+        assertEquals(0, LifecycleProbe.DESTROY_COUNT.get(), "@PreDestroy must not fire before close");
 
         factory.close();
         assertEquals(1, LifecycleProbe.DESTROY_COUNT.get(),
-                "@Destroy should fire when beanFactory.close() is called");
+                "@PreDestroy should fire when beanFactory.close() is called");
     }
 
     @Test
@@ -59,7 +59,7 @@ class DestroyLifecycleTest {
         factory.getBean(LifecycleProbe.class);
 
         assertEquals(0, LifecycleProbe.DESTROY_COUNT.get(),
-                "@Destroy must not fire while the container is still running");
+                "@PreDestroy must not fire while the container is still running");
     }
 
     @Test
@@ -67,12 +67,12 @@ class DestroyLifecycleTest {
         GuiceBeanFactory factory = newFactory();
 
         factory.getBean(LifecycleBeanProbe.class);
-        assertEquals(1, LifecycleBeanProbe.INIT_COUNT.get(), "@Init should fire on instantiation");
+        assertEquals(1, LifecycleBeanProbe.INIT_COUNT.get(), "@PostConstruct should fire on instantiation");
         assertEquals(0, LifecycleBeanProbe.DESTROY_COUNT.get());
 
         factory.close();
         assertEquals(1, LifecycleBeanProbe.DESTROY_COUNT.get(),
-                "@Destroy on a @Bean-produced object should fire on close");
+                "@PreDestroy on a @Bean-produced object should fire on close");
     }
 
     @Test
@@ -85,11 +85,11 @@ class DestroyLifecycleTest {
 
         first.close();
         assertEquals(1, LifecycleProbe.DESTROY_COUNT.get(),
-                "closing one container must not trigger the other container's @Destroy");
+                "closing one container must not trigger the other container's @PreDestroy");
 
         second.close();
         assertEquals(2, LifecycleProbe.DESTROY_COUNT.get(),
-                "closing the second container triggers its own @Destroy");
+                "closing the second container triggers its own @PreDestroy");
     }
 
     @Test
@@ -100,7 +100,7 @@ class DestroyLifecycleTest {
         factory.close();
         factory.close();
         assertEquals(1, LifecycleProbe.DESTROY_COUNT.get(),
-                "@Destroy must fire only once even when the container is closed twice");
+                "@PreDestroy must fire only once even when the container is closed twice");
     }
 
     @Test
@@ -109,16 +109,16 @@ class DestroyLifecycleTest {
         DefaultAppContext context = new DefaultAppContext(
                 new GuiceBeanFactory(injector), new StandardEnvironment(),
                 new ApplicationEventMulticaster(), null);
-        // Instantiate the bean so @Destroy is registered in this injector's registry.
+        // Instantiate the bean so @PreDestroy is registered in this injector's registry.
         injector.getInstance(LifecycleProbe.class);
 
         TenonServer server = new TenonServer(0, context);
         server.stop();
         assertEquals(1, LifecycleProbe.DESTROY_COUNT.get(),
-                "TenonServer.stop() must close the app context and fire @Destroy");
+                "TenonServer.stop() must close the app context and fire @PreDestroy");
 
         server.stop();
         assertEquals(1, LifecycleProbe.DESTROY_COUNT.get(),
-                "repeated stop() must not fire @Destroy twice");
+                "repeated stop() must not fire @PreDestroy twice");
     }
 }

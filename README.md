@@ -13,7 +13,7 @@ Tenon is a lightweight Java application framework built on **Guice 7**, **Netty 
 
 **Web layer** — Netty 4 pipeline with an isolated business pool (virtual threads optional), JAX-RS 4.0 annotated routing and argument binding, `Request` / `Response` / `Context`, filter and interceptor chains with `PathMatcher` path rules, multipart upload, `RawBody` / `StreamBody` downloads with RFC 5987 file names, configurable Jackson serialization, graceful shutdown.
 
-**IOC / AOP** — Guice 7 + JSR-330, classpath scanning, `@Bean` factory methods, four conditional wiring strategies (`@ConditionalOnProperty`, `@ConditionalOnBean`, `@ConditionalOnMissingBean`, `@ConditionalOnExpression`), `@Value` / `@Init` / `@Destroy`, method-interceptor AOP without a javaagent, `@Transactional` and `@RequiresRole`.
+**IOC / AOP** — Guice 7 + JSR-330, classpath scanning, `@Bean` factory methods, four conditional wiring strategies (`@ConditionalOnProperty`, `@ConditionalOnBean`, `@ConditionalOnMissingBean`, `@ConditionalOnExpression`), `@Value` / `@PostConstruct` / `@PreDestroy`, method-interceptor AOP without a javaagent, `@Transactional` and `@RequiresRole`.
 
 **Configuration** — `config.yml` deep-merged with `config-<app.env>.yml` (missing profile fails startup), external `-Dconfig.path` / `--config.path`, `${xx}`, `${xx:default}` and nested placeholders; overrides from environment variables, CLI arguments, JVM properties and `@TenonTest(properties = ...)`.
 

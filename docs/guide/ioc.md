@@ -5,7 +5,7 @@ Tenon's container is based on **Guice 7** and JSR-330. Core types live in `org.t
 - `ClassPathScanner`: scans class resources in directories and jars
 - `TenonModule`: binds scan results into Guice
 - `BeanFactory` / `GuiceBeanFactory`: read-only bean lookup
-- `TenonTypeListener`: `@Init` / `@Destroy` lifecycle
+- `TenonTypeListener`: `@PostConstruct` / `@PreDestroy` lifecycle
 - `ConditionEvaluator` + `BeanRegistry`: conditional wiring
 
 ## Component markers
@@ -17,8 +17,8 @@ Tenon's container is based on **Guice 7** and JSR-330. Core types live in `org.t
 | `@Config` | Class | Configuration class whose `@Bean` methods are scanned |
 | `@Bean("name")` | Method | Factory method creating a singleton; `value` also registers a named alias |
 | `@Value("${key}")` | Field / parameter / method | Inject a resolved config value |
-| `@Init` | No-arg method | Run after instantiation |
-| `@Destroy` | No-arg method | Run when the container closes |
+| `@PostConstruct` | No-arg method | Run after instantiation |
+| `@PreDestroy` | No-arg method | Run when the container closes |
 | `@RequestScope` | Class / method | Request scope |
 | `@Inject` (JSR-330) | Field / constructor / method | Guice injection point |
 
@@ -28,10 +28,10 @@ public class UserService {
     @Value("${app.name}")
     private String appName;
 
-    @Init
+    @PostConstruct
     public void init() { /* after instantiation */ }
 
-    @Destroy
+    @PreDestroy
     public void destroy() { /* on container close */ }
 }
 ```
@@ -62,7 +62,7 @@ Rules:
 - The returned object is registered as a singleton; `@Bean("clock")` also registers a named alias usable via `getBean("clock")`.
 - Parameters are injected by Guice first; parameters with `@Value` are resolved from configuration.
 - Factory methods are scanned in **stable alphabetical order**, so conditions depending on "previously registered beans" are predictable.
-- `@Init` / `@Destroy` also apply to `@Bean` return values; the destruction registry is isolated per application context.
+- `@PostConstruct` / `@PreDestroy` also apply to `@Bean` return values; the destruction registry is isolated per application context.
 
 ## Conditional wiring
 
@@ -116,16 +116,16 @@ Evaluated with **Aviator** at context creation, supporting:
 
 ```text
 Scan components → evaluate conditions → Guice bindings → refresh()
-   → instantiate → TenonTypeListener fires @Init
+   → instantiate → TenonTypeListener fires @PostConstruct
    → application runs
-   → TenonServer.stop() → close() → @Destroy (idempotent)
+   → TenonServer.stop() → close() → @PreDestroy (idempotent)
 ```
 
 | Point | Detail |
 | --- | --- |
-| `@Init` / `@Destroy` methods must be no-arg | Methods with parameters are ignored or cause an error |
+| `@PostConstruct` / `@PreDestroy` methods must be no-arg | Methods with parameters are ignored or cause an error |
 | Closing is idempotent | Multiple `close()` calls fire destruction only once |
-| Shutdown order | Stop the server and drain requests first, then close the context, so services are still usable in `@Destroy` |
+| Shutdown order | Stop the server and drain requests first, then close the context, so services are still usable in `@PreDestroy` |
 | Business code must not call `close()` | `AppContext` / `BeanFactory` are read-only interfaces with no lifecycle methods |
 
 ## Request scope
@@ -174,7 +174,7 @@ public class MyModuleProvider implements TenonModuleProvider {
 | `@Inject` field is null | Class is not a Guice-managed bean, or the instance was created with `new` |
 | AOP / transaction does not apply on self-invocation | Guice method interception only applies to calls through the proxy, see [AOP](/guide/aop) |
 | Conditional results are unstable | Depends on beans outside the scan order; factory methods are already stably ordered |
-| `@Destroy` never fires | Direct `System.exit` or kill -9, bypassing the shutdown hook / `TenonServer.stop()` |
+| `@PreDestroy` never fires | Direct `System.exit` or kill -9, bypassing the shutdown hook / `TenonServer.stop()` |
 
 ## Next steps
 

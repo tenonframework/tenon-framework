@@ -157,6 +157,18 @@ rpc:
 
 完整可运行示例见 `examples/example-grpc-api`（共享契约）、`examples/example-grpc-server` 与 `examples/example-grpc-client`（各含中英文 README）。
 
+## Protobuf（.proto）服务
+
+除 JSON 信封协议外，`tenon-rpc-grpc` 也支持标准 protobuf 生成的 gRPC 服务，两者共用同一个内置服务器、端口、业务执行器、压缩、注册中心与停机生命周期：
+
+1. 使用 `protobuf-maven-plugin` 编译 `.proto` 文件（见 `examples/example-proto-api/pom.xml`），`protoc` 3.25.9 与 `protoc-gen-grpc-java` 1.86.0 与框架依赖版本对齐。
+2. 在生成的 `*ImplBase` 子类上标注 `@Component`（或在 Guice 中显式绑定）。`GrpcServerLifecycle` 会发现所有 `io.grpc.BindableService` 绑定，以服务全限定名（如 `example.proto.Greeter`）注册，元数据包含 `protocol=proto`。
+3. 客户端注入 `GrpcTransport`，通过 `transport.stub(serviceName, MyServiceGrpc::newBlockingStub)` 创建生成的 stub，并照常使用 `withDeadlineAfter(...)` 等标准选项。传输层负责通过 `ServiceRegistry` 发现实例、在每次调用时附加 `RpcContext` 元数据，并遵循 `rpc.grpc.compression` 配置。
+
+`RpcContextServerInterceptor` 会在每个 protobuf 服务回调外层重新绑定 `x-tenon-*` 元数据，因此即便运行在 Java 25 虚拟线程上，生成的服务实现中也可以直接使用 `RpcContext.get(...)`。
+
+完整可运行示例见 `examples/example-proto-api`、`examples/example-proto-server` 与 `examples/example-proto-client`。
+
 ## 性能调优
 
 - **独立业务执行器**：默认 `server-executor: virtual`，服务方法不会在 Netty EventLoop 上执行，慢查询或阻塞 IO 不会卡住 HTTP/2 帧处理。Java 17–24 上 `virtual` 自动降级为有界守护线程池（大小 `max(16, cpus * 2)` 或 `server-executor-threads`）；`fixed` 可指定固定线程数；`direct` 仅适合无阻塞基准测试。停机时执行器在 gRPC 服务端排空后关闭。
@@ -188,7 +200,7 @@ RpcContext.get("trace-id");      // 调用方作用域内仍为 "abc-123"
 
 ## 生命周期
 
-`GrpcServerLifecycle` 监听 `ContextRefreshedEvent`，在 Guice 容器就绪后绑定端口；服务端与客户端通道在 `app.shutdown` 阶段通过 `@Destroy` 回调关闭。
+`GrpcServerLifecycle` 监听 `ContextRefreshedEvent`，在 Guice 容器就绪后绑定端口；服务端与客户端通道在 `app.shutdown` 阶段通过 `@PreDestroy` 回调关闭。
 
 ## 下一步
 

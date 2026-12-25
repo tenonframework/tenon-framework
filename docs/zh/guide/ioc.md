@@ -5,7 +5,7 @@ Tenon 的容器基于 **Guice 7** 与 JSR-330。核心类型在 `org.tenonframew
 - `ClassPathScanner`：扫描目录与 jar 内的类资源
 - `TenonModule`：把扫描结果绑定进 Guice
 - `BeanFactory` / `GuiceBeanFactory`：只读 Bean 查找
-- `TenonTypeListener`：`@Init` / `@Destroy` 生命周期
+- `TenonTypeListener`：`@PostConstruct` / `@PreDestroy` 生命周期
 - `ConditionEvaluator` + `BeanRegistry`：条件装配
 
 ## 组件标记
@@ -17,8 +17,8 @@ Tenon 的容器基于 **Guice 7** 与 JSR-330。核心类型在 `org.tenonframew
 | `@Config` | 类 | 配置类，其 `@Bean` 方法会被扫描 |
 | `@Bean("name")` | 方法 | 工厂方法创建单例，`value` 额外注册命名别名 |
 | `@Value("${key}")` | 字段 / 参数 / 方法 | 注入解析后的配置值 |
-| `@Init` | 无参方法 | 实例化后执行 |
-| `@Destroy` | 无参方法 | 容器关闭时执行 |
+| `@PostConstruct` | 无参方法 | 实例化后执行 |
+| `@PreDestroy` | 无参方法 | 容器关闭时执行 |
 | `@RequestScope` | 类 / 方法 | 请求作用域 |
 | `@Inject`（JSR-330） | 字段 / 构造器 / 方法 | Guice 注入点 |
 
@@ -28,10 +28,10 @@ public class UserService {
     @Value("${app.name}")
     private String appName;
 
-    @Init
+    @PostConstruct
     public void init() { /* 实例化后 */ }
 
-    @Destroy
+    @PreDestroy
     public void destroy() { /* 容器关闭时 */ }
 }
 ```
@@ -62,7 +62,7 @@ public class AppBeans {
 - 返回对象注册为单例；`@Bean("clock")` 同时注册命名别名，可用 `getBean("clock")`。
 - 参数先按 Guice 注入，带 `@Value` 的参数从配置解析。
 - 工厂方法按**稳定的字母序**扫描，因此依赖"之前注册的 Bean"的条件注解结果可预测。
-- `@Init` / `@Destroy` 对 `@Bean` 返回的对象同样生效，销毁注册表按应用上下文隔离。
+- `@PostConstruct` / `@PreDestroy` 对 `@Bean` 返回的对象同样生效，销毁注册表按应用上下文隔离。
 
 ## 条件装配
 
@@ -116,16 +116,16 @@ public DevOnlyService devOnlyService() { return new DevOnlyService(); }
 
 ```text
 扫描组件 → 条件求值 → Guice 绑定 → refresh()
-   → 实例化 → TenonTypeListener 触发 @Init
+   → 实例化 → TenonTypeListener 触发 @PostConstruct
    → 应用运行
-   → TenonServer.stop() → close() → @Destroy（幂等）
+   → TenonServer.stop() → close() → @PreDestroy（幂等）
 ```
 
 | 要点 | 说明 |
 | --- | --- |
-| `@Init` / `@Destroy` 方法必须无参 | 有参会被忽略或报错 |
+| `@PostConstruct` / `@PreDestroy` 方法必须无参 | 有参会被忽略或报错 |
 | 关闭是幂等的 | 多次 `close()` 只触发一次销毁 |
-| 关闭顺序 | 先停服务器排空请求，再关上下文，所以 `@Destroy` 时服务仍可用 |
+| 关闭顺序 | 先停服务器排空请求，再关上下文，所以 `@PreDestroy` 时服务仍可用 |
 | 业务代码不要自己 `close()` | `AppContext` / `BeanFactory` 都是只读接口，不暴露生命周期方法 |
 
 ## 请求作用域
@@ -174,7 +174,7 @@ public class MyModuleProvider implements TenonModuleProvider {
 | `@Inject` 字段为 null | 类不是 Guice 管理的 Bean；或用了 `new` 自己创建实例 |
 | 自调用时 AOP / 事务不生效 | Guice 方法拦截只对通过代理发起的调用生效，见 [AOP](/zh/guide/aop) |
 | 条件注解结果不稳定 | 依赖了扫描顺序之外的 Bean；工厂方法已按字母序稳定化 |
-| `@Destroy` 不触发 | 直接 `System.exit` 或 kill -9，未走 shutdown hook / `TenonServer.stop()` |
+| `@PreDestroy` 不触发 | 直接 `System.exit` 或 kill -9，未走 shutdown hook / `TenonServer.stop()` |
 
 ## 下一步
 

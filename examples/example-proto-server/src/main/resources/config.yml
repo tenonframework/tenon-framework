@@ -1,0 +1,41 @@
+app:
+  name: example-proto-server
+  port: 8083
+
+rpc:
+  enabled: true
+  timeout-millis: 3000
+  grpc:
+    enabled: true
+    server-enabled: true
+    server-host: 0.0.0.0
+    server-port: 50061
+    # Host written to etcd; replace with a reachable IP/hostname when running on another machine.
+    advertise-host: 127.0.0.1
+    registry-enabled: true
+    discovery-enabled: false
+    server-executor: virtual
+    compression: none
+  etcd:
+    enabled: true
+    endpoints: [http://127.0.0.1:2379]
+    prefix: /tenon/rpc
+    ttl-seconds: 15
+    connect-timeout-millis: 3000
+    refresh-interval-seconds: 5
+
+logging:
+  logger:
+    "root":
+      console:
+        enable: true
+        level: INFO
+      file:
+        enable: false
+        name: "logs/${app.name}"
+        level: INFO
+        extension: ".log"
+    "io.netty":
+      level: WARN
+    "io.grpc":
+      level: WARN

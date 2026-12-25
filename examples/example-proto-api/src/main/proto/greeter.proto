@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package example.proto;
+
+option java_multiple_files = true;
+option java_package = "com.example.proto.api";
+option java_outer_classname = "GreeterProto";
+
+message HelloRequest {
+  string name = 1;
+}
+
+message HelloReply {
+  string message = 1;
+  string trace_id = 2;
+  string instance = 3;
+}
+
+service Greeter {
+  rpc SayHello (HelloRequest) returns (HelloReply);
+}

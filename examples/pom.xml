@@ -21,6 +21,9 @@
         <module>example-grpc-api</module>
         <module>example-grpc-server</module>
         <module>example-grpc-client</module>
+        <module>example-proto-api</module>
+        <module>example-proto-server</module>
+        <module>example-proto-client</module>
         <module>example-test-case</module>
     </modules>
 

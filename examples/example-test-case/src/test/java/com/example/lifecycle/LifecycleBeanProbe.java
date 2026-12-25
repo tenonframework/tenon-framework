@@ -1,8 +1,8 @@
 package com.example.lifecycle;
 
-import org.tenonframework.ioc.mark.Destroy;
-import org.tenonframework.ioc.mark.Init;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -12,15 +12,15 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class LifecycleBeanProbe {
 
-    /** Counts @Init invocations across the JVM. */
+    /** Counts @PostConstruct invocations across the JVM. */
     public static final AtomicInteger INIT_COUNT = new AtomicInteger();
-    /** Counts @Destroy invocations across the JVM. */
+    /** Counts @PreDestroy invocations across the JVM. */
     public static final AtomicInteger DESTROY_COUNT = new AtomicInteger();
 
     /**
      * Records initialization.
      */
-    @Init
+    @PostConstruct
     public void startup() {
         INIT_COUNT.incrementAndGet();
     }
@@ -28,7 +28,7 @@ public class LifecycleBeanProbe {
     /**
      * Records destruction.
      */
-    @Destroy
+    @PreDestroy
     public void cleanup() {
         DESTROY_COUNT.incrementAndGet();
     }

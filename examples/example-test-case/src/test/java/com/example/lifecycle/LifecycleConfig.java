@@ -12,7 +12,7 @@ import org.tenonframework.ioc.mark.Config;
 public class LifecycleConfig {
 
     /**
-     * Creates a bean whose {@code @Destroy} method should be detected.
+     * Creates a bean whose {@code @PreDestroy} method should be detected.
      * @return the probe bean
      */
     @Bean

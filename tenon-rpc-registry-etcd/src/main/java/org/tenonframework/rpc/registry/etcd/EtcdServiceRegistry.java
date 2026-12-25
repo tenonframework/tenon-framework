@@ -19,9 +19,9 @@ import io.etcd.jetcd.support.CloseableClient;
 import io.etcd.jetcd.watch.WatchEvent;
 import io.etcd.jetcd.watch.WatchResponse;
 import io.grpc.stub.StreamObserver;
+import jakarta.annotation.PreDestroy;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
-import org.tenonframework.ioc.mark.Destroy;
 import org.tenonframework.rpc.registry.ServiceInstance;
 import org.tenonframework.rpc.registry.ServiceRegistry;
 import org.tenonframework.rpc.registry.etcd.config.EtcdConfiguration;
@@ -184,7 +184,7 @@ public final class EtcdServiceRegistry implements ServiceRegistry, AutoCloseable
     /**
      * Closes the watch, refresh task and etcd client on application shutdown.
      */
-    @Destroy
+    @PreDestroy
     @Override
     public void close() {
         refresher.shutdownNow();

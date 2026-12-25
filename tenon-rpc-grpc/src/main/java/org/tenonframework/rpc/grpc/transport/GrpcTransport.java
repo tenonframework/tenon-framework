@@ -3,17 +3,22 @@ package org.tenonframework.rpc.grpc.transport;
 import com.google.inject.Inject;
 import io.grpc.CallOptions;
 import io.grpc.Channel;
+import io.grpc.ClientCall;
+import io.grpc.ClientInterceptor;
 import io.grpc.ClientInterceptors;
+import io.grpc.ForwardingClientCall;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.MethodDescriptor;
 import io.grpc.Metadata;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.ClientCalls;
 import io.grpc.stub.MetadataUtils;
+import jakarta.annotation.PreDestroy;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
-import org.tenonframework.ioc.mark.Destroy;
+import org.tenonframework.rpc.context.RpcContext;
 import org.tenonframework.rpc.exception.RpcException;
 import org.tenonframework.rpc.grpc.codec.GrpcCodec;
 import org.tenonframework.rpc.grpc.codec.GrpcEnvelope;
@@ -29,11 +34,13 @@ import org.tenonframework.rpc.transport.RpcTransport;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * gRPC implementation of {@link RpcTransport} using the generic Tenon JSON envelope protocol.
+ * gRPC implementation of {@link RpcTransport} using the generic Tenon JSON envelope protocol,
+ * plus channel and stub helpers for protobuf-generated gRPC services.
  *
  * <p>Propagated metadata is carried as gRPC {@link Metadata} headers and deadlines are enforced
  * natively through {@link CallOptions#withDeadlineAfter(long, TimeUnit)}.</p>
@@ -86,7 +93,8 @@ public final class GrpcTransport implements RpcTransport {
             throw new RpcException("DISABLED", "gRPC transport is disabled", false);
         }
         Metadata metadata = toMetadata(request.headers());
-        Channel intercepted = ClientInterceptors.intercept(channel(resolveTarget(request)),
+        Channel intercepted = ClientInterceptors.intercept(
+                channel(resolveTarget(request.service(), request.group(), request.version())),
                 MetadataUtils.newAttachHeadersInterceptor(metadata));
         CallOptions options = CallOptions.DEFAULT.withDeadlineAfter(
                 request.timeoutMillis() > 0 ? request.timeoutMillis() : 3000,
@@ -112,16 +120,15 @@ public final class GrpcTransport implements RpcTransport {
         }
     }
 
-    private String resolveTarget(RpcRequest request) {
+    private String resolveTarget(String service, String group, String version) {
         ServiceRegistry current = registry;
         if (current == null || !config.isDiscoveryEnabled()) {
             return config.getClientTarget();
         }
-        List<ServiceInstance> instances = current.discover(
-                request.service(), request.group(), request.version());
+        List<ServiceInstance> instances = current.discover(service, group, version);
         if (instances.isEmpty()) {
             throw new RpcException("UNAVAILABLE",
-                    "No provider registered for " + request.service(), true);
+                    "No provider registered for " + service, true);
         }
         int index = Math.floorMod(selector.getAndIncrement(), instances.size());
         return instances.get(index).address();
@@ -133,6 +140,62 @@ public final class GrpcTransport implements RpcTransport {
      */
     public ManagedChannel channel() {
         return channel(config.getClientTarget());
+    }
+
+    /**
+     * Returns a channel for a protobuf gRPC service, resolving provider instances through the
+     * bound {@link ServiceRegistry} when discovery is enabled.
+     * @param service the fully qualified protobuf service name (e.g. {@code example.proto.Greeter})
+     * @return the channel
+     */
+    public ManagedChannel channelFor(String service) {
+        return channel(resolveTarget(service, "", ""));
+    }
+
+    /**
+     * Creates a protobuf-generated stub bound to the given service with dynamic {@link RpcContext}
+     * metadata propagation and configured compression. Deadlines are applied on the stub with
+     * {@code withDeadlineAfter(...)} as usual.
+     * @param service the fully qualified protobuf service name
+     * @param factory the generated stub constructor, e.g. {@code GreeterGrpc::newBlockingStub}
+     * @param <S> the stub type
+     * @return the stub
+     */
+    public <S> S stub(String service, Function<Channel, S> factory) {
+        Channel intercepted = ClientInterceptors.intercept(channelFor(service), contextInterceptor());
+        return factory.apply(intercepted);
+    }
+
+    /**
+     * Returns a client interceptor that attaches current {@link RpcContext} metadata on every call
+     * and applies configured gzip compression.
+     * @return the interceptor
+     */
+    public ClientInterceptor contextInterceptor() {
+        return new ClientInterceptor() {
+            @Override
+            public <ReqT, RespT> ClientCall<ReqT, RespT> interceptCall(
+                    MethodDescriptor<ReqT, RespT> method, CallOptions callOptions, Channel next) {
+                return new ForwardingClientCall.SimpleForwardingClientCall<ReqT, RespT>(
+                        next.newCall(method, callOptions)) {
+                    @Override
+                    public void start(Listener<RespT> responseListener, Metadata headers) {
+                        for (Map.Entry<String, String> entry : RpcContext.headers().entrySet()) {
+                            try {
+                                headers.put(MetadataKeys.of(RpcContext.wireKey(entry.getKey())),
+                                        entry.getValue());
+                            } catch (IllegalArgumentException e) {
+                                LOG.warn("Skipping invalid gRPC metadata key: " + entry.getKey());
+                            }
+                        }
+                        if (config.isGzipEnabled()) {
+                            delegate().setMessageCompression(true);
+                        }
+                        super.start(responseListener, headers);
+                    }
+                };
+            }
+        };
     }
 
     private ManagedChannel channel(String target) {
@@ -173,7 +236,7 @@ public final class GrpcTransport implements RpcTransport {
     /**
      * Shuts down the gRPC client channel on application shutdown.
      */
-    @Destroy
+    @PreDestroy
     public void close() {
         for (ManagedChannel current : channels.values()) {
             current.shutdown();

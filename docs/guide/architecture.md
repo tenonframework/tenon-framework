@@ -84,7 +84,7 @@ tenon-core
 
 ### Container layer (`tenon-ioc` / `tenon-context`)
 
-`ClassPathScanner` handles both directories and resources inside jars; `TenonModule` binds scanned classes, factory methods and condition results into Guice; `TenonTypeListener` handles `@Init` / `@Destroy` lifecycle callbacks. The public read-only interface is `AppContext extends BeanFactory, MessageSource`.
+`ClassPathScanner` handles both directories and resources inside jars; `TenonModule` binds scanned classes, factory methods and condition results into Guice; `TenonTypeListener` handles `@PostConstruct` / `@PreDestroy` lifecycle callbacks. The public read-only interface is `AppContext extends BeanFactory, MessageSource`.
 
 ### Web layer (`tenon-web`)
 

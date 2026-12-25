@@ -8,8 +8,6 @@
 | `@Config` | 类 | — | 配置类，扫描其 `@Bean` 方法 |
 | `@Bean` | 方法 | `value`（别名） | 工厂方法创建单例 |
 | `@Value` | 字段 / 参数 / 方法 | `value`（`${key}`） | 注入配置值 |
-| `@Init` | 无参方法 | — | 实例化后执行 |
-| `@Destroy` | 无参方法 | — | 容器关闭时执行 |
 | `@RequestScope` | 类 / 方法 | — | 请求作用域 |
 | `@ConditionalOnProperty` | 类 / 方法 | `name`/`value`、`havingValue`、`matchIfMissing` | 配置值条件 |
 | `@ConditionalOnBean` | 类 / 方法 | `value`（类型）、`name` | 存在指定 Bean |
@@ -17,6 +15,15 @@
 | `@ConditionalOnExpression` | 类 / 方法 | `value`（Aviator 表达式数组） | 表达式条件 |
 
 条件注解可叠加，全部满足才生效；工厂方法按字母序稳定扫描。
+
+## 生命周期（`jakarta.annotation`）
+
+| 注解 | 目标 | 关键属性 | 说明 |
+| --- | --- | --- | --- |
+| `@PostConstruct` | 无参方法 | — | 实例化后执行（Jakarta Annotations 标准注解） |
+| `@PreDestroy` | 无参方法 | — | 容器关闭时执行（Jakarta Annotations 标准注解） |
+
+`TenonTypeListener` 对 `@Component` 实例与 `@Bean` 工厂方法返回的对象统一识别这两个标准注解。
 
 ## AOP（`org.tenonframework.aop.mark`）
 

@@ -30,7 +30,7 @@ app:
 3. 等待在途业务任务排空    awaitTermination(drain-timeout-seconds)
    └─ 超时后 shutdownNow()，再等 force-timeout-seconds
 4. 停止 Netty event loops   shutdownGracefully(quietPeriod, timeout)
-5. 关闭应用上下文          触发 @Destroy
+5. 关闭应用上下文          触发 @PreDestroy
 ```
 
 ::: tip 为什么 event loop 最后停
@@ -76,18 +76,18 @@ server.stop();
 ## 生命周期回调验证
 
 ```java
-@Destroy
+@PreDestroy
 public void destroy() { LOG.info("released"); }
 ```
 
-正常停机（包括 JVM shutdown hook）会触发 `@Destroy`；容器关闭是幂等的，销毁注册表按应用上下文隔离。上下文分层见 [应用上下文](/zh/guide/app-context)。
+正常停机（包括 JVM shutdown hook）会触发 `@PreDestroy`；容器关闭是幂等的，销毁注册表按应用上下文隔离。上下文分层见 [应用上下文](/zh/guide/app-context)。
 
 ## 常见坑
 
 | 现象 | 原因 |
 | --- | --- |
 | 停机时响应写不出去 | 自行提前关闭了 event loop；应使用 `TenonServer.stop()` 的完整顺序 |
-| `@Destroy` 没执行 | `kill -9` / `System.exit` 绕过 hook 且未调用 `stop()` |
+| `@PreDestroy` 没执行 | `kill -9` / `System.exit` 绕过 hook 且未调用 `stop()` |
 | 停机卡很久 | `drain-timeout-seconds` 过大且有长任务；按 SLA 调小并配好 `force-timeout-seconds` |
 | 虚拟线程开启失败 | 运行时低于 Java 21 |
 

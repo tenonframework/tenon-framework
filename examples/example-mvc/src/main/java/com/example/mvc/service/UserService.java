@@ -1,6 +1,8 @@
 package com.example.mvc.service;
 
 import com.example.mvc.model.User;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.ioc.mark.Component;
@@ -9,8 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import org.tenonframework.ioc.mark.Destroy;
-import org.tenonframework.ioc.mark.Init;
 
 /**
  * Example service layer component providing in-memory user operations.
@@ -61,12 +61,12 @@ public class UserService {
         return user;
     }
 
-    @Init
+    @PostConstruct
     public void init() {
         LOG.info("service init....");
     }
 
-    @Destroy
+    @PreDestroy
     public void destroy() {
         LOG.info("service Destroy....");
     }

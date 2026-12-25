@@ -419,7 +419,7 @@ public final class TenonServer {
             worker.shutdownGracefully(quietPeriod, nettyTimeout, TimeUnit.SECONDS).syncUninterruptibly();
             worker = null;
         }
-        // 5. Close the container last so @Destroy callbacks fire after all requests are drained.
+        // 5. Close the container last so @PreDestroy callbacks fire after all requests are drained.
         if (contextClosed.compareAndSet(false, true) && appContext != null) {
             appContext.close();
         }

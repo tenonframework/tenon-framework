@@ -157,9 +157,21 @@ Add `tenon-rpc-registry-etcd` on both provider and consumer classpaths:
 
 See `examples/example-grpc-api` (shared contract), `examples/example-grpc-server` and `examples/example-grpc-client` (each with English and Chinese READMEs) for runnable end-to-end examples.
 
+## Protobuf (.proto) services
+
+`tenon-rpc-grpc` supports standard protobuf-generated gRPC services alongside the JSON envelope protocol. Both styles share one embedded server, port, business executor, compression, registry and shutdown lifecycle:
+
+1. Compile `.proto` files with `protobuf-maven-plugin` (see `examples/example-proto-api/pom.xml`), using `protoc` 3.25.9 and `protoc-gen-grpc-java` 1.86.0 to match the framework's dependency versions.
+2. Annotate the generated `*ImplBase` subclass with `@Component` (or bind it explicitly in Guice). `GrpcServerLifecycle` discovers every `io.grpc.BindableService` binding and registers it under its fully qualified service name (e.g. `example.proto.Greeter`) with metadata `protocol=proto`.
+3. On the client, inject `GrpcTransport` and create a generated stub with `transport.stub(serviceName, MyServiceGrpc::newBlockingStub)`, applying standard stub options such as `withDeadlineAfter(...)`. The transport resolves providers via `ServiceRegistry`, attaches `RpcContext` metadata on each call and honors `rpc.grpc.compression`.
+
+`RpcContextServerInterceptor` re-binds incoming `x-tenon-*` metadata around every protobuf service callback, so `RpcContext.get(...)` works inside generated service implementations even on Java 25 virtual threads.
+
+See `examples/example-proto-api`, `examples/example-proto-server` and `examples/example-proto-client` for a runnable end-to-end protobuf example.
+
 ## Performance tuning
 
-- **Isolated business executor**: by default (`server-executor: virtual`) service methods never run on Netty EventLoop threads, so slow queries or blocking IO cannot stall HTTP/2 frame processing. On Java 17–24, `virtual` automatically falls back to a bounded daemon pool (size `max(16, cpus * 2)` or `server-executor-threads`). Use `fixed` to pin an explicit pool size, or `direct` only for non-blocking benchmarks. The pool is shut down after the gRPC server finishes draining on `@Destroy`.
+- **Isolated business executor**: by default (`server-executor: virtual`) service methods never run on Netty EventLoop threads, so slow queries or blocking IO cannot stall HTTP/2 frame processing. On Java 17–24, `virtual` automatically falls back to a bounded daemon pool (size `max(16, cpus * 2)` or `server-executor-threads`). Use `fixed` to pin an explicit pool size, or `direct` only for non-blocking benchmarks. The pool is shut down after the gRPC server finishes draining on `@PreDestroy`.
 - **Single-pass JSON envelope**: arguments and results are embedded as native JSON nodes (`args` / `result`) instead of double-escaped JSON strings, reducing allocation and wire size. Legacy `argsJson` / `resultJson` envelopes are still decoded and emitted for peers built with older versions. Dispatch uses precompiled `MethodHandle` spreaders, and `Metadata.Key` instances are cached.
 - **Optional gzip compression**: set `compression: gzip` on both provider and consumer to compress large payloads; gRPC Java 1.86 ships with gzip decompression but no compressor, so `tenon-rpc-grpc` registers `GzipCompressor` for both directions. Keep `none` (default) for small low-latency calls where compression cost exceeds bandwidth savings.
 
@@ -188,7 +200,7 @@ On the server, the gRPC handler re-binds the received headers via `RpcContext.ca
 
 ## Lifecycle
 
-`GrpcServerLifecycle` listens for `ContextRefreshedEvent` and binds the port once the Guice container is ready. Both the server and the client channel shut down through `@Destroy` callbacks during `app.shutdown`.
+`GrpcServerLifecycle` listens for `ContextRefreshedEvent` and binds the port once the Guice container is ready. Both the server and the client channel shut down through `@PreDestroy` callbacks during `app.shutdown`.
 
 ## Next steps
 

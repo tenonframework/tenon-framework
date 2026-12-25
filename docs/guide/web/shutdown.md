@@ -30,7 +30,7 @@ Size `biz-threads` against the CPU count, heap and downstream connection pools. 
 3. Wait for in-flight tasks  awaitTermination(drain-timeout-seconds)
    └─ on timeout shutdownNow(), then wait force-timeout-seconds
 4. Stop Netty event loops    shutdownGracefully(quietPeriod, timeout)
-5. Close application context → fire @Destroy
+5. Close application context → fire @PreDestroy
 ```
 
 ::: tip Why event loops stop last
@@ -76,18 +76,18 @@ Constructor overloads accept explicit `MultipartConfig`, `SerializationConfig`, 
 ## Verifying lifecycle callbacks
 
 ```java
-@Destroy
+@PreDestroy
 public void destroy() { LOG.info("released"); }
 ```
 
-A normal shutdown (including the JVM shutdown hook) fires `@Destroy`; container close is idempotent and the destruction registry is isolated per application context. See [Application context](/guide/app-context).
+A normal shutdown (including the JVM shutdown hook) fires `@PreDestroy`; container close is idempotent and the destruction registry is isolated per application context. See [Application context](/guide/app-context).
 
 ## Common pitfalls
 
 | Symptom | Cause |
 | --- | --- |
 | Responses cannot be written during shutdown | Event loop was closed early; use the full `TenonServer.stop()` sequence |
-| `@Destroy` did not run | `kill -9` / `System.exit` bypassed the hook and `stop()` was not called |
+| `@PreDestroy` did not run | `kill -9` / `System.exit` bypassed the hook and `stop()` was not called |
 | Shutdown hangs | `drain-timeout-seconds` too large with long tasks; tune to your SLA and set `force-timeout-seconds` |
 | Virtual thread startup fails | Runtime is below Java 21 |
 

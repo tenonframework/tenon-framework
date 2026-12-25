@@ -8,8 +8,6 @@
 | `@Config` | Class | — | Configuration class; scans its `@Bean` methods |
 | `@Bean` | Method | `value` (alias) | Factory method creating a singleton |
 | `@Value` | Field / parameter / method | `value` (`${key}`) | Inject a config value |
-| `@Init` | No-arg method | — | Run after instantiation |
-| `@Destroy` | No-arg method | — | Run on container close |
 | `@RequestScope` | Class / method | — | Request scope |
 | `@ConditionalOnProperty` | Class / method | `name`/`value`, `havingValue`, `matchIfMissing` | Config value condition |
 | `@ConditionalOnBean` | Class / method | `value` (types), `name` | Specified bean exists |
@@ -17,6 +15,15 @@
 | `@ConditionalOnExpression` | Class / method | `value` (Aviator expression array) | Expression condition |
 
 Condition annotations can stack; all must match. Factory methods are scanned in stable alphabetical order.
+
+## Lifecycle (`jakarta.annotation`)
+
+| Annotation | Target | Key attributes | Description |
+| --- | --- | --- | --- |
+| `@PostConstruct` | No-arg method | — | Run after instantiation (Jakarta Annotations) |
+| `@PreDestroy` | No-arg method | — | Run on container close (Jakarta Annotations) |
+
+`TenonTypeListener` detects these standard annotations on both `@Component` instances and `@Bean` factory results.
 
 ## AOP (`org.tenonframework.aop.mark`)
 

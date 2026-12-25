@@ -13,7 +13,7 @@ Tenon 是基于 **Guice 7**、**Netty 4** 与 **Jakarta RESTful Web Services 4.0
 
 **Web 层** — Netty 4 管道 + 独立业务线程池（可选虚拟线程），JAX-RS 4.0 注解路由与参数绑定，`Request` / `Response` / `Context`，过滤器 / 拦截器链与 `PathMatcher` 路径规则，文件上传，`RawBody` / `StreamBody` 下载（RFC 5987 中文文件名），可配置的 Jackson 序列化，优雅停机。
 
-**IOC / AOP** — Guice 7 + JSR-330，类路径扫描，`@Bean` 工厂方法，四种条件装配（`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`），`@Value` / `@Init` / `@Destroy`，无需 javaagent 的方法拦截式 AOP，`@Transactional` 与 `@RequiresRole`。
+**IOC / AOP** — Guice 7 + JSR-330，类路径扫描，`@Bean` 工厂方法，四种条件装配（`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`），`@Value` / `@PostConstruct` / `@PreDestroy`，无需 javaagent 的方法拦截式 AOP，`@Transactional` 与 `@RequiresRole`。
 
 **配置体系** — `config.yml` 与 `config-<app.env>.yml` 深度合并（profile 缺失直接启动报错），支持外部 `-Dconfig.path` / `--config.path`、`${xx}`、`${xx:default}` 与嵌套占位符；支持环境变量、命令行参数、JVM 系统属性及 `@TenonTest(properties = ...)` 覆盖。
 

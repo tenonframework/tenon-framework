@@ -1,0 +1,39 @@
+app:
+  name: example-proto-client
+  port: 8084
+
+rpc:
+  enabled: true
+  timeout-millis: 3000
+  propagation:
+    enabled: true
+    prefix: x-tenon-
+  grpc:
+    enabled: true
+    server-enabled: false
+    client-target: 127.0.0.1:50061
+    registry-enabled: false
+    discovery-enabled: true
+    compression: none
+  etcd:
+    enabled: true
+    endpoints: [http://127.0.0.1:2379]
+    prefix: /tenon/rpc
+    connect-timeout-millis: 3000
+    refresh-interval-seconds: 5
+
+logging:
+  logger:
+    "root":
+      console:
+        enable: true
+        level: INFO
+      file:
+        enable: false
+        name: "logs/${app.name}"
+        level: INFO
+        extension: ".log"
+    "io.netty":
+      level: WARN
+    "io.grpc":
+      level: WARN

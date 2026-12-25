@@ -81,6 +81,19 @@ WS   ws://localhost:8080/ws/echo          文本 -> "echo:<text>"，二进制回
 
 启动命令与预期输出见 [RPC](/zh/guide/rpc) 及各示例 README。
 
+## example-proto-api / example-proto-server / example-proto-client
+
+第二组基于 **protobuf 生成 stub** 的 gRPC 示例，契约由 `protobuf-maven-plugin` 从 `greeter.proto` 编译生成。`example-proto-api` 存放 `.proto` 契约并生成 `GreeterGrpc`；`example-proto-server` 将 `GreeterProtoImpl`（继承 `GreeterGrpc.GreeterImplBase` 的 `@Component`）发布到与 JSON 信封服务相同的内置 gRPC 服务器；`example-proto-client` 提供 `GET /proto-greeter?name=...`，通过 `GrpcTransport.stub(...)` 使用生成的 blocking stub，结合 etcd 发现与 `RpcContext` 传播。
+
+| 路径 | 演示内容 |
+| --- | --- |
+| `example-proto-api/src/main/proto/greeter.proto` | 由 `protobuf-maven-plugin` 编译的 `example.proto.Greeter` 契约 |
+| `server/GreeterProtoImpl.java` | 由 `GrpcServerLifecycle` 发现的 `@Component` protobuf `BindableService` |
+| `client/ProtoGreeterConsumer.java` | 带截止时间与 `RpcContext.callWith(...)` 的 `GrpcTransport.stub(SERVICE_NAME, GreeterGrpc::newBlockingStub)` |
+| `client/ProtoGreeterController.java` | `GET /proto-greeter?name=...` HTTP 端点 |
+
+命令与预期输出见 [RPC](/zh/guide/rpc#protobufproto-服务) 及各示例 README。
+
 ## example-test-case
 
 集中式回归测试，共享 `src/test/resources/config.yml`（合并各示例应用的全部配置节）。覆盖清单见 [测试](/zh/guide/testing)。
@@ -96,6 +109,9 @@ java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all
 java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-SNAPSHOT-all.jar
 curl 'http://localhost:8082/greeter?name=Tenon' -H 'X-Trace-Id: demo-trace-01'
+java -jar examples/example-proto-server/target/example-proto-server-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-proto-client/target/example-proto-client-1.0.0-SNAPSHOT-all.jar
+curl 'http://localhost:8084/proto-greeter?name=Tenon' -H 'X-Trace-Id: proto-trace-01'
 ```
 
 ```bash

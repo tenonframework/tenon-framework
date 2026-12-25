@@ -4,20 +4,22 @@ import com.google.inject.Inject;
 import com.google.inject.Injector;
 import com.google.inject.Key;
 import com.google.inject.name.Named;
+import io.grpc.BindableService;
 import io.grpc.CompressorRegistry;
 import io.grpc.Metadata;
 import io.grpc.Server;
 import io.grpc.ServerCall;
 import io.grpc.ServerCallHandler;
+import io.grpc.ServerInterceptor;
 import io.grpc.ServerServiceDefinition;
 import io.grpc.netty.NettyServerBuilder;
 import io.grpc.stub.ServerCalls;
 import io.grpc.stub.StreamObserver;
+import jakarta.annotation.PreDestroy;
 import org.tenonframework.context.event.ApplicationListener;
 import org.tenonframework.context.event.ContextRefreshedEvent;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
-import org.tenonframework.ioc.mark.Destroy;
 import org.tenonframework.rpc.context.RpcContext;
 import org.tenonframework.rpc.exception.RpcException;
 import org.tenonframework.rpc.grpc.codec.GrpcCodec;
@@ -36,6 +38,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
@@ -47,6 +50,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -56,11 +60,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Starts an embedded gRPC server on {@link ContextRefreshedEvent} and exposes all
- * {@link RpcService} components implementing {@link Remote} interfaces.
+ * Starts an embedded gRPC server on {@link ContextRefreshedEvent} and exposes both
+ * {@link RpcService} components implementing {@link Remote} interfaces and protobuf-generated
+ * {@link BindableService} implementations (typically annotated with {@code @Component}).
  *
- * <p>Incoming metadata is re-bound into a {@link RpcContext} ThreadValue scope before the target
- * method is invoked, so server-side code can access propagated values with
+ * <p>Both service styles share the same port, business executor, compression, registry and
+ * shutdown lifecycle. Incoming metadata is re-bound into a {@link RpcContext} ThreadValue scope
+ * before service methods are invoked, so server-side code can access propagated values with
  * {@code RpcContext.get(...)}.</p>
  *
  * @author Tang
@@ -73,6 +79,7 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
     private final GrpcConfiguration config;
     private final GrpcCodec codec;
     private final Map<String, ServiceEntry> services = new LinkedHashMap<>();
+    private final Map<String, BindableService> protoServices = new LinkedHashMap<>();
     private final List<ServiceInstance> registered = new ArrayList<>();
     private volatile ServiceRegistry registry;
     private volatile Server server;
@@ -111,18 +118,26 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
             return;
         }
         discoverServices();
-        if (services.isEmpty()) {
-            LOG.info("No @RpcService components found; gRPC server not started");
+        discoverProtoServices();
+        if (services.isEmpty() && protoServices.isEmpty()) {
+            LOG.info("No @RpcService or BindableService components found; gRPC server not started");
             return;
         }
-        ServerServiceDefinition definition = ServerServiceDefinition.builder(GrpcProtocol.SERVICE_NAME)
-                .addMethod(GrpcProtocol.INVOKE, handler())
-                .build();
         try {
             NettyServerBuilder builder = NettyServerBuilder
                     .forAddress(new InetSocketAddress(config.getServerHost(), config.getServerPort()))
                     .maxInboundMessageSize(config.getMaxInboundMessageSize())
-                    .addService(definition);
+                    .intercept(new RpcContextServerInterceptor());
+            if (!services.isEmpty()) {
+                ServerServiceDefinition definition = ServerServiceDefinition
+                        .builder(GrpcProtocol.SERVICE_NAME)
+                        .addMethod(GrpcProtocol.INVOKE, handler())
+                        .build();
+                builder.addService(definition);
+            }
+            for (BindableService service : protoServices.values()) {
+                builder.addService(service);
+            }
             ExecutorService executor = createBusinessExecutor();
             if (executor != null) {
                 builder.executor(executor);
@@ -136,7 +151,8 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
             server = builder.build().start();
             LOG.info("Tenon gRPC server started on " + config.getServerHost()
                     + ":" + server.getPort() + " with " + services.size()
-                    + " service(s), executor=" + config.getServerExecutor()
+                    + " envelope service(s), " + protoServices.size()
+                    + " proto service(s), executor=" + config.getServerExecutor()
                     + ", compression=" + config.getCompression());
             registerServices();
         } catch (Exception e) {
@@ -203,14 +219,34 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
             registered.add(instance);
             LOG.info("Registered " + instance + " in " + current.name());
         }
+        for (Map.Entry<String, BindableService> entry : protoServices.entrySet()) {
+            ServiceInstance instance = ServiceInstance.builder()
+                    .service(entry.getKey())
+                    .host(host)
+                    .port(port)
+                    .metadata("transport", "grpc")
+                    .metadata("protocol", "proto")
+                    .build();
+            current.register(instance);
+            registered.add(instance);
+            LOG.info("Registered " + instance + " in " + current.name());
+        }
     }
 
     /**
-     * Returns the discovered service names.
+     * Returns the discovered envelope service names.
      * @return the service names
      */
     public Set<String> services() {
         return Collections.unmodifiableSet(services.keySet());
+    }
+
+    /**
+     * Returns the discovered protobuf service names.
+     * @return the service names
+     */
+    public Set<String> protoServices() {
+        return Collections.unmodifiableSet(protoServices.keySet());
     }
 
     /**
@@ -251,6 +287,27 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
                 }
                 services.put(serviceName, new ServiceEntry(serviceName,
                         interfaceType.getAnnotation(Remote.class), instance, methods));
+            }
+        }
+    }
+
+    private void discoverProtoServices() {
+        protoServices.clear();
+        Set<Class<?>> visited = new HashSet<>();
+        for (Key<?> key : injector.getAllBindings().keySet()) {
+            if (key.getAnnotation() instanceof Named) {
+                continue;
+            }
+            Class<?> raw = key.getTypeLiteral().getRawType();
+            if (raw.isInterface() || Modifier.isAbstract(raw.getModifiers())
+                    || !BindableService.class.isAssignableFrom(raw) || !visited.add(raw)) {
+                continue;
+            }
+            Object instance = injector.getInstance(key);
+            if (instance instanceof BindableService) {
+                BindableService service = (BindableService) instance;
+                String name = service.bindService().getServiceDescriptor().getName();
+                protoServices.put(name, service);
             }
         }
     }
@@ -351,6 +408,98 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
         }
     }
 
+    /**
+     * Re-binds propagated metadata into a {@link RpcContext} scope around protobuf service calls.
+     * Scoped values do not cross executor boundaries automatically on Java 25, so each listener
+     * callback is wrapped on the thread that executes it.
+     */
+    private static final class RpcContextServerInterceptor implements ServerInterceptor {
+
+        @Override
+        public <ReqT, RespT> ServerCall.Listener<ReqT> interceptCall(
+                ServerCall<ReqT, RespT> call, Metadata headers,
+                ServerCallHandler<ReqT, RespT> next) {
+            Map<String, String> logical = new LinkedHashMap<>();
+            for (String key : headers.keys()) {
+                if (key.endsWith(Metadata.BINARY_HEADER_SUFFIX)) {
+                    continue;
+                }
+                String logicalKey = RpcContext.logicalKey(key);
+                if (logicalKey == null) {
+                    continue;
+                }
+                try {
+                    String value = headers.get(MetadataKeys.of(key));
+                    if (value != null) {
+                        logical.put(logicalKey, value);
+                    }
+                } catch (IllegalArgumentException e) {
+                    LOG.debug("Skipping invalid gRPC header: " + key);
+                }
+            }
+            return scoped(logical, () -> scopedHandler(logical, next).startCall(call, headers));
+        }
+
+        private <ReqT, RespT> ServerCallHandler<ReqT, RespT> scopedHandler(
+                Map<String, String> logical, ServerCallHandler<ReqT, RespT> next) {
+            return (call, headers) -> {
+                ServerCall.Listener<ReqT> delegate = scoped(logical,
+                        () -> next.startCall(call, headers));
+                return new ServerCall.Listener<ReqT>() {
+                    @Override
+                    public void onMessage(ReqT message) {
+                        scoped(logical, () -> {
+                            delegate.onMessage(message);
+                            return null;
+                        });
+                    }
+
+                    @Override
+                    public void onHalfClose() {
+                        scoped(logical, () -> {
+                            delegate.onHalfClose();
+                            return null;
+                        });
+                    }
+
+                    @Override
+                    public void onCancel() {
+                        scoped(logical, () -> {
+                            delegate.onCancel();
+                            return null;
+                        });
+                    }
+
+                    @Override
+                    public void onComplete() {
+                        scoped(logical, () -> {
+                            delegate.onComplete();
+                            return null;
+                        });
+                    }
+
+                    @Override
+                    public void onReady() {
+                        scoped(logical, () -> {
+                            delegate.onReady();
+                            return null;
+                        });
+                    }
+                };
+            };
+        }
+
+        private static <T> T scoped(Map<String, String> logical, Callable<T> task) {
+            try {
+                return RpcContext.callWith(logical, task);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        }
+    }
+
     private static Set<Class<?>> allInterfaces(Class<?> type) {
         Set<Class<?>> result = new HashSet<>();
         Class<?> current = type;
@@ -405,7 +554,7 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
     /**
      * Unregisters services and stops the embedded gRPC server on application shutdown.
      */
-    @Destroy
+    @PreDestroy
     public void shutdown() {
         Server current = server;
         if (current == null) {

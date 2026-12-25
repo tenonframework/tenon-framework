@@ -119,7 +119,7 @@ TenonServer.stop()
   2. Close the listening channel
   3. Wait for in-flight business tasks to drain (drain-timeout-seconds)
   4. Stop Netty event loops (shutdownGracefully)
-  5. Close ConfigurableAppContext → fire @Destroy
+  5. Close ConfigurableAppContext → fire @PreDestroy
 ```
 
 Event loops are kept until the business pool drains so in-flight handlers can still write responses; tasks are only forcibly interrupted after the drain grace period. See [Graceful shutdown](/guide/web/shutdown).

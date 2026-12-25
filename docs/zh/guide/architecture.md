@@ -84,7 +84,7 @@ tenon-core
 
 ### 容器层（`tenon-ioc` / `tenon-context`）
 
-`ClassPathScanner` 同时支持目录与 jar 内的资源；`TenonModule` 把扫描到的类、工厂方法、条件判定结果绑定进 Guice；`TenonTypeListener` 负责 `@Init` / `@Destroy` 生命周期。对外只读接口是 `AppContext extends BeanFactory, MessageSource`。
+`ClassPathScanner` 同时支持目录与 jar 内的资源；`TenonModule` 把扫描到的类、工厂方法、条件判定结果绑定进 Guice；`TenonTypeListener` 负责 `@PostConstruct` / `@PreDestroy` 生命周期。对外只读接口是 `AppContext extends BeanFactory, MessageSource`。
 
 ### Web 层（`tenon-web`）
 

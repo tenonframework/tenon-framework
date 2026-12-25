@@ -68,7 +68,7 @@ final class BeanMethodProvider<T> implements Provider<T> {
     /**
      * Applies lifecycle callbacks to an object produced by a factory method. Guice's
      * {@code TypeListener} does not observe instances returned by a {@code toProvider} binding,
-     * so {@code @Init} and {@code @Destroy} are triggered explicitly here.
+     * so {@code @PostConstruct} and {@code @PreDestroy} are triggered explicitly here.
      * @param injector the injector that owns the bean
      * @param bean the produced bean
      */

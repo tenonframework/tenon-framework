@@ -119,7 +119,7 @@ TenonServer.stop()
   2. 关闭监听 channel
   3. 等待在途业务任务排空（drain-timeout-seconds）
   4. 停止 Netty event loops（shutdownGracefully）
-  5. 关闭 ConfigurableAppContext → 触发 @Destroy
+  5. 关闭 ConfigurableAppContext → 触发 @PreDestroy
 ```
 
 事件循环会一直保留到业务池排空，保证在途 handler 还能写出响应；只有超过排空宽限期才强制中断任务。详见 [优雅停机](/zh/guide/web/shutdown)。

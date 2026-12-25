@@ -1,9 +1,9 @@
 package org.tenonframework.rpc.retry;
 
 import com.google.inject.Inject;
+import jakarta.annotation.PreDestroy;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
-import org.tenonframework.ioc.mark.Destroy;
 import org.tenonframework.rpc.config.RpcConfiguration;
 import org.tenonframework.rpc.context.RpcContext;
 import org.tenonframework.rpc.exception.RpcException;
@@ -232,7 +232,7 @@ public final class RpcInvoker implements AutoCloseable {
     /**
      * Releases the internal timeout executor on application shutdown.
      */
-    @Destroy
+    @PreDestroy
     @Override
     public void close() {
         if (timeoutExecutor != null) {

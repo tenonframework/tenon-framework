@@ -81,6 +81,19 @@ A trio of gRPC examples using **etcd** as the service registry. `example-grpc-ap
 
 See [RPC](/guide/rpc) and each example's README for commands and expected output.
 
+## example-proto-api / example-proto-server / example-proto-client
+
+A second trio of gRPC examples using **protobuf-generated stubs** compiled by `protobuf-maven-plugin` from `greeter.proto`. `example-proto-api` holds the `.proto` contract and generates `GreeterGrpc`; `example-proto-server` binds `GreeterProtoImpl` (a `@Component` extending `GreeterGrpc.GreeterImplBase`) on the same embedded gRPC server as envelope services; `example-proto-client` exposes `GET /proto-greeter?name=...` and calls the generated blocking stub via `GrpcTransport.stub(...)` with etcd discovery and `RpcContext` propagation.
+
+| Path | Demonstrates |
+| --- | --- |
+| `example-proto-api/src/main/proto/greeter.proto` | `example.proto.Greeter` contract compiled by `protobuf-maven-plugin` |
+| `server/GreeterProtoImpl.java` | `@Component` protobuf `BindableService` discovered by `GrpcServerLifecycle` |
+| `client/ProtoGreeterConsumer.java` | `GrpcTransport.stub(SERVICE_NAME, GreeterGrpc::newBlockingStub)` with deadline and `RpcContext.callWith(...)` |
+| `client/ProtoGreeterController.java` | `GET /proto-greeter?name=...` HTTP endpoint |
+
+See [RPC](/guide/rpc#protobuf-proto-services) and each example's README for commands and expected output.
+
 ## example-test-case
 
 Centralized regression tests sharing `src/test/resources/config.yml` (all config sections of the example applications merged). See [Testing](/guide/testing) for the coverage list.
@@ -96,6 +109,9 @@ java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all
 java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-SNAPSHOT-all.jar
 curl 'http://localhost:8082/greeter?name=Tenon' -H 'X-Trace-Id: demo-trace-01'
+java -jar examples/example-proto-server/target/example-proto-server-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-proto-client/target/example-proto-client-1.0.0-SNAPSHOT-all.jar
+curl 'http://localhost:8084/proto-greeter?name=Tenon' -H 'X-Trace-Id: proto-trace-01'
 ```
 
 ```bash

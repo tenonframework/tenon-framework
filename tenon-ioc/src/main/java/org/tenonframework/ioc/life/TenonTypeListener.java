@@ -4,17 +4,17 @@ import com.google.inject.TypeLiteral;
 import com.google.inject.spi.InjectionListener;
 import com.google.inject.spi.TypeEncounter;
 import com.google.inject.spi.TypeListener;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
-import org.tenonframework.ioc.mark.Destroy;
-import org.tenonframework.ioc.mark.Init;
 
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Guice TypeListener that registers {@code @Init} and {@code @Destroy} lifecycle callbacks.
+ * Guice TypeListener that registers {@code @PostConstruct} and {@code @PreDestroy} lifecycle callbacks.
  *
  * <p>Each instance owns its destruction registry, so callbacks are isolated per injector.</p>
  *
@@ -35,9 +35,9 @@ public final class TenonTypeListener implements TypeListener {
     public <I> void hear(TypeLiteral<I> typeLiteral, TypeEncounter<I> encounter) {
         Class<?> raw = typeLiteral.getRawType();
         for (Method method : raw.getDeclaredMethods()) {
-            if (method.isAnnotationPresent(Init.class) && method.getParameterCount() == 0) {
+            if (method.isAnnotationPresent(PostConstruct.class) && method.getParameterCount() == 0) {
                 registerInit(encounter, method);
-            } else if (method.isAnnotationPresent(Destroy.class) && method.getParameterCount() == 0) {
+            } else if (method.isAnnotationPresent(PreDestroy.class) && method.getParameterCount() == 0) {
                 registerDestroy(encounter, method);
             }
         }
@@ -65,13 +65,13 @@ public final class TenonTypeListener implements TypeListener {
     }
 
     /**
-     * Invokes all no-arg {@code @Init} methods on an object created outside Guice's constructor
+     * Invokes all no-arg {@code @PostConstruct} methods on an object created outside Guice's constructor
      * injection path, such as the result of an {@code @Bean} factory method.
      * @param instance the initialized bean
      */
     public void invokeInit(Object instance) {
         for (Method method : instance.getClass().getDeclaredMethods()) {
-            if (method.isAnnotationPresent(Init.class) && method.getParameterCount() == 0) {
+            if (method.isAnnotationPresent(PostConstruct.class) && method.getParameterCount() == 0) {
                 method.setAccessible(true);
                 invokeInitMethod(instance, method);
             }
@@ -79,13 +79,13 @@ public final class TenonTypeListener implements TypeListener {
     }
 
     /**
-     * Registers all no-arg {@code @Destroy} methods of an object created outside Guice's
+     * Registers all no-arg {@code @PreDestroy} methods of an object created outside Guice's
      * constructor injection path, such as the result of an {@code @Bean} factory method.
      * @param instance the bean to register for destruction
      */
     public void registerDestroy(Object instance) {
         for (Method method : instance.getClass().getDeclaredMethods()) {
-            if (method.isAnnotationPresent(Destroy.class) && method.getParameterCount() == 0) {
+            if (method.isAnnotationPresent(PreDestroy.class) && method.getParameterCount() == 0) {
                 method.setAccessible(true);
                 destroyEntries.add(new DestroyEntry(instance, method));
             }
@@ -93,7 +93,7 @@ public final class TenonTypeListener implements TypeListener {
     }
 
     /**
-     * Invokes an {@code @Init} method and translates reflection failures.
+     * Invokes an {@code @PostConstruct} method and translates reflection failures.
      * @param instance the target instance
      * @param method the init method
      */
@@ -101,8 +101,8 @@ public final class TenonTypeListener implements TypeListener {
         try {
             method.invoke(instance);
         } catch (ReflectiveOperationException e) {
-            LOG.error("Failed to invoke @Init method: " + method.getName(), e);
-            throw new IllegalStateException("Init callback failed", e);
+            LOG.error("Failed to invoke @PostConstruct method: " + method.getName(), e);
+            throw new IllegalStateException("PostConstruct callback failed", e);
         }
     }
 
@@ -115,7 +115,7 @@ public final class TenonTypeListener implements TypeListener {
             try {
                 entry.method.invoke(entry.instance);
             } catch (ReflectiveOperationException e) {
-                LOG.warn("Failed to invoke @Destroy method: " + entry.method.getName(), e);
+                LOG.warn("Failed to invoke @PreDestroy method: " + entry.method.getName(), e);
             }
         }
         destroyEntries.clear();
