@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import com.google.inject.Injector;
 import com.google.inject.Key;
 import com.google.inject.name.Named;
+import io.grpc.CompressorRegistry;
 import io.grpc.Metadata;
 import io.grpc.Server;
 import io.grpc.ServerCall;
@@ -22,6 +23,8 @@ import org.tenonframework.rpc.exception.RpcException;
 import org.tenonframework.rpc.grpc.codec.GrpcCodec;
 import org.tenonframework.rpc.grpc.codec.GrpcEnvelope;
 import org.tenonframework.rpc.grpc.codec.GrpcProtocol;
+import org.tenonframework.rpc.grpc.codec.GzipCompressor;
+import org.tenonframework.rpc.grpc.codec.MetadataKeys;
 import org.tenonframework.rpc.grpc.config.GrpcConfiguration;
 import org.tenonframework.rpc.grpc.mark.RpcService;
 import org.tenonframework.rpc.mark.Remote;
@@ -29,7 +32,9 @@ import org.tenonframework.rpc.message.RpcRequest;
 import org.tenonframework.rpc.registry.ServiceInstance;
 import org.tenonframework.rpc.registry.ServiceRegistry;
 
-import java.lang.reflect.InvocationTargetException;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -42,7 +47,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Starts an embedded gRPC server on {@link ContextRefreshedEvent} and exposes all
@@ -65,6 +76,7 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
     private final List<ServiceInstance> registered = new ArrayList<>();
     private volatile ServiceRegistry registry;
     private volatile Server server;
+    private volatile ExecutorService businessExecutor;
 
     /**
      * Creates the lifecycle listener.
@@ -107,19 +119,67 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
                 .addMethod(GrpcProtocol.INVOKE, handler())
                 .build();
         try {
-            server = NettyServerBuilder
+            NettyServerBuilder builder = NettyServerBuilder
                     .forAddress(new InetSocketAddress(config.getServerHost(), config.getServerPort()))
                     .maxInboundMessageSize(config.getMaxInboundMessageSize())
-                    .addService(definition)
-                    .build()
-                    .start();
+                    .addService(definition);
+            ExecutorService executor = createBusinessExecutor();
+            if (executor != null) {
+                builder.executor(executor);
+                businessExecutor = executor;
+            }
+            if (config.isGzipEnabled()) {
+                CompressorRegistry compressors = CompressorRegistry.newEmptyInstance();
+                compressors.register(GzipCompressor.INSTANCE);
+                builder.compressorRegistry(compressors);
+            }
+            server = builder.build().start();
             LOG.info("Tenon gRPC server started on " + config.getServerHost()
-                    + ":" + server.getPort() + " with " + services.size() + " service(s)");
+                    + ":" + server.getPort() + " with " + services.size()
+                    + " service(s), executor=" + config.getServerExecutor()
+                    + ", compression=" + config.getCompression());
             registerServices();
         } catch (Exception e) {
+            shutdownBusinessExecutor();
             throw new IllegalStateException("Failed to start Tenon gRPC server on port "
                     + config.getServerPort(), e);
         }
+    }
+
+    private ExecutorService createBusinessExecutor() {
+        String mode = config.getServerExecutor();
+        if ("direct".equals(mode)) {
+            LOG.warn("gRPC server executor is 'direct': business methods will run on Netty EventLoop threads");
+            return null;
+        }
+        if ("virtual".equals(mode)) {
+            try {
+                ExecutorService virtual = (ExecutorService) Executors.class
+                        .getMethod("newVirtualThreadPerTaskExecutor").invoke(null);
+                LOG.info("Using virtual threads for gRPC business methods");
+                return virtual;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                LOG.info("Virtual threads unavailable; falling back to bounded gRPC business pool");
+            }
+        }
+        return createFixedExecutor();
+    }
+
+    private ExecutorService createFixedExecutor() {
+        int threads = config.getServerExecutorThreads() > 0
+                ? config.getServerExecutorThreads()
+                : Math.max(16, Runtime.getRuntime().availableProcessors() * 2);
+        AtomicInteger sequence = new AtomicInteger();
+        ThreadFactory factory = runnable -> {
+            Thread thread = new Thread(runnable, "tenon-rpc-grpc-" + sequence.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                threads, threads, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), factory);
+        pool.allowCoreThreadTimeOut(true);
+        LOG.info("Using " + threads + " fixed threads for gRPC business methods");
+        return pool;
     }
 
     private void registerServices() {
@@ -179,14 +239,15 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
                     continue;
                 }
                 String serviceName = RpcRequest.resolveServiceName(interfaceType);
-                Map<String, Method> methods = new LinkedHashMap<>();
+                Map<String, RpcMethod> methods = new LinkedHashMap<>();
                 for (Method method : interfaceType.getMethods()) {
                     if (method.isDefault() || method.getDeclaringClass() == Object.class) {
                         continue;
                     }
-                    methods.put(method.getName(), method);
-                    methods.put(RpcRequest.resolveMethodName(method), method);
-                    methods.put(capitalize(method.getName()), method);
+                    RpcMethod compiled = compile(method, instance);
+                    methods.put(method.getName(), compiled);
+                    methods.put(RpcRequest.resolveMethodName(method), compiled);
+                    methods.put(capitalize(method.getName()), compiled);
                 }
                 services.put(serviceName, new ServiceEntry(serviceName,
                         interfaceType.getAnnotation(Remote.class), instance, methods));
@@ -201,10 +262,13 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
                 if (key.endsWith(Metadata.BINARY_HEADER_SUFFIX)) {
                     continue;
                 }
-                Metadata.Key<String> metadataKey = Metadata.Key.of(key, Metadata.ASCII_STRING_MARSHALLER);
-                String value = headers.get(metadataKey);
-                if (value != null) {
-                    wire.put(key, value);
+                try {
+                    String value = headers.get(MetadataKeys.of(key));
+                    if (value != null) {
+                        wire.put(key, value);
+                    }
+                } catch (IllegalArgumentException e) {
+                    LOG.debug("Skipping invalid gRPC header: " + key);
                 }
             }
             return ServerCalls.asyncUnaryCall((byte[] request, StreamObserver<byte[]> observer) -> {
@@ -227,9 +291,7 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
         Map<String, String> logical = logicalHeaders(envelope.getHeaders(), metadata);
         try {
             Object result = RpcContext.callWith(logical, () -> dispatch(envelope));
-            response.setResultJson(codec.encodeResult(result));
-        } catch (InvocationTargetException e) {
-            applyFailure(response, e.getTargetException());
+            response.setResult(codec.toJsonNode(result));
         } catch (Throwable t) {
             applyFailure(response, t);
         }
@@ -242,13 +304,13 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
             throw new RpcException("UNIMPLEMENTED",
                     "Unknown RPC service: " + envelope.getService(), false);
         }
-        Method method = entry.methods.get(envelope.getMethod());
+        RpcMethod method = entry.methods.get(envelope.getMethod());
         if (method == null) {
             throw new RpcException("UNIMPLEMENTED",
                     "Unknown RPC method: " + envelope.getService() + "#" + envelope.getMethod(), false);
         }
-        Object[] arguments = codec.decodeArguments(envelope.getArgsJson(), method.getParameterTypes());
-        return method.invoke(entry.instance, arguments);
+        Object[] arguments = codec.decodeArguments(envelope.getArgs(), method.parameterTypes());
+        return method.invoke(arguments);
     }
 
     private static Map<String, String> logicalHeaders(Map<String, String> envelopeHeaders,
@@ -370,6 +432,41 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
             Thread.currentThread().interrupt();
         }
         server = null;
+        shutdownBusinessExecutor();
+    }
+
+    private void shutdownBusinessExecutor() {
+        ExecutorService executor = businessExecutor;
+        if (executor == null) {
+            return;
+        }
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(config.getShutdownTimeoutSeconds(), TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+        businessExecutor = null;
+    }
+
+    private static RpcMethod compile(Method method, Object instance) {
+        MethodHandle spreader = null;
+        try {
+            MethodHandle bound = MethodHandles.lookup().unreflect(method).bindTo(instance);
+            MethodType type = bound.type();
+            MethodType objectParams = MethodType.methodType(type.returnType(),
+                    Collections.nCopies(type.parameterCount(), Object.class));
+            spreader = bound.asType(objectParams)
+                    .asSpreader(Object[].class, type.parameterCount())
+                    .asType(MethodType.methodType(Object.class, Object[].class));
+        } catch (IllegalAccessException | RuntimeException e) {
+            LOG.debug("MethodHandle unavailable for " + method + ", using reflection: "
+                    + e.getMessage());
+        }
+        return new RpcMethod(method, instance, spreader);
     }
 
     /**
@@ -381,14 +478,58 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
         private final String serviceName;
         private final Remote remote;
         private final Object instance;
-        private final Map<String, Method> methods;
+        private final Map<String, RpcMethod> methods;
 
         private ServiceEntry(String serviceName, Remote remote, Object instance,
-                             Map<String, Method> methods) {
+                             Map<String, RpcMethod> methods) {
             this.serviceName = serviceName;
             this.remote = remote;
             this.instance = instance;
             this.methods = methods;
+        }
+    }
+
+    /**
+     * Precompiled method call site avoiding reflection on the invocation hot path.
+     *
+     * @author Tang
+     */
+    private static final class RpcMethod {
+        private final Method method;
+        private final Object instance;
+        private final MethodHandle spreader;
+
+        private RpcMethod(Method method, Object instance, MethodHandle spreader) {
+            this.method = method;
+            this.instance = instance;
+            this.spreader = spreader;
+        }
+
+        private Class<?>[] parameterTypes() {
+            return method.getParameterTypes();
+        }
+
+        private Object invoke(Object[] arguments) throws Exception {
+            try {
+                return spreader != null
+                        ? (Object) spreader.invokeExact(arguments)
+                        : method.invoke(instance, arguments);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                Throwable cause = e.getTargetException();
+                if (cause instanceof Exception) {
+                    throw (Exception) cause;
+                }
+                if (cause instanceof Error) {
+                    throw (Error) cause;
+                }
+                throw new RuntimeException(cause);
+            } catch (Exception e) {
+                throw e;
+            } catch (Error e) {
+                throw e;
+            } catch (Throwable t) {
+                throw new RuntimeException(t);
+            }
         }
     }
 }

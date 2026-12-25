@@ -18,6 +18,7 @@ import org.tenonframework.rpc.exception.RpcException;
 import org.tenonframework.rpc.grpc.codec.GrpcCodec;
 import org.tenonframework.rpc.grpc.codec.GrpcEnvelope;
 import org.tenonframework.rpc.grpc.codec.GrpcProtocol;
+import org.tenonframework.rpc.grpc.codec.MetadataKeys;
 import org.tenonframework.rpc.grpc.config.GrpcConfiguration;
 import org.tenonframework.rpc.message.RpcRequest;
 import org.tenonframework.rpc.message.RpcResponse;
@@ -90,6 +91,9 @@ public final class GrpcTransport implements RpcTransport {
         CallOptions options = CallOptions.DEFAULT.withDeadlineAfter(
                 request.timeoutMillis() > 0 ? request.timeoutMillis() : 3000,
                 TimeUnit.MILLISECONDS);
+        if (config.isGzipEnabled()) {
+            options = options.withCompression("gzip");
+        }
         try {
             byte[] responseBytes = ClientCalls.blockingUnaryCall(
                     intercepted, GrpcProtocol.INVOKE, options, codec.encodeRequest(request));
@@ -98,7 +102,7 @@ public final class GrpcTransport implements RpcTransport {
                 return RpcResponse.failure(new RpcException(envelope.getErrorCode(),
                         envelope.getErrorMessage(), envelope.isRetryable()));
             }
-            return RpcResponse.ok(codec.decodeResult(envelope.getResultJson(), request.returnType()));
+            return RpcResponse.ok(codec.decodeResult(envelope.getResult(), request.returnType()));
         } catch (StatusRuntimeException e) {
             Status.Code code = e.getStatus().getCode();
             boolean retryable = code == Status.Code.UNAVAILABLE
@@ -157,8 +161,7 @@ public final class GrpcTransport implements RpcTransport {
                 continue;
             }
             try {
-                Metadata.Key<String> key = Metadata.Key.of(entry.getKey(),
-                        Metadata.ASCII_STRING_MARSHALLER);
+                Metadata.Key<String> key = MetadataKeys.of(entry.getKey());
                 metadata.put(key, entry.getValue());
             } catch (IllegalArgumentException e) {
                 LOG.warn("Skipping invalid gRPC metadata key: " + entry.getKey());

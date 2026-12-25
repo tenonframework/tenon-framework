@@ -54,16 +54,18 @@ public final class RpcInvoker implements AutoCloseable {
         }
         this.config = config;
         this.transport = transport;
-        this.timeoutExecutor = Executors.newCachedThreadPool(new ThreadFactory() {
-            private final AtomicInteger sequence = new AtomicInteger();
+        this.timeoutExecutor = transport.supportsTimeout() ? null : Executors.newCachedThreadPool(
+                new ThreadFactory() {
+                    private final AtomicInteger sequence = new AtomicInteger();
 
-            @Override
-            public Thread newThread(Runnable runnable) {
-                Thread thread = new Thread(runnable, "tenon-rpc-timeout-" + sequence.incrementAndGet());
-                thread.setDaemon(true);
-                return thread;
-            }
-        });
+                    @Override
+                    public Thread newThread(Runnable runnable) {
+                        Thread thread = new Thread(runnable,
+                                "tenon-rpc-timeout-" + sequence.incrementAndGet());
+                        thread.setDaemon(true);
+                        return thread;
+                    }
+                });
     }
 
     /**
@@ -233,6 +235,8 @@ public final class RpcInvoker implements AutoCloseable {
     @Destroy
     @Override
     public void close() {
-        timeoutExecutor.shutdown();
+        if (timeoutExecutor != null) {
+            timeoutExecutor.shutdown();
+        }
     }
 }

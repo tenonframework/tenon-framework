@@ -147,6 +147,9 @@
 | `max-inbound-message-size` | `4194304` | gRPC 最大消息字节数 |
 | `use-tls` | `false` | 客户端通道启用 TLS |
 | `shutdown-timeout-seconds` | `5` | 优雅停机等待秒数 |
+| `server-executor` | `virtual` | 业务执行器：`virtual`、`fixed` 或 `direct` |
+| `server-executor-threads` | `0` | 固定/降级业务线程池最大线程数；`0` 自动计算 |
+| `compression` | `none` | 消息压缩：`none` 或 `gzip` |
 
 ## rpc.etcd
 

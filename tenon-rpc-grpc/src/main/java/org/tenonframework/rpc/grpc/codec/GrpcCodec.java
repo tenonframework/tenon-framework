@@ -6,10 +6,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.tenonframework.rpc.message.RpcRequest;
 
-import java.nio.charset.StandardCharsets;
-
 /**
  * Jackson-based serializer for the gRPC JSON envelope and RPC arguments/results.
+ *
+ * <p>Arguments and results are embedded as native JSON nodes to avoid double JSON escaping and
+ * redundant serialization passes. Legacy envelopes carrying string {@code argsJson} /
+ * {@code resultJson} fields are decoded transparently.</p>
  *
  * @author Tang
  */
@@ -44,12 +46,8 @@ public final class GrpcCodec {
         envelope.setService(request.service());
         envelope.setMethod(request.method());
         envelope.setHeaders(request.headers());
-        try {
-            envelope.setArgsJson(mapper.writeValueAsString(request.arguments()));
-            return mapper.writeValueAsBytes(envelope);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to encode RPC request", e);
-        }
+        envelope.setArgs(toJsonNode(request.arguments()));
+        return encodeEnvelope(envelope);
     }
 
     /**
@@ -66,13 +64,20 @@ public final class GrpcCodec {
     }
 
     /**
-     * Decodes envelope bytes.
+     * Decodes envelope bytes, normalizing legacy string payloads into JSON nodes.
      * @param bytes the serialized bytes
      * @return the envelope
      */
     public GrpcEnvelope decodeEnvelope(byte[] bytes) {
         try {
-            return mapper.readValue(bytes, GrpcEnvelope.class);
+            GrpcEnvelope envelope = mapper.readValue(bytes, GrpcEnvelope.class);
+            if (envelope.getArgs() == null && envelope.getArgsJson() != null) {
+                envelope.setArgs(mapper.readTree(envelope.getArgsJson()));
+            }
+            if (envelope.getResult() == null && envelope.getResultJson() != null) {
+                envelope.setResult(mapper.readTree(envelope.getResultJson()));
+            }
+            return envelope;
         } catch (Exception e) {
             throw new IllegalStateException("Failed to decode RPC envelope", e);
         }
@@ -92,7 +97,26 @@ public final class GrpcCodec {
             return new Object[parameterTypes.length];
         }
         try {
-            JsonNode array = mapper.readTree(argsJson);
+            return decodeArguments(mapper.readTree(argsJson), parameterTypes);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to decode RPC arguments: " + argsJson, e);
+        }
+    }
+
+    /**
+     * Deserializes a decoded JSON arguments node into typed Java arguments.
+     * @param array the arguments node
+     * @param parameterTypes the target parameter types
+     * @return the typed arguments
+     */
+    public Object[] decodeArguments(JsonNode array, Class<?>[] parameterTypes) {
+        if (parameterTypes == null || parameterTypes.length == 0) {
+            return new Object[0];
+        }
+        if (array == null || array.isNull()) {
+            return new Object[parameterTypes.length];
+        }
+        try {
             Object[] arguments = new Object[parameterTypes.length];
             for (int i = 0; i < parameterTypes.length; i++) {
                 JsonNode node = array.isArray() && i < array.size() ? array.get(i) : null;
@@ -101,8 +125,17 @@ public final class GrpcCodec {
             }
             return arguments;
         } catch (Exception e) {
-            throw new IllegalStateException("Failed to decode RPC arguments: " + argsJson, e);
+            throw new IllegalStateException("Failed to decode RPC arguments: " + array, e);
         }
+    }
+
+    /**
+     * Serializes a result value into a JSON node for embedding in the envelope.
+     * @param result the result
+     * @return the JSON node, or {@code null} for a {@code void} result
+     */
+    public JsonNode toJsonNode(Object result) {
+        return result == null ? null : mapper.valueToTree(result);
     }
 
     /**
@@ -111,14 +144,8 @@ public final class GrpcCodec {
      * @return the JSON string, or {@code null} for a {@code void} result
      */
     public String encodeResult(Object result) {
-        if (result == null) {
-            return null;
-        }
-        try {
-            return mapper.writeValueAsString(result);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to encode RPC result", e);
-        }
+        JsonNode node = toJsonNode(result);
+        return node == null ? null : node.toString();
     }
 
     /**
@@ -134,11 +161,29 @@ public final class GrpcCodec {
             return null;
         }
         try {
-            return mapper.readValue(resultJson.getBytes(StandardCharsets.UTF_8),
-                    mapper.constructType(returnType));
+            return decodeResult(mapper.readTree(resultJson), returnType);
         } catch (Exception e) {
             throw new IllegalStateException("Failed to decode RPC result as "
                     + returnType.getName() + ": " + resultJson, e);
+        }
+    }
+
+    /**
+     * Deserializes a decoded JSON result node to the declared return type.
+     * @param resultNode the result node
+     * @param returnType the declared return type
+     * @return the typed result
+     */
+    public Object decodeResult(JsonNode resultNode, Class<?> returnType) {
+        if (returnType == void.class || returnType == Void.class
+                || resultNode == null || resultNode.isNull()) {
+            return null;
+        }
+        try {
+            return mapper.treeToValue(resultNode, mapper.constructType(returnType));
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to decode RPC result as "
+                    + returnType.getName() + ": " + resultNode, e);
         }
     }
 }

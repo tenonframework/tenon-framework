@@ -96,6 +96,9 @@ rpc:
     max-inbound-message-size: 4194304
     use-tls: false
     shutdown-timeout-seconds: 5
+    server-executor: virtual
+    server-executor-threads: 0
+    compression: none
   etcd:
     enabled: true
     endpoints: [http://127.0.0.1:2379]
@@ -124,6 +127,9 @@ rpc:
 | `rpc.grpc.max-inbound-message-size` | `4194304` | gRPC 最大消息大小 |
 | `rpc.grpc.use-tls` | `false` | 客户端通道是否使用 TLS |
 | `rpc.grpc.shutdown-timeout-seconds` | `5` | 优雅停机等待秒数 |
+| `rpc.grpc.server-executor` | `virtual` | 业务执行器：`virtual`（虚拟线程）、`fixed`（有界线程池）、`direct`（直接在 Netty EventLoop 执行，不推荐） |
+| `rpc.grpc.server-executor-threads` | `0` | `fixed` 及 Java 17–24 降级模式的最大线程数；`0` 表示自动取 `max(16, cpus * 2)` |
+| `rpc.grpc.compression` | `none` | 消息压缩：`none` 或 `gzip`（客户端请求与服务端响应双向生效） |
 | `rpc.etcd.enabled` | `true` | 模块在 classpath 中时是否绑定 etcd 注册中心 |
 | `rpc.etcd.endpoints` | `[http://127.0.0.1:2379]` | etcd v3 客户端地址列表 |
 | `rpc.etcd.prefix` | `/tenon/rpc` | 服务实例键前缀 |
@@ -151,6 +157,12 @@ rpc:
 
 完整可运行示例见 `examples/example-grpc-api`（共享契约）、`examples/example-grpc-server` 与 `examples/example-grpc-client`（各含中英文 README）。
 
+## 性能调优
+
+- **独立业务执行器**：默认 `server-executor: virtual`，服务方法不会在 Netty EventLoop 上执行，慢查询或阻塞 IO 不会卡住 HTTP/2 帧处理。Java 17–24 上 `virtual` 自动降级为有界守护线程池（大小 `max(16, cpus * 2)` 或 `server-executor-threads`）；`fixed` 可指定固定线程数；`direct` 仅适合无阻塞基准测试。停机时执行器在 gRPC 服务端排空后关闭。
+- **单次 JSON 编码**：参数与结果以原生 JSON 节点（`args` / `result`）嵌入信封，不再二次转义 JSON 字符串，减少分配与包体；旧的 `argsJson` / `resultJson` 信封仍可正常解码并兼容输出。方法分发使用预编译的 `MethodHandle` spreader，`Metadata.Key` 也做了缓存。
+- **可选 gzip 压缩**：在服务端与消费端同时设置 `compression: gzip` 可压缩大 payload；gRPC Java 1.86 自带 gzip 解压但不含压缩器，`tenon-rpc-grpc` 注册了 `GzipCompressor` 支持双向压缩。小包低延迟场景建议保持默认 `none`，避免压缩开销大于带宽收益。
+
 ## ThreadValue 传播
 
 `RpcContext` 使用 `ThreadValue` 保存逻辑元数据（Java 25 为 Scoped Value，Java 17~24 为 ThreadLocal）：
@@ -172,7 +184,7 @@ RpcContext.get("trace-id");      // 调用方作用域内仍为 "abc-123"
 
 ## 协议说明
 
-`tenon-rpc-grpc` 使用单一的通用一元方法 `tenon.rpc.RpcService/Invoke`，在 Netty HTTP/2 上传输 JSON 信封（`service`、`method`、`argsJson`、`resultJson`、`headers`、`errorCode`、`errorMessage`、`retryable`）。这样无需为每个 `@Remote` 接口生成 protobuf 代码，同时保留标准 gRPC 截止时间、metadata 与传输能力。参数与返回值由 Jackson 序列化（已注册 `JavaTimeModule`）；泛型集合元素类型与流式 RPC 暂不在此通用信封覆盖范围内。
+`tenon-rpc-grpc` 使用单一的通用一元方法 `tenon.rpc.RpcService/Invoke`，在 Netty HTTP/2 上传输 JSON 信封（`service`、`method`、`args`、`result`、`headers`、`errorCode`、`errorMessage`、`retryable`；同时兼容旧版字符串字段 `argsJson` / `resultJson`）。这样无需为每个 `@Remote` 接口生成 protobuf 代码，同时保留标准 gRPC 截止时间、metadata 与传输能力。参数与返回值由 Jackson 序列化（已注册 `JavaTimeModule`）；泛型集合元素类型与流式 RPC 暂不在此通用信封覆盖范围内。
 
 ## 生命周期
 

@@ -25,6 +25,9 @@ import java.util.Map;
  *     max-inbound-message-size: 4194304
  *     use-tls: false
  *     shutdown-timeout-seconds: 5
+ *     server-executor: virtual
+ *     server-executor-threads: 0
+ *     compression: none
  * </pre>
  *
  * @author Tang
@@ -112,6 +115,18 @@ public final class GrpcConfigLoader {
         Integer shutdown = readInt(section, "shutdown-timeout-seconds", "shutdownTimeoutSeconds");
         if (shutdown != null) {
             config.setShutdownTimeoutSeconds(shutdown);
+        }
+        String executor = readString(section, "server-executor", "serverExecutor");
+        if (executor != null) {
+            config.setServerExecutor(executor);
+        }
+        Integer executorThreads = readInt(section, "server-executor-threads", "serverExecutorThreads");
+        if (executorThreads != null) {
+            config.setServerExecutorThreads(executorThreads);
+        }
+        String compression = readString(section, "compression", "compression");
+        if (compression != null) {
+            config.setCompression(compression);
         }
         return config;
     }

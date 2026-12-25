@@ -96,6 +96,9 @@ rpc:
     max-inbound-message-size: 4194304
     use-tls: false
     shutdown-timeout-seconds: 5
+    server-executor: virtual
+    server-executor-threads: 0
+    compression: none
   etcd:
     enabled: true
     endpoints: [http://127.0.0.1:2379]
@@ -124,6 +127,9 @@ rpc:
 | `rpc.grpc.max-inbound-message-size` | `4194304` | Maximum gRPC message size |
 | `rpc.grpc.use-tls` | `false` | Uses TLS instead of plaintext for client channels |
 | `rpc.grpc.shutdown-timeout-seconds` | `5` | Graceful shutdown wait |
+| `rpc.grpc.server-executor` | `virtual` | Business executor: `virtual` (virtual threads), `fixed` (bounded pool) or `direct` (Netty EventLoop, not recommended) |
+| `rpc.grpc.server-executor-threads` | `0` | Maximum threads for `fixed` / Java 17–24 fallback; `0` auto-sizes to `max(16, cpus * 2)` |
+| `rpc.grpc.compression` | `none` | Message compression: `none` or `gzip` (applied to both client calls and server responses) |
 | `rpc.etcd.enabled` | `true` | Binds the etcd registry when the module is on the classpath |
 | `rpc.etcd.endpoints` | `[http://127.0.0.1:2379]` | etcd v3 client endpoints |
 | `rpc.etcd.prefix` | `/tenon/rpc` | Key prefix for registered instances |
@@ -151,6 +157,12 @@ Add `tenon-rpc-registry-etcd` on both provider and consumer classpaths:
 
 See `examples/example-grpc-api` (shared contract), `examples/example-grpc-server` and `examples/example-grpc-client` (each with English and Chinese READMEs) for runnable end-to-end examples.
 
+## Performance tuning
+
+- **Isolated business executor**: by default (`server-executor: virtual`) service methods never run on Netty EventLoop threads, so slow queries or blocking IO cannot stall HTTP/2 frame processing. On Java 17–24, `virtual` automatically falls back to a bounded daemon pool (size `max(16, cpus * 2)` or `server-executor-threads`). Use `fixed` to pin an explicit pool size, or `direct` only for non-blocking benchmarks. The pool is shut down after the gRPC server finishes draining on `@Destroy`.
+- **Single-pass JSON envelope**: arguments and results are embedded as native JSON nodes (`args` / `result`) instead of double-escaped JSON strings, reducing allocation and wire size. Legacy `argsJson` / `resultJson` envelopes are still decoded and emitted for peers built with older versions. Dispatch uses precompiled `MethodHandle` spreaders, and `Metadata.Key` instances are cached.
+- **Optional gzip compression**: set `compression: gzip` on both provider and consumer to compress large payloads; gRPC Java 1.86 ships with gzip decompression but no compressor, so `tenon-rpc-grpc` registers `GzipCompressor` for both directions. Keep `none` (default) for small low-latency calls where compression cost exceeds bandwidth savings.
+
 ## ThreadValue propagation
 
 `RpcContext` stores logical metadata in a `ThreadValue` (Scoped Value on Java 25, ThreadLocal otherwise):
@@ -172,7 +184,7 @@ On the server, the gRPC handler re-binds the received headers via `RpcContext.ca
 
 ## Protocol notes
 
-`tenon-rpc-grpc` uses one generic unary method, `tenon.rpc.RpcService/Invoke`, carrying a JSON envelope (`service`, `method`, `argsJson`, `resultJson`, `headers`, `errorCode`, `errorMessage`, `retryable`) over Netty HTTP/2. This avoids protobuf code generation for each `@Remote` interface while keeping standard gRPC deadlines, metadata and transports. Arguments and return values are serialized by Jackson (`JavaTimeModule` registered); generic collection element types and streaming RPCs are not covered by this generic envelope.
+`tenon-rpc-grpc` uses one generic unary method, `tenon.rpc.RpcService/Invoke`, carrying a JSON envelope (`service`, `method`, `args`, `result`, `headers`, `errorCode`, `errorMessage`, `retryable`; legacy string `argsJson` / `resultJson` fields remain supported) over Netty HTTP/2. This avoids protobuf code generation for each `@Remote` interface while keeping standard gRPC deadlines, metadata and transports. Arguments and return values are serialized by Jackson (`JavaTimeModule` registered); generic collection element types and streaming RPCs are not covered by this generic envelope.
 
 ## Lifecycle
 

@@ -147,6 +147,9 @@ Configuration lives in `config.yml` at the classpath root (or an external file p
 | `max-inbound-message-size` | `4194304` | Maximum gRPC message size in bytes |
 | `use-tls` | `false` | Use TLS for client channels |
 | `shutdown-timeout-seconds` | `5` | Graceful shutdown wait |
+| `server-executor` | `virtual` | Business executor: `virtual`, `fixed` or `direct` |
+| `server-executor-threads` | `0` | Max fixed/fallback business threads; `0` auto-sizes |
+| `compression` | `none` | Message compression: `none` or `gzip` |
 
 ## rpc.etcd
 

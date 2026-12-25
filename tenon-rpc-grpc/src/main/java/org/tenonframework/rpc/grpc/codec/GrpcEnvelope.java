@@ -1,22 +1,46 @@
 package org.tenonframework.rpc.grpc.codec;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
  * Wire envelope carrying one RPC invocation or its response over gRPC.
  *
+ * <p>Arguments and results are embedded as native JSON nodes ({@code args} / {@code result}) so
+ * a call requires only one serialization pass without double-escaping. The legacy string fields
+ * {@code argsJson} / {@code resultJson} are still accepted on deserialization and emitted when an
+ * envelope was constructed with the legacy setters, keeping wire compatibility with older peers.</p>
+ *
  * @author Tang
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public final class GrpcEnvelope {
 
     private String service;
     private String method;
-    private String argsJson;
-    private String resultJson;
+
+    @JsonProperty("args")
+    private JsonNode args;
+
+    @JsonProperty("argsJson")
+    private String legacyArgsJson;
+
+    @JsonProperty("result")
+    private JsonNode result;
+
+    @JsonProperty("resultJson")
+    private String legacyResultJson;
+
     private String errorCode;
     private String errorMessage;
     private boolean retryable;
+
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private Map<String, String> headers = new LinkedHashMap<>();
 
     /**
@@ -58,35 +82,83 @@ public final class GrpcEnvelope {
     }
 
     /**
-     * Returns the JSON array of call arguments.
-     * @return the arguments JSON
+     * Returns the native JSON arguments node.
+     * @return the arguments node, or {@code null}
      */
-    public String getArgsJson() {
-        return argsJson;
+    public JsonNode getArgs() {
+        return args;
     }
 
     /**
-     * Sets the JSON array of call arguments.
+     * Sets the native JSON arguments node.
+     * @param args the arguments node
+     */
+    public void setArgs(JsonNode args) {
+        this.args = args;
+        if (args != null) {
+            this.legacyArgsJson = null;
+        }
+    }
+
+    /**
+     * Returns the JSON array of call arguments in legacy string form.
+     * @return the arguments JSON, or {@code null}
+     */
+    @JsonIgnore
+    public String getArgsJson() {
+        return args != null ? args.toString() : legacyArgsJson;
+    }
+
+    /**
+     * Sets the JSON array of call arguments in legacy string form.
      * @param argsJson the arguments JSON
      */
+    @JsonIgnore
     public void setArgsJson(String argsJson) {
-        this.argsJson = argsJson;
+        this.legacyArgsJson = argsJson;
+        if (argsJson != null) {
+            this.args = null;
+        }
     }
 
     /**
-     * Returns the JSON-encoded result value.
-     * @return the result JSON
+     * Returns the native JSON result node.
+     * @return the result node, or {@code null}
      */
-    public String getResultJson() {
-        return resultJson;
+    public JsonNode getResult() {
+        return result;
     }
 
     /**
-     * Sets the JSON-encoded result value.
+     * Sets the native JSON result node.
+     * @param result the result node
+     */
+    public void setResult(JsonNode result) {
+        this.result = result;
+        if (result != null) {
+            this.legacyResultJson = null;
+        }
+    }
+
+    /**
+     * Returns the JSON-encoded result value in legacy string form.
+     * @return the result JSON, or {@code null}
+     */
+    @JsonIgnore
+    public String getResultJson() {
+        return result != null ? result.toString() : legacyResultJson;
+    }
+
+    /**
+     * Sets the JSON-encoded result value in legacy string form.
      * @param resultJson the result JSON
      */
+    @JsonIgnore
     public void setResultJson(String resultJson) {
-        this.resultJson = resultJson;
+        this.legacyResultJson = resultJson;
+        if (resultJson != null) {
+            this.result = null;
+        }
     }
 
     /**
