@@ -1,7 +1,8 @@
 package org.tenonframework.core.thread;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -197,6 +198,30 @@ public final class ThreadValue<T> {
         return new Scope();
     }
 
+    /**
+     * Runs a task in a structured scope binding a fresh slot for every registered holder.
+     * This is the allocation-free entry point for request dispatch, avoiding the temporary
+     * {@link Scope} builder and its map when no holder is pre-bound.
+     * @param task the task
+     */
+    public static void runInScope(Runnable task) {
+        if (!SCOPED) {
+            task.run();
+            return;
+        }
+        Object carrier = null;
+        for (ThreadValue<?> holder : INSTANCES) {
+            if (holder.scopedKey != null) {
+                carrier = Scoped.where(carrier, holder.scopedKey, new Slot<>());
+            }
+        }
+        if (carrier == null) {
+            task.run();
+            return;
+        }
+        Scoped.run(carrier, task);
+    }
+
     private Slot<T> currentSlot(boolean create) {
         if (scopedKey != null) {
             Object scoped = Scoped.slot(scopedKey);
@@ -251,7 +276,7 @@ public final class ThreadValue<T> {
      */
     public static final class Scope {
 
-        private final Map<ThreadValue<?>, Object> values = new LinkedHashMap<>();
+        private Map<ThreadValue<?>, Object> values;
 
         private Scope() {
         }
@@ -264,6 +289,9 @@ public final class ThreadValue<T> {
          * @return this scope
          */
         public <T> Scope with(ThreadValue<T> key, T value) {
+            if (values == null) {
+                values = new LinkedHashMap<>();
+            }
             values.put(key, value);
             return this;
         }
@@ -282,7 +310,7 @@ public final class ThreadValue<T> {
                 if (holder.scopedKey == null) {
                     continue;
                 }
-                Object value = values.get(holder);
+                Object value = values == null ? null : values.get(holder);
                 Slot<?> slot = value == null ? new Slot<>() : new Slot<>(value);
                 carrier = Scoped.where(carrier, holder.scopedKey, slot);
             }
@@ -315,6 +343,10 @@ public final class ThreadValue<T> {
         }
 
         private void runWithThreadLocal(Runnable task) {
+            if (values == null) {
+                task.run();
+                return;
+            }
             Map<ThreadValue<?>, Slot<?>> saved = new LinkedHashMap<>();
             for (Map.Entry<ThreadValue<?>, Object> entry : values.entrySet()) {
                 saved.put(entry.getKey(), replace(entry.getKey(), entry.getValue()));
@@ -373,12 +405,21 @@ public final class ThreadValue<T> {
 
         private static final Class<?> KEY_CLASS = load("java.lang.ScopedValue");
         private static final Class<?> CARRIER_CLASS = load("java.lang.ScopedValue$Carrier");
-        private static final Method NEW_INSTANCE = method(KEY_CLASS, "newInstance");
-        private static final Method WHERE = method(KEY_CLASS, "where", KEY_CLASS, Object.class);
-        private static final Method GET = method(KEY_CLASS, "get");
-        private static final Method IS_BOUND = method(KEY_CLASS, "isBound");
-        private static final Method CARRIER_WHERE = method(CARRIER_CLASS, "where", KEY_CLASS, Object.class);
-        private static final Method CARRIER_RUN = method(CARRIER_CLASS, "run", Runnable.class);
+        private static final MethodHandle NEW_INSTANCE = findStatic(KEY_CLASS, "newInstance",
+                MethodType.methodType(KEY_CLASS), MethodType.methodType(Object.class));
+        private static final MethodHandle IS_BOUND = findVirtual(KEY_CLASS, "isBound",
+                MethodType.methodType(boolean.class), MethodType.methodType(boolean.class, Object.class));
+        private static final MethodHandle GET = findVirtual(KEY_CLASS, "get",
+                MethodType.methodType(Object.class), MethodType.methodType(Object.class, Object.class));
+        private static final MethodHandle WHERE = findStatic(KEY_CLASS, "where",
+                MethodType.methodType(CARRIER_CLASS, KEY_CLASS, Object.class),
+                MethodType.methodType(Object.class, Object.class, Object.class));
+        private static final MethodHandle CARRIER_WHERE = findVirtual(CARRIER_CLASS, "where",
+                MethodType.methodType(CARRIER_CLASS, KEY_CLASS, Object.class),
+                MethodType.methodType(Object.class, Object.class, Object.class, Object.class));
+        private static final MethodHandle CARRIER_RUN = findVirtual(CARRIER_CLASS, "run",
+                MethodType.methodType(void.class, Runnable.class),
+                MethodType.methodType(void.class, Object.class, Runnable.class));
 
         private Scoped() {
         }
@@ -401,63 +442,70 @@ public final class ThreadValue<T> {
             }
         }
 
-        private static Method method(Class<?> type, String name, Class<?>... parameters) {
+        private static MethodHandle findStatic(Class<?> type, String name,
+                                               MethodType signature, MethodType erased) {
             try {
-                return type.getMethod(name, parameters);
-            } catch (NoSuchMethodException e) {
+                return MethodHandles.publicLookup().findStatic(type, name, signature).asType(erased);
+            } catch (NoSuchMethodException | IllegalAccessException e) {
+                throw new IllegalStateException("Unsupported Scoped Value API: " + name, e);
+            }
+        }
+
+        private static MethodHandle findVirtual(Class<?> type, String name,
+                                                MethodType signature, MethodType erased) {
+            try {
+                return MethodHandles.publicLookup().findVirtual(type, name, signature).asType(erased);
+            } catch (NoSuchMethodException | IllegalAccessException e) {
                 throw new IllegalStateException("Unsupported Scoped Value API: " + name, e);
             }
         }
 
         private static Object newInstance() {
-            return invoke(NEW_INSTANCE, null);
+            try {
+                return NEW_INSTANCE.invokeExact();
+            } catch (Throwable t) {
+                throw rethrow(t);
+            }
         }
 
         private static Object slot(Object key) {
-            if (!((Boolean) invoke(IS_BOUND, key))) {
-                return null;
+            try {
+                boolean bound = (boolean) IS_BOUND.invokeExact(key);
+                if (!bound) {
+                    return null;
+                }
+                return GET.invokeExact(key);
+            } catch (Throwable t) {
+                throw rethrow(t);
             }
-            return invoke(GET, key);
         }
 
         private static Object where(Object carrier, Object key, Object slot) {
-            return carrier == null
-                    ? invoke(WHERE, null, key, slot)
-                    : invoke(CARRIER_WHERE, carrier, key, slot);
+            try {
+                return carrier == null
+                        ? WHERE.invokeExact(key, slot)
+                        : CARRIER_WHERE.invokeExact(carrier, key, slot);
+            } catch (Throwable t) {
+                throw rethrow(t);
+            }
         }
 
         private static void run(Object carrier, Runnable task) {
             try {
-                CARRIER_RUN.invoke(carrier, task);
-            } catch (IllegalAccessException e) {
-                throw new IllegalStateException("Cannot enter a Scoped Value scope", e);
-            } catch (InvocationTargetException e) {
-                Throwable cause = e.getCause();
-                if (cause instanceof RuntimeException) {
-                    throw (RuntimeException) cause;
-                }
-                if (cause instanceof Error) {
-                    throw (Error) cause;
-                }
-                throw new IllegalStateException(cause);
+                CARRIER_RUN.invokeExact(carrier, task);
+            } catch (Throwable t) {
+                throw rethrow(t);
             }
         }
 
-        private static Object invoke(Method method, Object target, Object... args) {
-            try {
-                return method.invoke(target, args);
-            } catch (IllegalAccessException e) {
-                throw new IllegalStateException("Cannot access Scoped Value API: " + method.getName(), e);
-            } catch (InvocationTargetException e) {
-                Throwable cause = e.getCause();
-                if (cause instanceof RuntimeException) {
-                    throw (RuntimeException) cause;
-                }
-                if (cause instanceof Error) {
-                    throw (Error) cause;
-                }
-                throw new IllegalStateException(cause);
+        private static RuntimeException rethrow(Throwable t) {
+            if (t instanceof RuntimeException) {
+                return (RuntimeException) t;
             }
+            if (t instanceof Error) {
+                throw (Error) t;
+            }
+            return new IllegalStateException("Cannot access Scoped Value API", t);
         }
     }
 }

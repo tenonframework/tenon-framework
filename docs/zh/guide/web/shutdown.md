@@ -6,18 +6,22 @@
 
 ```yaml
 app:
-  biz-threads: 8          # 业务并发数 / 固定池大小
-  virtual-threads: false  # Java 21+ 可设 true，改用虚拟线程
+  biz-threads: 8                 # 业务并发数 / 固定池大小
+  virtual-threads: false         # Java 21+ 可设 true，改用虚拟线程
+  biz-queue-capacity: 100        # 有界业务队列容量
+  biz-queue-timeout-millis: 2000 # 最长排队等待毫秒数；0 表示不限制
 ```
 
 - `biz-threads` 默认 `max(2, CPU 核数 × 2)`（4 核机器上为 8）。
-- `virtual-threads: false` 时是 `Executors.newFixedThreadPool(bizThreads)`，即该数量的平台线程 + 无界 `LinkedBlockingQueue`，**没有** `Semaphore`。
-- `virtual-threads: true` 时由 `new Semaphore(bizThreads, true)` 限制并发；`acquire()` 在 `dispatch()` 中被 Netty 事件循环线程调用，许可耗尽时是**阻塞等待**而非立即拒绝，需结合下游容量设置。
+- `virtual-threads: false` 时是 `ThreadPoolExecutor` + `bizThreads` 个平台线程 + **有界** `ArrayBlockingQueue` + `AbortPolicy`；默认队列容量为 `max(100, bizThreads × 10)`。
+- `virtual-threads: true` 时由 `new Semaphore(bizThreads, true)` 限制并发，事件循环通过非阻塞 `tryAcquire()` 申请许可，不会阻塞等待。
+- 过载时快速失败返回 **HTTP 503**（`{"error":"server overloaded"}` + `Retry-After: 1`）；队列满或许可耗尽即拒绝。排队时间超过 `biz-queue-timeout-millis` 的任务由事件循环定时任务从队列摘除并返回 503（`{"error":"request queue timeout"}`），同时释放已聚合的请求体；配 `0` 可关闭排队超时。
+- 客户端已断开的请求在执行前被跳过，避免无效业务处理。
 - 停机阶段 `accepting=false`，新请求返回 503。
 - 每个业务任务都被 `ThreadValue.scope().run(...)` 包住，见 [作用域值](/zh/guide/thread-value)。
 
 ::: tip 小规格机器的取值
-`biz-threads` 应结合 CPU 核数、堆大小与下游连接池来定。4 核 8G 的主机上，默认 8（混合 I/O 型可到 16）比大的固定池更稳妥；固定池 + 无界队列在高负载下会堆积聚合后的请求体。
+`biz-threads` 应结合 CPU 核数、堆大小与下游连接池来定。4 核 8G 的主机上，默认 8（混合 I/O 型可到 16）比大的固定池更稳妥；`biz-queue-capacity` 要小到能限制排队请求体占用的内存，`biz-queue-timeout-millis` 应低于客户端超时，让慢请求及时被快速拒绝而不是无限堆积。
 :::
 
 ## 停机顺序

@@ -19,6 +19,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.QueryParam;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
@@ -263,5 +264,19 @@ public class UserController {
     @POST
     public User save(User user) {
         return userService.save(user);
+    }
+
+    /**
+     * Simulates a slow downstream call for overload and back-pressure benchmarks.
+     * @param ms requested delay in milliseconds, capped at 5000
+     * @return a marker containing the actual delay
+     * @throws InterruptedException if interrupted while waiting
+     */
+    @GET
+    @Path("/slow")
+    public Object slow(@QueryParam("ms") Integer ms) throws InterruptedException {
+        int delay = ms == null ? 0 : Math.min(5000, Math.max(0, ms));
+        Thread.sleep(delay);
+        return java.util.Collections.singletonMap("sleptMs", delay);
     }
 }

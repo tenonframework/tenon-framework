@@ -71,7 +71,7 @@ Virtual thread switch:
 ```yaml
 app:
   virtual-threads: true   # requires Java 21+
-  biz-threads: 200        # business concurrency limit (Semaphore permits)
+  biz-threads: 200        # business concurrency limit (Semaphore permits, 503 when full)
 ```
 
 ## Runtime arguments

@@ -11,6 +11,8 @@ Configuration lives in `config.yml` at the classpath root (or an external file p
 | `app.env` | string | `dev` | Environment identifier for conditional annotations |
 | `app.biz-threads` | int | `max(2, CPU×2)` | Business concurrency / fixed pool size |
 | `app.virtual-threads` | bool | `false` | Virtual threads (requires Java 21+) |
+| `app.biz-queue-capacity` | int | `max(100, bizThreads×10)` | Bounded business queue capacity; 503 when full |
+| `app.biz-queue-timeout-millis` | int | `2000` | Max queue wait before 503; `0` disables the deadline |
 
 ### app.shutdown (seconds)
 

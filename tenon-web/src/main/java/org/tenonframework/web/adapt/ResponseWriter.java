@@ -1,6 +1,9 @@
 package org.tenonframework.web.adapt;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufOutputStream;
+import io.netty.buffer.PooledByteBufAllocator;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
@@ -17,11 +20,14 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.stream.ChunkedStream;
+import io.netty.util.AsciiString;
 import org.tenonframework.web.codec.JacksonObjectMapperFactory;
 import org.tenonframework.web.config.SerializationConfig;
 
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
 
@@ -34,7 +40,8 @@ public final class ResponseWriter {
 
     private static final ObjectMapper DEFAULT_MAPPER =
             JacksonObjectMapperFactory.create(new SerializationConfig());
-    private static final String JSON_CONTENT_TYPE = "application/json; charset=UTF-8";
+    private static final AsciiString JSON_CONTENT_TYPE =
+            AsciiString.cached("application/json; charset=UTF-8");
 
     /**
      * Writes the response body according to its type: {@link RawBody} as raw bytes,
@@ -96,22 +103,38 @@ public final class ResponseWriter {
                                  FullHttpRequest request, HttpResponseStatus status, Object body,
                                  Map<String, String> headers) {
         ObjectMapper effective = mapper == null ? DEFAULT_MAPPER : mapper;
-        byte[] bytes;
+        // Prefetch a pooled buffer sized to the payload shape so large JSON responses
+        // avoid repeated ByteBuf growth/copy cycles while small responses stay cheap.
+        int initialCapacity = body instanceof Collection<?> list
+                ? Math.min(65536, Math.max(4096, list.size() * 512))
+                : 4096;
+        ByteBuf buffer = PooledByteBufAllocator.DEFAULT.buffer(initialCapacity);
+        int length;
         try {
-            bytes = effective.writeValueAsBytes(body);
+            try (ByteBufOutputStream out = new ByteBufOutputStream(buffer)) {
+                effective.writeValue((OutputStream) out, body);
+            }
+            length = buffer.readableBytes();
         } catch (Exception e) {
+            buffer.release();
+            byte[] fallback = "{\"error\":\"serialization failed\"}".getBytes(StandardCharsets.UTF_8);
+            buffer = Unpooled.wrappedBuffer(fallback);
+            length = fallback.length;
             status = HttpResponseStatus.INTERNAL_SERVER_ERROR;
-            bytes = "{\"error\":\"serialization failed\"}".getBytes(StandardCharsets.UTF_8);
+        }
+        boolean head = isHead(request);
+        if (head) {
+            buffer.release();
         }
         FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, status,
-                isHead(request) ? Unpooled.EMPTY_BUFFER : Unpooled.wrappedBuffer(bytes));
+                head ? Unpooled.EMPTY_BUFFER : buffer);
         if (headers != null) {
             headers.forEach(response.headers()::set);
         }
         if (!response.headers().contains(HttpHeaderNames.CONTENT_TYPE)) {
             response.headers().set(HttpHeaderNames.CONTENT_TYPE, JSON_CONTENT_TYPE);
         }
-        response.headers().set(HttpHeaderNames.CONTENT_LENGTH, bytes.length);
+        response.headers().set(HttpHeaderNames.CONTENT_LENGTH, length);
         writeAndFlush(ctx, request, response);
     }
 

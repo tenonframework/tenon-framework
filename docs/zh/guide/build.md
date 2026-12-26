@@ -71,7 +71,7 @@ Shade 会合并 `META-INF/services` 描述符，因此 Guice AOP 与 MyBatis 的
 ```yaml
 app:
   virtual-threads: true   # 需 Java 21+
-  biz-threads: 200        # 业务并发上限（Semaphore 许可数）
+  biz-threads: 200        # 业务并发上限（Semaphore 许可数，满时返回 503）
 ```
 
 ## 运行参数

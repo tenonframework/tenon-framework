@@ -6,18 +6,22 @@
 
 ```yaml
 app:
-  biz-threads: 8          # business concurrency / fixed pool size
-  virtual-threads: false  # Java 21+ may set true to use virtual threads
+  biz-threads: 8                 # business concurrency / fixed pool size
+  virtual-threads: false         # Java 21+ may set true to use virtual threads
+  biz-queue-capacity: 100        # bounded business queue capacity
+  biz-queue-timeout-millis: 2000 # max queue wait before 503; 0 disables
 ```
 
 - `biz-threads` defaults to `max(2, CPU cores × 2)` (8 on a 4-core host).
-- With `virtual-threads: false`, `Executors.newFixedThreadPool(bizThreads)` creates that many platform threads and uses an unbounded `LinkedBlockingQueue`; there is no `Semaphore`.
-- With `virtual-threads: true`, `new Semaphore(bizThreads, true)` caps concurrency. `acquire()` is called from `dispatch()` on the Netty event loop, so when permits are exhausted the event loop blocks waiting rather than rejecting immediately — size this limit with the downstream capacity in mind.
+- With `virtual-threads: false`, a `ThreadPoolExecutor` runs `bizThreads` platform threads backed by a **bounded** `ArrayBlockingQueue` and `AbortPolicy`. The queue capacity defaults to `max(100, bizThreads × 10)`.
+- With `virtual-threads: true`, `new Semaphore(bizThreads, true)` caps concurrency via non-blocking `tryAcquire()` on the event loop, so the event loop never parks waiting for a permit.
+- Overload fails fast with **HTTP 503** (`{"error":"server overloaded"}` plus `Retry-After: 1`) when the queue is full or permits are exhausted. A queued task that waits longer than `biz-queue-timeout-millis` is removed from the queue by an event-loop timer and answered with 503 (`{"error":"request queue timeout"}`), releasing the aggregated request body immediately; `0` disables the deadline.
+- Disconnected clients are skipped before controller execution to avoid ghost work.
 - During shutdown, `accepting=false` makes new requests return 503.
 - Every business task is wrapped in `ThreadValue.scope().run(...)`, see [Scoped values](/guide/thread-value).
 
 ::: tip Sizing on small hosts
-Size `biz-threads` against the CPU count, heap and downstream connection pools. On a 4-core / 8 GB host, the default of 8 (or 16 for mixed I/O workloads) is a safer starting point than a large fixed pool; a fixed pool with an unbounded queue can accumulate aggregated request bodies under load.
+Size `biz-threads` against the CPU count, heap and downstream connection pools. On a 4-core / 8 GB host, the default of 8 (or 16 for mixed I/O workloads) is a safer starting point than a large fixed pool. Keep `biz-queue-capacity` small enough to bound memory held by queued request bodies, and set `biz-queue-timeout-millis` below the client timeout so slow requests shed load instead of piling up.
 :::
 
 ## Shutdown order

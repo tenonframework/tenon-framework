@@ -1,5 +1,6 @@
 package org.tenonframework.web.route;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -27,7 +28,8 @@ public final class RouteNode {
                      Map<String, String> pathParams) {
         if (index == segments.length) {
             Route route = httpMethods.get(httpMethod);
-            return route == null ? null : new RouteMatch(route, pathParams);
+            return route == null ? null
+                    : new RouteMatch(route, pathParams.isEmpty() ? Collections.emptyMap() : pathParams);
         }
         String segment = segments[index];
         RouteNode next = staticChildren.get(segment);

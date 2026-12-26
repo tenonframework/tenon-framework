@@ -14,8 +14,18 @@ public final class AppConfig {
     private String name = "tenon-app";
     private int port = 8080;
     private String env = "dev";
+    /** Default queue capacity factor applied to {@link #bizThreads}. */
+    public static final int DEFAULT_QUEUE_CAPACITY_FACTOR = 10;
+    /** Minimum automatic queue capacity for small thread pools. */
+    public static final int MIN_DEFAULT_QUEUE_CAPACITY = 100;
+    /** Default maximum wait time in the business queue before rejecting a request. */
+    public static final long DEFAULT_BIZ_QUEUE_TIMEOUT_MILLIS = 2000L;
+
     private int bizThreads = Math.max(2, Runtime.getRuntime().availableProcessors() * 2);
     private boolean virtualThreads = false;
+    /** Non-positive value means use the automatic default derived from {@link #bizThreads}. */
+    private int bizQueueCapacity;
+    private long bizQueueTimeoutMillis = DEFAULT_BIZ_QUEUE_TIMEOUT_MILLIS;
     private final WebConfig web = new WebConfig();
     private final ShutdownConfig shutdown = new ShutdownConfig();
 
@@ -94,6 +104,43 @@ public final class AppConfig {
     }
 
     /**
+     * Returns the bounded capacity of the business task queue.
+     * <p>When not explicitly configured, the capacity is {@code max(100, bizThreads * 10)} so
+     * overload is rejected with HTTP 503 instead of growing the queue without limit.</p>
+     * @return the queue capacity
+     */
+    public int getBizQueueCapacity() {
+        return bizQueueCapacity > 0 ? bizQueueCapacity
+                : Math.max(MIN_DEFAULT_QUEUE_CAPACITY, bizThreads * DEFAULT_QUEUE_CAPACITY_FACTOR);
+    }
+
+    /**
+     * Sets the bounded capacity of the business task queue.
+     * @param bizQueueCapacity the queue capacity; non-positive values are ignored
+     */
+    public void setBizQueueCapacity(int bizQueueCapacity) {
+        if (bizQueueCapacity > 0) {
+            this.bizQueueCapacity = bizQueueCapacity;
+        }
+    }
+
+    /**
+     * Returns the maximum time a request may wait in the business queue before failing fast.
+     * @return the timeout in milliseconds, or {@code 0} to disable queue waiting timeout
+     */
+    public long getBizQueueTimeoutMillis() {
+        return bizQueueTimeoutMillis;
+    }
+
+    /**
+     * Sets the maximum time a request may wait in the business queue before failing fast.
+     * @param bizQueueTimeoutMillis the timeout in milliseconds; {@code 0} disables the check
+     */
+    public void setBizQueueTimeoutMillis(long bizQueueTimeoutMillis) {
+        this.bizQueueTimeoutMillis = Math.max(0L, bizQueueTimeoutMillis);
+    }
+
+    /**
      * Returns whether business tasks run on virtual threads.
      * @return {@code true} when virtual threads are enabled
      */
@@ -143,6 +190,8 @@ public final class AppConfig {
     public String toString() {
         return "AppConfig{name='" + name + "', port=" + port + ", env='" + env
                 + "', bizThreads=" + bizThreads + ", virtualThreads=" + virtualThreads
+                + ", bizQueueCapacity=" + getBizQueueCapacity()
+                + ", bizQueueTimeoutMillis=" + bizQueueTimeoutMillis
                 + ", web=" + web + ", shutdown=" + shutdown + "}";
     }
 }

@@ -96,7 +96,8 @@ public final class App {
 
         try {
             new TenonServer(config.getPort(), context, config.getBizThreads(),
-                    config.getWeb(), config.getShutdown(), config.isVirtualThreads()).start();
+                    config.getWeb(), config.getShutdown(), config.isVirtualThreads(),
+                    config.getBizQueueCapacity(), config.getBizQueueTimeoutMillis()).start();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Tenon server interrupted", e);

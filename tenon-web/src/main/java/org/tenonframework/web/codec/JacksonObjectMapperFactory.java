@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Collection;
+import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -60,13 +61,14 @@ public final class JacksonObjectMapperFactory {
                 JsonInclude.Include.ALWAYS));
 
         JavaTimeModule javaTime = new JavaTimeModule();
+        DateTimeFormatter dateTimeFormatter = null;
         if (settings.isDateAsMillisecond()) {
             javaTime.addSerializer(LocalDateTime.class, new EpochMillisSerializer<>(
                     LocalDateTime.class, zone.toZoneId()));
             javaTime.addSerializer(LocalDate.class, new EpochMillisSerializer<>(
                     LocalDate.class, zone.toZoneId()));
         } else {
-            DateTimeFormatter dateTimeFormatter = formatter(settings.getDateFormat(), zone);
+            dateTimeFormatter = formatter(settings.getDateFormat(), zone);
             DateTimeFormatter dateFormatter = formatter(dateOnlyPattern(settings.getDateFormat()), zone);
             javaTime.addSerializer(LocalDateTime.class,
                     new LocalDateTimeSerializer(dateTimeFormatter));
@@ -82,6 +84,11 @@ public final class JacksonObjectMapperFactory {
         mapper.registerModule(javaTime);
 
         SimpleModule values = new SimpleModule();
+        if (dateTimeFormatter != null) {
+            // Jackson clones SimpleDateFormat on every java.util.Date write; an immutable
+            // DateTimeFormatter keeps the same output without allocating DateFormatSymbols.
+            values.addSerializer(Date.class, new FormattedDateSerializer(dateTimeFormatter));
+        }
         if (settings.isLongAsString()) {
             values.addSerializer(Long.class, ToStringSerializer.instance);
             values.addSerializer(Long.TYPE, ToStringSerializer.instance);
@@ -152,6 +159,27 @@ public final class JacksonObjectMapperFactory {
     private static boolean isArrayLike(Class<?> type) {
         return type != null && (type.isArray() || Collection.class.isAssignableFrom(type)
                 || Iterable.class.isAssignableFrom(type));
+    }
+
+    /**
+     * Writes {@link Date} with the configured immutable {@link DateTimeFormatter}.
+     */
+    private static final class FormattedDateSerializer extends StdSerializer<Date> {
+
+        private static final long serialVersionUID = 1L;
+
+        private final DateTimeFormatter formatter;
+
+        private FormattedDateSerializer(DateTimeFormatter formatter) {
+            super(Date.class);
+            this.formatter = formatter;
+        }
+
+        @Override
+        public void serialize(Date value, JsonGenerator gen, SerializerProvider provider)
+                throws IOException {
+            gen.writeString(formatter.format(value.toInstant()));
+        }
     }
 
     /**

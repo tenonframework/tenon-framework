@@ -15,6 +15,7 @@ import io.netty.handler.stream.ChunkedWriteHandler;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.codec.HttpHandler;
+import org.tenonframework.web.codec.QueueTimeoutExecutor;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
 import org.tenonframework.web.config.ShutdownConfig;
@@ -59,7 +60,15 @@ public final class TenonServer {
 
     /** Default grace period (seconds) for in-flight business tasks to finish during shutdown. */
     public static final int DEFAULT_DRAIN_TIMEOUT_SECONDS = ShutdownConfig.DEFAULT_DRAIN_TIMEOUT_SECONDS;
+    /** Default queue capacity factor applied to the business thread count. */
+    public static final int DEFAULT_BIZ_QUEUE_CAPACITY_FACTOR = 10;
+    /** Minimum automatic business queue capacity for small thread pools. */
+    public static final int MIN_BIZ_QUEUE_CAPACITY = 100;
+    /** Default maximum wait time in the business queue before failing fast (milliseconds). */
+    public static final long DEFAULT_BIZ_QUEUE_TIMEOUT_MILLIS = 2000L;
 
+    private final int bizQueueCapacity;
+    private final long bizQueueTimeoutMillis;
     private final AtomicBoolean shutdownHookRegistered = new AtomicBoolean();
     private final AtomicBoolean contextClosed = new AtomicBoolean();
     private final AtomicBoolean stopped = new AtomicBoolean();
@@ -150,11 +159,29 @@ public final class TenonServer {
      */
     public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
                        WebConfig webConfig, ShutdownConfig shutdownConfig, boolean virtualThreads) {
+        this(port, appContext, bizThreads, webConfig, shutdownConfig, virtualThreads,
+                0, DEFAULT_BIZ_QUEUE_TIMEOUT_MILLIS);
+    }
+
+    /**
+     * Creates a new TenonServer with explicit business queue bounds.
+     * @param port the port
+     * @param appContext the appContext
+     * @param bizThreads maximum concurrent business tasks
+     * @param webConfig the web-layer configuration
+     * @param shutdownConfig the graceful-shutdown timeout configuration
+     * @param virtualThreads whether business tasks run on virtual threads
+     * @param bizQueueCapacity bounded business queue capacity; non-positive uses the automatic default
+     * @param bizQueueTimeoutMillis maximum queue wait in milliseconds; {@code 0} disables the check
+     */
+    public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
+                       WebConfig webConfig, ShutdownConfig shutdownConfig, boolean virtualThreads,
+                       int bizQueueCapacity, long bizQueueTimeoutMillis) {
         this(port, appContext, bizThreads,
                 webConfig == null ? new MultipartConfig() : webConfig.getMultipart(),
                 virtualThreads,
                 webConfig == null ? new SerializationConfig() : webConfig.getSerialization(),
-                shutdownConfig);
+                shutdownConfig, bizQueueCapacity, bizQueueTimeoutMillis);
     }
 
     /**
@@ -206,6 +233,26 @@ public final class TenonServer {
     public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
                        MultipartConfig multipartConfig, boolean virtualThreads,
                        SerializationConfig serializationConfig, ShutdownConfig shutdownConfig) {
+        this(port, appContext, bizThreads, multipartConfig, virtualThreads,
+                serializationConfig, shutdownConfig, 0, DEFAULT_BIZ_QUEUE_TIMEOUT_MILLIS);
+    }
+
+    /**
+     * Creates a new TenonServer with explicit multipart, serialization, shutdown and queue settings.
+     * @param port the port
+     * @param appContext the appContext
+     * @param bizThreads maximum concurrent business tasks
+     * @param multipartConfig the multipart upload configuration
+     * @param virtualThreads whether business tasks run on virtual threads
+     * @param serializationConfig the JSON serialization configuration
+     * @param shutdownConfig the graceful-shutdown timeout configuration
+     * @param bizQueueCapacity bounded business queue capacity; non-positive uses the automatic default
+     * @param bizQueueTimeoutMillis maximum queue wait in milliseconds; {@code 0} disables the check
+     */
+    public TenonServer(int port, ConfigurableAppContext appContext, int bizThreads,
+                       MultipartConfig multipartConfig, boolean virtualThreads,
+                       SerializationConfig serializationConfig, ShutdownConfig shutdownConfig,
+                       int bizQueueCapacity, long bizQueueTimeoutMillis) {
         this.port = port;
         this.appContext = appContext;
         this.bizThreads = Math.max(1, bizThreads);
@@ -214,6 +261,9 @@ public final class TenonServer {
         this.serializationConfig = serializationConfig == null
                 ? new SerializationConfig() : serializationConfig;
         this.shutdownConfig = shutdownConfig == null ? new ShutdownConfig() : shutdownConfig;
+        this.bizQueueCapacity = bizQueueCapacity > 0 ? bizQueueCapacity
+                : Math.max(MIN_BIZ_QUEUE_CAPACITY, this.bizThreads * DEFAULT_BIZ_QUEUE_CAPACITY_FACTOR);
+        this.bizQueueTimeoutMillis = Math.max(0L, bizQueueTimeoutMillis);
     }
 
     /**
@@ -248,7 +298,8 @@ public final class TenonServer {
      */
     private ExecutorService createBusinessPool() {
         if (!virtualThreads) {
-            return Executors.newFixedThreadPool(bizThreads, namedFactory());
+            return new QueueTimeoutExecutor(bizThreads, bizQueueCapacity,
+                    bizQueueTimeoutMillis, namedFactory());
         }
         if (Runtime.version().feature() < 21) {
             throw new IllegalStateException("Virtual threads require Java 21 or later; current runtime is "
@@ -305,7 +356,8 @@ public final class TenonServer {
         int maxRequestSize = (int) Math.min(multipartConfig.getMaxRequestSize(), Integer.MAX_VALUE);
         LOG.info("Business executor: " + (virtualThreads
                 ? "virtual threads (concurrency limit " + bizThreads + ")"
-                : "fixed pool (" + bizThreads + " threads)"));
+                : "fixed pool (" + bizThreads + " threads, bounded queue " + bizQueueCapacity + ")")
+                + ", queue timeout " + bizQueueTimeoutMillis + "ms");
         LOG.info("Multipart settings: " + multipartConfig);
 
         EventLoopGroup bossGroup = new NioEventLoopGroup(1);
@@ -339,7 +391,7 @@ public final class TenonServer {
                                     .addLast(new HttpHandler(routes, pool, interceptors,
                                             multipartConfig, concurrencyLimiter,
                                             serializationConfig, accepting, requestFilters,
-                                            argumentValidator));
+                                            argumentValidator, bizQueueTimeoutMillis));
                         }
                     });
             ChannelFuture future = bootstrap.bind(port).syncUninterruptibly();

@@ -17,6 +17,7 @@ import jakarta.ws.rs.QueryParam;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -55,6 +56,55 @@ public final class ArgumentResolver {
         this.objectMapper = objectMapper == null
                 ? JacksonObjectMapperFactory.create(new SerializationConfig()) : objectMapper;
         this.argumentValidator = argumentValidator;
+    }
+
+    /**
+     * Precompiles the parameter binding rules of a controller method so that request
+     * dispatch does not inspect annotations or parameter metadata again.
+     * @param method the controller method
+     * @return the compiled binders, one per parameter
+     */
+    public ArgumentBinder[] compile(Method method) {
+        Parameter[] parameters = method.getParameters();
+        ArgumentBinder[] binders = new ArgumentBinder[parameters.length];
+        for (int i = 0; i < parameters.length; i++) {
+            binders[i] = compileOne(parameters[i]);
+        }
+        return binders;
+    }
+
+    private ArgumentBinder compileOne(Parameter parameter) {
+        Class<?> type = parameter.getType();
+        if (Context.class.isAssignableFrom(type)) {
+            return new ArgumentBinder(ArgumentBinder.Kind.CONTEXT, null, type, null, null);
+        }
+        if (Request.class.isAssignableFrom(type)) {
+            return new ArgumentBinder(ArgumentBinder.Kind.REQUEST, null, type, null, null);
+        }
+        if (Response.class.isAssignableFrom(type)) {
+            return new ArgumentBinder(ArgumentBinder.Kind.RESPONSE, null, type, null, null);
+        }
+        UploadFile uploadFile = parameter.getAnnotation(UploadFile.class);
+        if (uploadFile != null) {
+            String field = uploadFile.value().isEmpty() ? parameter.getName() : uploadFile.value();
+            if (UploadedFile.class.isAssignableFrom(type)) {
+                return new ArgumentBinder(ArgumentBinder.Kind.UPLOAD_FILE, field, type, null, null);
+            }
+            if (List.class.isAssignableFrom(type)) {
+                return new ArgumentBinder(ArgumentBinder.Kind.UPLOAD_FILES, field, type, null, null);
+            }
+        }
+        for (Annotation annotation : parameter.getAnnotations()) {
+            if (annotation instanceof PathParam) {
+                return new ArgumentBinder(ArgumentBinder.Kind.PATH_PARAM, ((PathParam) annotation).value(),
+                        type, conversionService, null);
+            }
+            if (annotation instanceof QueryParam) {
+                return new ArgumentBinder(ArgumentBinder.Kind.QUERY_PARAM, ((QueryParam) annotation).value(),
+                        type, conversionService, null);
+            }
+        }
+        return new ArgumentBinder(ArgumentBinder.Kind.BODY, null, type, null, objectMapper);
     }
 
     /**
@@ -142,6 +192,73 @@ public final class ArgumentResolver {
         } catch (Exception e) {
             throw new IllegalArgumentException("Cannot bind request body to "
                     + parameter.getType().getName(), e);
+        }
+    }
+
+    /**
+     * Precompiled binding rule for a single controller parameter.
+     */
+    public static final class ArgumentBinder {
+
+        private enum Kind {
+            CONTEXT, REQUEST, RESPONSE, UPLOAD_FILE, UPLOAD_FILES, PATH_PARAM, QUERY_PARAM, BODY
+        }
+
+        private final Kind kind;
+        private final String name;
+        private final Class<?> type;
+        private final ConversionService conversionService;
+        private final ObjectMapper objectMapper;
+
+        private ArgumentBinder(Kind kind, String name, Class<?> type,
+                               ConversionService conversionService, ObjectMapper objectMapper) {
+            this.kind = kind;
+            this.name = name;
+            this.type = type;
+            this.conversionService = conversionService;
+            this.objectMapper = objectMapper;
+        }
+
+        /**
+         * Resolves one argument from the current request.
+         * @param request the request snapshot
+         * @param pathParams the extracted path parameters
+         * @param context the current web context
+         * @return the bound argument value
+         */
+        public Object resolve(RequestContext request, Map<String, String> pathParams,
+                              Context context) {
+            switch (kind) {
+                case CONTEXT:
+                    return context;
+                case REQUEST:
+                    return context.request();
+                case RESPONSE:
+                    return context.response();
+                case UPLOAD_FILE:
+                    return request.getFile(name);
+                case UPLOAD_FILES:
+                    return request.getFiles(name);
+                case PATH_PARAM:
+                    return conversionService.convert(pathParams.get(name), type);
+                case QUERY_PARAM:
+                    return conversionService.convert(request.query(name), type);
+                case BODY:
+                default:
+                    if (request.isMultipart()) {
+                        return null;
+                    }
+                    byte[] bodyBytes = request.getBodyBytes();
+                    if (bodyBytes == null || bodyBytes.length == 0) {
+                        return null;
+                    }
+                    try {
+                        return objectMapper.readValue(bodyBytes, type);
+                    } catch (Exception e) {
+                        throw new IllegalArgumentException("Cannot bind request body to "
+                                + type.getName(), e);
+                    }
+            }
         }
     }
 }

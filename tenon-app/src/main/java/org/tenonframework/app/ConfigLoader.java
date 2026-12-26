@@ -32,6 +32,8 @@ import java.util.Map;
  *   env: dev
  *   biz-threads: 200
  *   virtual-threads: false
+ *   biz-queue-capacity: 2000
+ *   biz-queue-timeout-millis: 2000
  *   shutdown:
  *     drain-timeout-seconds: 30
  *     force-timeout-seconds: 5
@@ -87,6 +89,8 @@ public final class ConfigLoader {
     private static final String KEY_ENV = "env";
     private static final String KEY_BIZ_THREADS = "biz-threads";
     private static final String KEY_VIRTUAL_THREADS = "virtual-threads";
+    private static final String KEY_BIZ_QUEUE_CAPACITY = "biz-queue-capacity";
+    private static final String KEY_BIZ_QUEUE_TIMEOUT_MILLIS = "biz-queue-timeout-millis";
     private static final String KEY_SHUTDOWN = "shutdown";
     private static final String KEY_DRAIN_TIMEOUT_SECONDS = "drain-timeout-seconds";
     private static final String KEY_DRAIN_TIMEOUT_SECONDS_ALIAS = "drainTimeoutSeconds";
@@ -204,6 +208,14 @@ public final class ConfigLoader {
             config.setBizThreads(bizThreads);
         }
         config.setVirtualThreads(readBoolean(section, KEY_VIRTUAL_THREADS, false));
+        int bizQueueCapacity = readInt(section, KEY_BIZ_QUEUE_CAPACITY);
+        if (bizQueueCapacity > 0) {
+            config.setBizQueueCapacity(bizQueueCapacity);
+        }
+        int bizQueueTimeoutMillis = readInt(section, -1, KEY_BIZ_QUEUE_TIMEOUT_MILLIS);
+        if (bizQueueTimeoutMillis >= 0) {
+            config.setBizQueueTimeoutMillis(bizQueueTimeoutMillis);
+        }
         applyShutdown(config.getShutdown(), sectionOf(section, KEY_SHUTDOWN));
         if (!sectionOf(section, KEY_MULTIPART).isEmpty()) {
             LOG.warn("Legacy 'app.multipart' section is ignored; use 'web.multipart' instead");

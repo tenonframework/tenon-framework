@@ -7,12 +7,14 @@ import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
 import io.netty.util.ReferenceCountUtil;
+import io.netty.util.concurrent.ScheduledFuture;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.web.Context;
 import org.tenonframework.web.Request;
 import org.tenonframework.web.Response;
 import org.tenonframework.web.adapt.ArgumentResolver;
+import org.tenonframework.web.adapt.CompiledRoute;
 import org.tenonframework.web.adapt.RequestContext;
 import org.tenonframework.web.adapt.ResponseWriter;
 import org.tenonframework.web.config.MultipartConfig;
@@ -27,19 +29,22 @@ import org.tenonframework.web.intercept.InterceptorChain;
 import org.tenonframework.web.multipart.MultipartException;
 import org.tenonframework.web.validation.ArgumentValidator;
 import org.tenonframework.web.validation.ValidationException;
+import org.tenonframework.web.route.Route;
 import org.tenonframework.web.route.RouteMatch;
 import org.tenonframework.web.route.RouteTrie;
 import org.tenonframework.ioc.scope.RequestScopeContext;
 import org.tenonframework.core.thread.ThreadValue;
 
-import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -56,10 +61,13 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     private final ArgumentResolver argumentResolver;
     private final ExecutorService businessPool;
     private final List<Interceptor> interceptors;
+    private final Map<Route, CompiledRoute> compiledRoutes;
     private final List<RequestFilter> requestFilters;
     private final ArgumentValidator argumentValidator;
     private final MultipartConfig multipartConfig;
     private final Semaphore concurrencyLimiter;
+    /** Maximum time a task may wait in the business queue before failing fast; 0 disables it. */
+    private final long queueTimeoutMillis;
     /** Shared flag owned by the server; once false, new requests are refused during shutdown. */
     private final AtomicBoolean accepting;
 
@@ -180,6 +188,28 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
                        MultipartConfig multipartConfig, Semaphore concurrencyLimiter,
                        SerializationConfig serializationConfig, AtomicBoolean accepting,
                        List<RequestFilter> requestFilters, ArgumentValidator argumentValidator) {
+        this(routes, businessPool, interceptors, multipartConfig, concurrencyLimiter,
+                serializationConfig, accepting, requestFilters, argumentValidator, 0L);
+    }
+
+    /**
+     * Creates a new HttpHandler with request filters, argument validation and a queue wait timeout.
+     * @param routes the routes
+     * @param businessPool the businessPool
+     * @param interceptors the interceptors
+     * @param multipartConfig the multipart upload configuration
+     * @param concurrencyLimiter optional limiter used with virtual threads
+     * @param serializationConfig the JSON serialization configuration
+     * @param accepting shared flag that is flipped to false during graceful shutdown
+     * @param requestFilters filters applied before routing, for example CORS preflight handling
+     * @param argumentValidator optional validator applied to resolved controller arguments
+     * @param queueTimeoutMillis maximum queue wait before returning 503; {@code 0} disables it
+     */
+    public HttpHandler(RouteTrie routes, ExecutorService businessPool, List<Interceptor> interceptors,
+                       MultipartConfig multipartConfig, Semaphore concurrencyLimiter,
+                       SerializationConfig serializationConfig, AtomicBoolean accepting,
+                       List<RequestFilter> requestFilters, ArgumentValidator argumentValidator,
+                       long queueTimeoutMillis) {
         super(false);
         this.routes = routes;
         this.businessPool = businessPool;
@@ -188,9 +218,18 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
         this.argumentValidator = argumentValidator;
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
         this.concurrencyLimiter = concurrencyLimiter;
+        this.queueTimeoutMillis = Math.max(0L, queueTimeoutMillis);
         this.accepting = accepting == null ? new AtomicBoolean(true) : accepting;
         this.serializationMapper = JacksonObjectMapperFactory.create(serializationConfig);
         this.argumentResolver = new ArgumentResolver(this.serializationMapper, argumentValidator);
+        Interceptor[] staticInterceptors = InterceptorChain.compileStatic(this.interceptors);
+        Interceptor[] dynamicInterceptors = InterceptorChain.compileDynamic(this.interceptors);
+        Map<Route, CompiledRoute> compiled = new IdentityHashMap<>();
+        for (Route route : routes.allRoutes()) {
+            compiled.put(route, new CompiledRoute(route, argumentResolver, argumentValidator,
+                    staticInterceptors, dynamicInterceptors));
+        }
+        this.compiledRoutes = compiled;
     }
 
     /**
@@ -266,7 +305,8 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             // Dispatch business logic to an isolated pool so slow code never blocks the event loop.
             // Carry headers set by filters (e.g. CORS) into the eventual business response.
             RequestContext activeRequest = request;
-            Map<String, String> filterHeaders = new LinkedHashMap<>(webResponse.headers());
+            Map<String, String> filterHeaders = webResponse.headers().isEmpty()
+                    ? Collections.emptyMap() : new LinkedHashMap<>(webResponse.headers());
             dispatch(ctx, nettyRequest, activeRequest, match, filterHeaders);
         } catch (Throwable t) {
             LOG.error("Request handling failed before dispatch: " + nettyRequest.uri(), t);
@@ -283,7 +323,8 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     }
 
     /**
-     * Dispatches a request to the business executor, enforcing the optional concurrency limit.
+     * Dispatches a request to the bounded business executor, failing fast with 503 when the
+     * server is shutting down, the queue is full or the concurrency limit is reached.
      * @param ctx the ctx
      * @param nettyRequest the nettyRequest
      * @param request the request
@@ -293,38 +334,36 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     private void dispatch(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
                           RequestContext request, RouteMatch match, Map<String, String> filterHeaders) {
         if (concurrencyLimiter == null) {
+            BusinessTask task = new BusinessTask(ctx, nettyRequest, request, match, filterHeaders);
             try {
-                businessPool.execute(() -> ThreadValue.scope().run(
-                        () -> handleBusiness(ctx, nettyRequest, request, match, filterHeaders)));
+                businessPool.execute(task);
             } catch (RejectedExecutionException e) {
-                rejectShuttingDown(ctx, nettyRequest, request, filterHeaders);
+                rejectRequest(ctx, nettyRequest, request, filterHeaders);
+                return;
+            }
+            // QueueTimeoutExecutor enforces the deadline itself with zero per-request timers;
+            // keep the event-loop timer only for callers supplying a plain ThreadPoolExecutor.
+            if (queueTimeoutMillis > 0 && !(businessPool instanceof QueueTimeoutExecutor)) {
+                scheduleQueueExpiration(ctx, nettyRequest, request, filterHeaders, task);
             }
             return;
         }
-        try {
-            concurrencyLimiter.acquire();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            ResponseWriter.writeError(serializationMapper, ctx, nettyRequest, HttpResponseStatus.SERVICE_UNAVAILABLE,
-                    e, filterHeaders);
-            request.cleanup();
-            ReferenceCountUtil.release(nettyRequest);
+        // Non-blocking acquisition avoids parking a Netty event loop thread under overload.
+        if (!concurrencyLimiter.tryAcquire()) {
+            rejectRequest(ctx, nettyRequest, request, filterHeaders);
             return;
         }
         try {
             businessPool.execute(() -> {
                 try {
-                    // A structured scope keeps ThreadValue bindings (web context, request
-                    // scope, transactions) confined to this request on Java 25 and later.
-                    ThreadValue.scope().run(
-                            () -> handleBusiness(ctx, nettyRequest, request, match, filterHeaders));
+                    executeBusiness(ctx, nettyRequest, request, match, filterHeaders);
                 } finally {
                     concurrencyLimiter.release();
                 }
             });
         } catch (RejectedExecutionException e) {
             concurrencyLimiter.release();
-            rejectShuttingDown(ctx, nettyRequest, request, filterHeaders);
+            rejectRequest(ctx, nettyRequest, request, filterHeaders);
         } catch (Throwable t) {
             concurrencyLimiter.release();
             throw t;
@@ -332,19 +371,134 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
     }
 
     /**
-     * Responds with 503 when the business pool has already been shut down, releasing all
-     * request-scoped resources. This closes the race between the accepting check and the
-     * actual task submission during graceful shutdown.
+     * Schedules a queue-wait deadline on the channel's event loop. If the task is still waiting
+     * in the bounded queue when the deadline fires, it is removed and answered with 503. The
+     * timer is cancelled when the task starts, so completed requests leave no timers behind.
+     * @param ctx the ctx
+     * @param nettyRequest the nettyRequest
+     * @param request the request
+     * @param filterHeaders headers collected by request filters
+     * @param task the queued business task
+     */
+    private void scheduleQueueExpiration(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
+                                         RequestContext request, Map<String, String> filterHeaders,
+                                         BusinessTask task) {
+        if (queueTimeoutMillis <= 0) {
+            return;
+        }
+        ScheduledFuture<?> timeout = ctx.executor().schedule(() -> {
+            if (businessPool instanceof ThreadPoolExecutor pool && pool.remove(task)) {
+                task.onQueueTimeout();
+            }
+        }, queueTimeoutMillis, TimeUnit.MILLISECONDS);
+        task.attachTimeout(timeout);
+    }
+
+    /**
+     * Executes controller logic on the isolated business thread pool, skipping requests whose
+     * client has already disconnected so no ghost work is performed.
+     * @param ctx the ctx
+     * @param nettyRequest the nettyRequest
+     * @param request the request
+     * @param match the match
+     * @param filterHeaders headers collected by request filters, merged into the response
+     */
+    private void executeBusiness(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
+                                 RequestContext request, RouteMatch match,
+                                 Map<String, String> filterHeaders) {
+        if (!ctx.channel().isActive()) {
+            request.cleanup();
+            ReferenceCountUtil.release(nettyRequest);
+            return;
+        }
+        // A structured scope keeps ThreadValue bindings (web context, request
+        // scope, transactions) confined to this request on Java 25 and later.
+        ThreadValue.runInScope(
+                () -> handleBusiness(ctx, nettyRequest, request, match, filterHeaders));
+    }
+
+    /**
+     * A queued business task that owns its queue-wait expiration handle.
+     */
+    private final class BusinessTask implements QueueTimeoutExecutor.TimedTask {
+
+        private final ChannelHandlerContext ctx;
+        private final FullHttpRequest nettyRequest;
+        private final RequestContext request;
+        private final RouteMatch match;
+        private final Map<String, String> filterHeaders;
+        private volatile ScheduledFuture<?> timeout;
+        private volatile boolean started;
+
+        private BusinessTask(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
+                             RequestContext request, RouteMatch match,
+                             Map<String, String> filterHeaders) {
+            this.ctx = ctx;
+            this.nettyRequest = nettyRequest;
+            this.request = request;
+            this.match = match;
+            this.filterHeaders = filterHeaders;
+        }
+
+        private void attachTimeout(ScheduledFuture<?> timeout) {
+            this.timeout = timeout;
+            if (started && timeout != null) {
+                timeout.cancel(false);
+            }
+        }
+
+        @Override
+        public void run() {
+            started = true;
+            ScheduledFuture<?> pending = timeout;
+            if (pending != null) {
+                pending.cancel(false);
+            }
+            executeBusiness(ctx, nettyRequest, request, match, filterHeaders);
+        }
+
+        @Override
+        public void onQueueTimeout() {
+            writeServiceUnavailable(ctx, nettyRequest, request, filterHeaders,
+                    "request queue timeout", true);
+        }
+    }
+
+    /**
+     * Responds with 503 when the request cannot be admitted, releasing all request-scoped
+     * resources. This also closes the race between the accepting check and task submission
+     * during graceful shutdown.
      * @param ctx the ctx
      * @param nettyRequest the nettyRequest
      * @param request the request
      * @param headers headers collected by request filters
      */
-    private void rejectShuttingDown(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
-                                    RequestContext request, Map<String, String> headers) {
+    private void rejectRequest(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
+                               RequestContext request, Map<String, String> headers) {
+        boolean shuttingDown = !accepting.get();
+        writeServiceUnavailable(ctx, nettyRequest, request, headers,
+                shuttingDown ? "server is shutting down" : "server overloaded", !shuttingDown);
+    }
+
+    /**
+     * Writes a 503 JSON response with an optional Retry-After header and releases the request.
+     * @param ctx the ctx
+     * @param nettyRequest the nettyRequest
+     * @param request the request
+     * @param headers headers collected by request filters
+     * @param message error message returned in the JSON body
+     * @param retry whether to add a Retry-After hint
+     */
+    private void writeServiceUnavailable(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
+                                         RequestContext request, Map<String, String> headers,
+                                         String message, boolean retry) {
+        Map<String, String> responseHeaders = new LinkedHashMap<>(headers);
+        if (retry) {
+            responseHeaders.put("Retry-After", "1");
+        }
         ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
                 HttpResponseStatus.SERVICE_UNAVAILABLE,
-                Collections.singletonMap("error", "server is shutting down"), headers);
+                Collections.singletonMap("error", message), responseHeaders);
         request.cleanup();
         ReferenceCountUtil.release(nettyRequest);
     }
@@ -370,16 +524,21 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             Context context = new DefaultContext(webRequest, webResponse);
             WebContextHolder.set(context);
 
-            InterceptorChain chain = new InterceptorChain(interceptors, context, match.getRoute());
+            Route route = match.getRoute();
+            CompiledRoute compiled = compiledRoutes.get(route);
+            InterceptorChain chain = compiled == null
+                    ? new InterceptorChain(interceptors, context, route)
+                    : new InterceptorChain(compiled.staticInterceptors(),
+                            compiled.dynamicInterceptors(), context, route);
             Object result = null;
             Throwable failure = null;
             try {
                 if (chain.beforeHandle()) {
-                    Method method = match.getRoute().getMethod();
-                    Object controller = match.getRoute().getController();
-                    Object[] args = argumentResolver.resolve(method, request, match.getPathParams(),
-                            context, controller);
-                    result = method.invoke(controller, args);
+                    result = compiled == null
+                            ? match.getRoute().getMethod().invoke(match.getRoute().getController(),
+                                    argumentResolver.resolve(route.getMethod(), request,
+                                            match.getPathParams(), context, route.getController()))
+                            : compiled.invoke(request, match.getPathParams(), context);
                     chain.afterHandle(result);
                 }
             } catch (Throwable t) {

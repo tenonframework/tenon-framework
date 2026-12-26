@@ -35,20 +35,20 @@ web:
 
 logging:
   logger:
-    "root": #默认记录器配置
-    # 控制台打印
-    console:
-      enable: true #是否启用
-      level: INFO
-    # 文件打印
-    file:
-      enable: false #是否启用
-      name: "logs/${app.name}"
-      level: INFO
-      extension: ".log"
+    "root": # 默认记录器配置
       level: INFO
     "com.zaxxer.hikari":
       level: WARN
   appender:
+    # 控制台打印
+    console:
+      enable: true # 是否启用
+      level: INFO
+    # 文件打印
+    file:
+      enable: false # 是否启用
+      name: "logs/${app.name}"
+      level: INFO
+      extension: ".log"
       maxFileSize: "10MB"
       maxHistory: "7"

@@ -3,7 +3,9 @@ package org.tenonframework.web.adapt;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpHeaderNames;
+import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.QueryStringDecoder;
+import io.netty.util.AsciiString;
 import io.netty.handler.codec.http.cookie.Cookie;
 import io.netty.handler.codec.http.cookie.ServerCookieDecoder;
 import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
@@ -30,9 +32,13 @@ import java.util.Map;
 public final class RequestContext {
 
     /** Headers inspected, in order, to resolve the client's real IP address. */
-    private static final String[] IP_HEADERS = {
-            "X-Forwarded-For", "X-Real-IP", "X-Client-IP",
-            "Proxy-Client-IP", "WL-Proxy-Client-IP", "HTTP_CLIENT_IP", "HTTP_X_FORWARDED_FOR"
+    private static final byte[] EMPTY_BYTES = new byte[0];
+
+    private static final AsciiString[] IP_HEADERS = {
+            AsciiString.cached("X-Forwarded-For"), AsciiString.cached("X-Real-IP"),
+            AsciiString.cached("X-Client-IP"), AsciiString.cached("Proxy-Client-IP"),
+            AsciiString.cached("WL-Proxy-Client-IP"), AsciiString.cached("HTTP_CLIENT_IP"),
+            AsciiString.cached("HTTP_X_FORWARDED_FOR")
     };
 
     private final String method;
@@ -43,11 +49,11 @@ public final class RequestContext {
     private final String remoteAddress;
     private final String realIp;
     private final Map<String, List<String>> queryParams;
-    private final Map<String, String> headers = new HashMap<>();
-    private final Map<String, String> cookies = new LinkedHashMap<>();
+    private Map<String, String> headers;
+    private Map<String, String> cookies;
     private final Map<String, Object> attributes = new HashMap<>();
     private final byte[] bodyBytes;
-    private final String body;
+    private String body;
     private final boolean multipart;
     private final MultipartConfig multipartConfig;
     private final FullHttpRequest multipartRequest;
@@ -81,23 +87,35 @@ public final class RequestContext {
                           MultipartConfig multipartConfig) {
         this.method = request.method().name();
         this.uri = request.uri();
-        QueryStringDecoder decoder = new QueryStringDecoder(request.uri(), StandardCharsets.UTF_8);
-        this.path = decoder.path();
-        this.queryParams = decoder.parameters();
-        this.bodyBytes = ByteBufUtil.getBytes(request.content());
+        // Avoid QueryStringDecoder (and its parameter map) for the common queryless URI.
+        int queryStart = uri.indexOf('?');
+        if (queryStart < 0) {
+            this.path = uri;
+            this.queryParams = Collections.emptyMap();
+        } else {
+            QueryStringDecoder decoder = new QueryStringDecoder(uri, StandardCharsets.UTF_8);
+            this.path = decoder.path();
+            this.queryParams = decoder.parameters();
+        }
         this.multipart = HttpPostRequestDecoder.isMultipart(request);
-        this.body = multipart ? "" : new String(bodyBytes, StandardCharsets.UTF_8);
+        if (request.content().isReadable()) {
+            this.bodyBytes = ByteBufUtil.getBytes(request.content());
+        } else {
+            this.bodyBytes = EMPTY_BYTES;
+            this.body = "";
+        }
         this.protocol = request.protocolVersion().text();
         this.remoteAddress = remoteAddress;
-        request.headers().forEach(entry -> headers.put(entry.getKey(), entry.getValue()));
-        this.contentType = request.headers().get(HttpHeaderNames.CONTENT_TYPE);
-        String cookieHeader = request.headers().get(HttpHeaderNames.COOKIE);
+        HttpHeaders nettyHeaders = request.headers();
+        this.contentType = nettyHeaders.get(HttpHeaderNames.CONTENT_TYPE);
+        String cookieHeader = nettyHeaders.get(HttpHeaderNames.COOKIE);
         if (cookieHeader != null && !cookieHeader.isEmpty()) {
+            cookies = new LinkedHashMap<>();
             for (Cookie cookie : ServerCookieDecoder.STRICT.decode(cookieHeader)) {
                 cookies.put(cookie.name(), cookie.value());
             }
         }
-        this.realIp = resolveRealIp();
+        this.realIp = resolveRealIp(nettyHeaders);
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
         this.multipartRequest = request;
     }
@@ -117,9 +135,9 @@ public final class RequestContext {
      * Resolves the client's real IP from proxy headers, falling back to the socket address.
      * @return the real IP, or {@code null} when it cannot be determined
      */
-    private String resolveRealIp() {
-        for (String name : IP_HEADERS) {
-            String value = headerIgnoreCase(name);
+    private String resolveRealIp(HttpHeaders nettyHeaders) {
+        for (AsciiString name : IP_HEADERS) {
+            String value = nettyHeaders.get(name);
             if (value == null || value.isEmpty()) {
                 continue;
             }
@@ -130,20 +148,6 @@ public final class RequestContext {
             }
         }
         return stripPort(remoteAddress);
-    }
-
-    /**
-     * Returns a header value using a case-insensitive name lookup.
-     * @param name the header name
-     * @return the header value, or {@code null} when absent
-     */
-    private String headerIgnoreCase(String name) {
-        for (Map.Entry<String, String> entry : headers.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(name)) {
-                return entry.getValue();
-            }
-        }
-        return null;
     }
 
     /**
@@ -221,7 +225,7 @@ public final class RequestContext {
      * @return the cookies
      */
     public Map<String, String> getCookies() {
-        return Collections.unmodifiableMap(cookies);
+        return Collections.unmodifiableMap(cookies == null ? Collections.emptyMap() : cookies);
     }
 
     /**
@@ -237,6 +241,11 @@ public final class RequestContext {
      * @return the headers
      */
     public Map<String, String> getHeaders() {
+        if (headers == null) {
+            headers = new HashMap<>();
+            multipartRequest.headers()
+                    .forEach(entry -> headers.put(entry.getKey(), entry.getValue()));
+        }
         return Collections.unmodifiableMap(headers);
     }
 
@@ -256,7 +265,19 @@ public final class RequestContext {
      * @return the body text
      */
     public String getBody() {
+        if (body == null) {
+            body = multipart ? "" : new String(bodyBytes, StandardCharsets.UTF_8);
+        }
         return body;
+    }
+
+    /**
+     * Returns the raw request body bytes without decoding to a string.
+     * Useful for JSON body binding so that large payloads avoid an extra string allocation.
+     * @return the raw body bytes, never {@code null}
+     */
+    public byte[] getBodyBytes() {
+        return bodyBytes;
     }
 
     /**
@@ -274,7 +295,7 @@ public final class RequestContext {
      * @return the value, or {@code null} when absent
      */
     public String header(String name) {
-        return headers.get(name);
+        return multipartRequest.headers().get(name);
     }
 
     /**

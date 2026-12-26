@@ -40,6 +40,9 @@ public final class PathMatcher {
 
     private final List<String> includes = new ArrayList<>();
     private final List<String> excludes = new ArrayList<>();
+    /** Pre-split pattern segments so match() never calls String.split on patterns. */
+    private final List<String[]> compiledIncludes = new ArrayList<>();
+    private final List<String[]> compiledExcludes = new ArrayList<>();
 
     private PathMatcher() {
     }
@@ -96,16 +99,17 @@ public final class PathMatcher {
      */
     public boolean match(String path) {
         String normalized = normalizePath(path);
-        for (String pattern : excludes) {
-            if (antMatch(pattern, normalized)) {
+        String[] pathSegments = segments(normalized);
+        for (String[] pattern : compiledExcludes) {
+            if (matchSegments(pattern, 0, pathSegments, 0)) {
                 return false;
             }
         }
-        if (includes.isEmpty()) {
+        if (compiledIncludes.isEmpty()) {
             return true;
         }
-        for (String pattern : includes) {
-            if (antMatch(pattern, normalized)) {
+        for (String[] pattern : compiledIncludes) {
+            if (matchSegments(pattern, 0, pathSegments, 0)) {
                 return true;
             }
         }
@@ -153,6 +157,7 @@ public final class PathMatcher {
     }
 
     private PathMatcher add(List<String> target, Collection<String> patterns) {
+        List<String[]> compiled = target == includes ? compiledIncludes : compiledExcludes;
         if (patterns == null) {
             return this;
         }
@@ -160,6 +165,8 @@ public final class PathMatcher {
             String pattern = normalizePattern(raw);
             if (pattern != null && !target.contains(pattern)) {
                 target.add(pattern);
+                // "*" is a special wildcard matching every path, including multi-segment paths.
+                compiled.add("*".equals(pattern) ? new String[]{"**"} : segments(pattern));
             }
         }
         return this;

@@ -11,6 +11,8 @@
 | `app.env` | string | `dev` | 环境标识，供条件注解使用 |
 | `app.biz-threads` | int | `max(2, CPU×2)` | 业务并发上限 |
 | `app.virtual-threads` | bool | `false` | 虚拟线程（需 Java 21+） |
+| `app.biz-queue-capacity` | int | `max(100, bizThreads×10)` | 有界业务队列容量，满时返回 503 |
+| `app.biz-queue-timeout-millis` | int | `2000` | 最长排队等待毫秒数，超时返回 503；`0` 关闭 |
 
 ### app.shutdown（单位：秒）
 

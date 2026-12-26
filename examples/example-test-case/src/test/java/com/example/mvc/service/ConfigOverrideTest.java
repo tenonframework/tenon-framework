@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "app.name=test-app",
         "app.port=19090",
         "app.virtual-threads=true",
+        "app.biz-queue-capacity=33",
+        "app.biz-queue-timeout-millis=750",
         "app.shutdown.drain-timeout-seconds=9",
         "app.shutdown.force-timeout-seconds=2",
         "app.shutdown.netty-quiet-period-seconds=1",
@@ -38,6 +40,8 @@ class ConfigOverrideTest {
         assertEquals("test-app", config.getName());
         assertEquals(19090, config.getPort());
         assertTrue(config.isVirtualThreads());
+        assertEquals(33, config.getBizQueueCapacity());
+        assertEquals(750L, config.getBizQueueTimeoutMillis());
         assertEquals(2L * 1024 * 1024, config.getWeb().getMultipart().getMaxFileSize());
         assertEquals(9, config.getShutdown().getDrainTimeoutSeconds());
         assertEquals(2, config.getShutdown().getForceTimeoutSeconds());

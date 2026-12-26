@@ -28,13 +28,17 @@ web:
 logging:
   logger:
     "root":
-      console:
-        enable: true
-        level: INFO
-      file:
-        enable: false
-        name: "logs/${app.name}"
-        level: INFO
-        extension: ".log"
+      level: INFO
     "io.netty":
       level: WARN
+  appender:
+    console:
+      enable: true
+      level: INFO
+    file:
+      enable: false
+      name: "logs/${app.name}"
+      level: INFO
+      extension: ".log"
+      maxFileSize: "10MB"
+      maxHistory: "7"
