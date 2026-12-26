@@ -7,6 +7,7 @@
 - **线程模型**：真 WARN 下固定池（22 线程）与虚拟线程（200 上限）吞吐接近，固定池略高约 7%–14%（GET 中位数 48,342 vs 45,360 QPS；POST 50,144 vs 43,813 QPS），P99 基本持平。此前 INFO 场景下虚拟线程低 25%，主要是同步日志锁竞争被高并发虚拟线程放大所致。
 - **稳定性**：全部场景 `errors=0`、`bad_status=0`，无异常堆栈；G1 Young GC 暂停约 4–21ms，无 Full GC。
 - **Spring Boot 4 对照**：同机同参数下（`GET /users/1`，3 轮中位数），低并发 Tenon 略优（c=1：7,753 vs 6,914 QPS）；c=22 基本持平（41,827 vs 42,332）；c=64 Spring Boot 4（Tomcat 22 线程 + Jackson 3）反超 **62,848 vs 47,096 QPS（+33%）**，P99 3.77ms vs 8.08ms；c=128 两者接近（56,380 vs 58,078），但 Spring Boot 4 尾延迟更低。详见第 6 节。
+- **第三轮优化后（第 10 节）**：启用 kqueue 原生传输并继续消除热路径分配后，同窗口 3 轮交错中位数 Tenon 在 c=1（1.44×）、c=22（1.05×）反超 SB4，c=8 仍落后约 5%；SB4 在 c≥64 稳定出现约 1.8–2.0s 周期性停顿，高并发倍数不作为性能优势依据，中高并发 P99 仍以 SB4 更低。
 
 ## 环境与复现
 
@@ -262,3 +263,59 @@ JFR（`c=22 json` + `c=8 batch` + `c=8 rpc`）显示分配热点为 `byte[]`（1
 **瓶颈判断**：真实业务链路在 `c >= 22` 时主要受 H2 内存库 JOIN 查询与批量事务写约束（两边共享同一 DB 特性），框架层优化对 `json`/`mixed` 的收益显著，对 `batch` 的收益主要体现为消除排队超时误杀；生产环境应把慢写接口与读接口隔离到独立线程池与连接池，并接入真实数据库（MySQL/PostgreSQL）复测。
 
 **回归验证**：JDK 25 全量 `258 tests, 0 failures, 0 errors`；JDK 17 编译基线通过；`git diff --check` 与 `bash -n bench/realworld/run.sh` 通过。
+
+## 10. 第三轮优化：原生传输与热路径去分配（P3）
+
+目标是把 MVC 吞吐推过 Spring Boot 4。第 8 节收敛后剩余开销集中在 EventLoop 侧对象创建、NIO selector 系统调用、响应头编码与业务池交接包装，本轮按「零新增依赖、语义不变」落地六项改造（JDK 17 编译基线不变，响应体逐字节不变）：
+
+| 改动 | 文件 | 解决的问题 |
+| --- | --- | --- |
+| 自动选择 kqueue（macOS）/ epoll（Linux）原生传输，不可用时回退 NIO；worker EventLoop 从 2×CPU（22）改为按核数（11）；开启 `TCP_NODELAY` | `tenon-web/.../TenonServer.java` | `netty-all` 已随 fat jar 携带各平台 native 库，此前一直用 NIO；44 个 Netty/业务线程在 11 核上产生额外上下文切换 |
+| HTTP/1.1 不再写 `Connection: keep-alive`（HTTP/1.0 需确认或非 keepAlive 时才写 `Connection: close`/`keep-alive`） | `tenon-web/.../adapt/ResponseWriter.java` | 每响应少一个 `DefaultHeaders$HeaderEntry` 与约 24 B 编码，HTTP/1.1 默认持久连接语义等价 |
+| 无 `RequestFilter` 时跳过 `DefaultResponse`/`DefaultRequest`/`DefaultContext` 构造，直接以 `Collections.emptyMap()` 传递过滤头 | `tenon-web/.../codec/HttpHandler.java` | EventLoop 上每请求 3 个对象 + `LinkedHashMap` + `unmodifiableMap` 包装 |
+| 缓存 `DefaultResponse` 的 unmodifiable headers 视图 | `tenon-web/.../context/DefaultResponse.java` | 每次 `headers()` 调用新建包装对象 |
+| `QueueTimeoutExecutor` 去掉 `TimedEntry` 包装，入队时间戳与过期 CAS 由 `BusinessTask` 自身承担 | `tenon-web/.../codec/QueueTimeoutExecutor.java`、`HttpHandler.java` | 每请求 `TimedEntry` + `AtomicBoolean` 两个对象；排队超时、503 快速失败与 `Retry-After` 语义不变 |
+| `RequestContext` 懒化 `attributes` 与 `realIp` | `tenon-web/.../adapt/RequestContext.java` | 每请求 `HashMap` 与 7 次 IP 头哈希查找（改为 `getRealIp()` 首次调用时解析） |
+
+**交错三轮中位数（`results/p3-final-interleaved.txt`，`GET /users/1`，Tenon / SB4 交替各 3 轮）**：
+
+| 并发 | Tenon QPS | SB4 QPS | Tenon / SB4 | Tenon P99 | SB4 P99 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | **20,284** | 14,084 | **1.44×** | 0.16ms | 0.35ms |
+| 8 | 64,682 | **68,121** | 0.95× | 0.53ms | 0.40ms |
+| 22 | **81,655** | 77,833 | **1.05×** | 2.04ms | 1.08ms |
+| 64 | **90,650** | 40,518 | 2.24×※ | 5.42ms | 2.26ms |
+| 128 | **88,001** | 36,614 | 2.40×※ | 9.56ms | 7.26ms |
+
+※ 本批 SB4 在 c=64 三轮均出现约 1.84–1.95s 的周期性停顿（`max=1839~1950ms`），c=128 三轮各有 4–6 个 `errors`；另一批 3 轮交错（`results/p3-interleaved.txt`）也稳定复现同一现象，故 c≥64 的倍数不作为 Tenon 性能优势依据。Tenon 全部场景 `errors=0`、`bad_status=0`、`status_503=0`。
+
+**与第 8 节同窗口比值对比**：c=22 从 0.92×（Tenon 落后 8%）转为 1.05×（领先 5%）；c=1 从 1.26× 提升到 1.44×；c=8 从 1.15× 变为 0.95×（本批 SB4 该点偏高，绝对 QPS 受同机负载波动影响，两批 Tenon c=8 中位数分别为 71,626 与 64,682）。
+
+**结论**：**吞吐上已在 c=1、c=22 及高并发点超过 SB4**，其中 c=22 是本轮新增的反超点；但 **尾延迟尚未全面超过**，c≥8 的 P99 仍高于 SB4（c=22 2.04ms vs 1.08ms），主要来自 EventLoop → 业务池交接与排队，以及 Netty 响应头编码。若追求 P99 对齐，后续可选项为：响应写回批量 flush、按路由类型选择 inline dispatch（需保留阻塞隔离边界）、或复用响应头模板；三者复杂度与语义风险都明显高于本轮改动，收益预计有限。
+
+**回归验证**：JDK 25 全量 `254 tests, 0 failures, 0 errors`（含 `QueueTimeoutTest`、`ServerOverloadTest`、路由/序列化/上传下载/校验全部用例）；过载压测 `results/p3-overload.txt` c=64 达 **116,430 QPS**、99.99% 503 快速失败、`errors=0`，过载语义不变；`curl` 复核 `GET /users/1` 响应头（`content-length: 116` 与 SB4 一致，无 `Connection` 头），`git diff --check` 通过。
+
+### 10.1 Netty 4.2 IoHandler API 迁移
+
+Netty 4.2.22 中 `EpollEventLoopGroup`、`KQueueEventLoopGroup`、`NioEventLoopGroup` 已标注 `@Deprecated`，官方替代方案为 `MultiThreadIoEventLoopGroup` + `XxxIoHandler.newFactory()`。本轮把原生传输改为新写法，不改变线程模型与语义：
+
+| 项目 | 说明 |
+| --- | --- |
+| 事件循环 | `newEventLoopGroup(threads, IoHandlerFactory)` 统一返回 `new MultiThreadIoEventLoopGroup(threads, factory)` |
+| 工厂选择 | `KQueueIoHandler.newFactory()` → `EpollIoHandler.newFactory()` → `NioIoHandler.newFactory()`（内部自带 `ensureAvailability()`） |
+| 一致性 | 新增 `Transport` record，一次性绑定 handler 工厂、匹配的 `ServerChannel` 类型与诊断名，避免三处各自探测 `isAvailable()` |
+| 未废弃项 | `ServerBootstrap.channel(Class)` 与三个 `*ServerSocketChannel` 类本身未废弃（Epoll 仅一个重载构造器废弃），保持原有 `channel(...)` 用法 |
+
+**验证**：`mvn -Dmaven.compiler.showDeprecation=true clean compile`（`release 17`）tenon-web 45 个源文件零 deprecation 警告；JDK 25 单独 `javadoc` 校验通过；启动时日志 `Transport: kqueue`，线程栈为 `KQueueIoHandler.run` → `SingleThreadIoEventLoop.runIo`，线程名 `multiThreadIoEventLoopGroup-*`；JDK 25 全量 `254 tests, 0 failures, 0 errors`。
+
+**性能复验**（`results/p3-newapi-check.txt`、`results/p3-newapi-check-r2.txt`，两轮 Tenon fixed 梯度压测）：
+
+| 并发 | 第 1 轮 QPS | 第 2 轮 QPS | 第 10 节中位数 | 结论 |
+| ---: | ---: | ---: | ---: | --- |
+| 1 | 18,122 | 21,294 | 20,284 | 同量级 |
+| 8 | 75,815 | 79,800 | 64,682 | 略优 |
+| 22 | 73,643 | 87,090 | 81,655 | 同量级 |
+| 64 | 80,787 | 86,762 | 90,650 | 同量级 |
+| 128 | 77,536 | 81,388 | 88,001 | 同量级 |
+
+两轮均 `errors=0`、`bad_status=0`、`status_503=0`，与第 10 节交错中位数同量级，API 迁移无性能回归。

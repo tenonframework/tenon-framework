@@ -1,0 +1,51 @@
+########## ROUND 1 ##########
+=== tenon | round 1 ===
+=== tenon-mvc bench | mode=fixed port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=120339 qps=20056.3 errors=0 bad_status=0 bytes=13959324 throughput=2.22MB/s avg=0.05ms p50=0.04ms p90=0.05ms p95=0.07ms p99=0.15ms max=5.97ms status_503=0
+RESULT c=8 dur=6.00s reqs=346893 qps=57796.3 errors=0 bad_status=0 bytes=40239588 throughput=6.39MB/s avg=0.13ms p50=0.09ms p90=0.20ms p95=0.29ms p99=0.71ms max=41.46ms status_503=0
+RESULT c=22 dur=6.01s reqs=437284 qps=72806.3 errors=0 bad_status=0 bytes=50724944 throughput=8.05MB/s avg=0.28ms p50=0.19ms p90=0.46ms p95=0.67ms p99=2.18ms max=14.35ms status_503=0
+RESULT c=64 dur=6.00s reqs=514800 qps=85734.1 errors=0 bad_status=0 bytes=59716800 throughput=9.48MB/s avg=0.66ms p50=0.42ms p90=1.27ms p95=2.02ms p99=4.97ms max=26.12ms status_503=0
+RESULT c=128 dur=6.01s reqs=533936 qps=88847.0 errors=0 bad_status=0 bytes=61936576 throughput=9.83MB/s avg=1.28ms p50=0.80ms p90=2.52ms p95=4.00ms p99=8.73ms max=70.42ms status_503=0
+=== springboot4 | round 1 ===
+=== springboot4-bench | mode=springboot4 (Tomcat 22 threads, WARN) port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=91384 qps=15230.4 errors=0 bad_status=0 bytes=10600544 throughput=1.68MB/s avg=0.06ms p50=0.05ms p90=0.07ms p95=0.09ms p99=0.31ms max=53.13ms status_503=0
+RESULT c=8 dur=6.00s reqs=367515 qps=61234.7 errors=0 bad_status=0 bytes=42631740 throughput=6.77MB/s avg=0.13ms p50=0.10ms p90=0.20ms p95=0.26ms p99=0.44ms max=31.44ms status_503=0
+RESULT c=22 dur=6.00s reqs=460407 qps=76703.8 errors=0 bad_status=0 bytes=53407212 throughput=8.49MB/s avg=0.28ms p50=0.23ms p90=0.45ms p95=0.58ms p99=1.00ms max=41.30ms status_503=0
+RESULT c=64 dur=6.90s reqs=283154 qps=41060.3 errors=0 bad_status=0 bytes=32845864 throughput=4.54MB/s avg=1.53ms p50=0.65ms p90=1.27ms p95=1.58ms p99=2.34ms max=1853.52ms status_503=0
+RESULT c=128 dur=6.00s reqs=157283 qps=26198.4 errors=0 bad_status=0 bytes=18244828 throughput=2.90MB/s avg=4.86ms p50=1.56ms p90=3.98ms p95=5.40ms p99=10.40ms max=1050.61ms status_503=0
+########## ROUND 2 ##########
+=== tenon | round 2 ===
+=== tenon-mvc bench | mode=fixed port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.07s reqs=112656 qps=18546.8 errors=0 bad_status=0 bytes=13068096 throughput=2.05MB/s avg=0.05ms p50=0.04ms p90=0.05ms p95=0.07ms p99=0.16ms max=124.15ms status_503=0
+RESULT c=8 dur=6.00s reqs=497893 qps=82923.2 errors=0 bad_status=0 bytes=57755588 throughput=9.17MB/s avg=0.09ms p50=0.07ms p90=0.12ms p95=0.17ms p99=0.34ms max=66.02ms status_503=0
+RESULT c=22 dur=6.00s reqs=451410 qps=75210.6 errors=0 bad_status=0 bytes=52363560 throughput=8.32MB/s avg=0.26ms p50=0.18ms p90=0.45ms p95=0.64ms p99=1.61ms max=49.86ms status_503=0
+RESULT c=64 dur=6.00s reqs=417773 qps=69596.6 errors=0 bad_status=0 bytes=48461668 throughput=7.70MB/s avg=0.85ms p50=0.52ms p90=1.57ms p95=2.44ms p99=6.59ms max=63.49ms status_503=0
+RESULT c=128 dur=6.01s reqs=493759 qps=82174.1 errors=0 bad_status=0 bytes=57276044 throughput=9.09MB/s avg=1.36ms p50=0.92ms p90=2.58ms p95=3.94ms p99=9.15ms max=54.34ms status_503=0
+=== springboot4 | round 2 ===
+=== springboot4-bench | mode=springboot4 (Tomcat 22 threads, WARN) port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=73652 qps=12274.5 errors=0 bad_status=0 bytes=8543632 throughput=1.36MB/s avg=0.08ms p50=0.05ms p90=0.08ms p95=0.14ms p99=0.46ms max=46.42ms status_503=0
+RESULT c=8 dur=6.00s reqs=425698 qps=70925.1 errors=0 bad_status=0 bytes=49380968 throughput=7.85MB/s avg=0.11ms p50=0.09ms p90=0.16ms p95=0.21ms p99=0.38ms max=15.15ms status_503=0
+RESULT c=22 dur=6.00s reqs=411086 qps=68487.9 errors=0 bad_status=0 bytes=47685976 throughput=7.58MB/s avg=0.31ms p50=0.25ms p90=0.51ms p95=0.66ms p99=1.19ms max=41.92ms status_503=0
+RESULT c=64 dur=6.95s reqs=331779 qps=47726.8 errors=0 bad_status=0 bytes=38486364 throughput=5.28MB/s avg=1.32ms p50=0.56ms p90=1.10ms p95=1.36ms p99=2.02ms max=1869.31ms status_503=0
+RESULT c=128 dur=6.11s reqs=199400 qps=32620.2 errors=0 bad_status=0 bytes=23130400 throughput=3.61MB/s avg=3.88ms p50=1.16ms p90=2.19ms p95=2.67ms p99=4.87ms max=1091.64ms status_503=0
+########## ROUND 3 ##########
+=== tenon | round 3 ===
+=== tenon-mvc bench | mode=fixed port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=117926 qps=19653.8 errors=0 bad_status=0 bytes=13679416 throughput=2.17MB/s avg=0.05ms p50=0.04ms p90=0.05ms p95=0.06ms p99=0.13ms max=93.25ms status_503=0
+RESULT c=8 dur=6.00s reqs=429881 qps=71626.0 errors=0 bad_status=0 bytes=49866196 throughput=7.92MB/s avg=0.11ms p50=0.08ms p90=0.14ms p95=0.21ms p99=0.50ms max=54.52ms status_503=0
+RESULT c=22 dur=6.00s reqs=455470 qps=75880.9 errors=0 bad_status=0 bytes=52834520 throughput=8.39MB/s avg=0.26ms p50=0.18ms p90=0.43ms p95=0.64ms p99=1.97ms max=19.14ms status_503=0
+RESULT c=64 dur=6.01s reqs=532273 qps=88624.9 errors=0 bad_status=0 bytes=61743668 throughput=9.80MB/s avg=0.65ms p50=0.43ms p90=1.20ms p95=1.80ms p99=4.63ms max=27.30ms status_503=0
+RESULT c=128 dur=6.01s reqs=506044 qps=84240.0 errors=0 bad_status=0 bytes=58701104 throughput=9.32MB/s avg=1.34ms p50=0.83ms p90=2.79ms p95=4.52ms p99=9.30ms max=49.82ms status_503=0
+=== springboot4 | round 3 ===
+=== springboot4-bench | mode=springboot4 (Tomcat 22 threads, WARN) port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=84271 qps=14044.9 errors=0 bad_status=0 bytes=9775436 throughput=1.55MB/s avg=0.07ms p50=0.05ms p90=0.07ms p95=0.12ms p99=0.39ms max=14.88ms status_503=0
+RESULT c=8 dur=6.01s reqs=451151 qps=75106.0 errors=0 bad_status=0 bytes=52333516 throughput=8.31MB/s avg=0.10ms p50=0.09ms p90=0.15ms p95=0.20ms p99=0.35ms max=6.67ms status_503=0
+RESULT c=22 dur=6.00s reqs=458057 qps=76313.0 errors=0 bad_status=0 bytes=53134612 throughput=8.44MB/s avg=0.28ms p50=0.22ms p90=0.45ms p95=0.58ms p99=1.03ms max=21.05ms status_503=0
+RESULT c=64 dur=8.89s reqs=187675 qps=21109.9 errors=0 bad_status=0 bytes=21770300 throughput=2.34MB/s avg=3.00ms p50=0.62ms p90=1.30ms p95=1.64ms p99=2.51ms max=3459.42ms status_503=0
+RESULT c=128 dur=6.15s reqs=292832 qps=47610.4 errors=0 bad_status=0 bytes=33968512 throughput=5.27MB/s avg=2.65ms p50=0.97ms p90=1.90ms p95=2.38ms p99=4.48ms max=697.88ms status_503=0
