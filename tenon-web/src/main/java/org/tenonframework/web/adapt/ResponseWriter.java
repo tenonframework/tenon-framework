@@ -328,7 +328,11 @@ public final class ResponseWriter {
      */
     private static boolean applyConnection(HttpResponse response, FullHttpRequest request) {
         boolean keepAlive = HttpUtil.isKeepAlive(request);
-        if (keepAlive) {
+        if (!keepAlive) {
+            response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
+        } else if (request != null && !request.protocolVersion().isKeepAliveDefault()) {
+            // HTTP/1.1 is persistent by default, so no Connection header is needed. Only
+            // HTTP/1.0 clients require an explicit keep-alive acknowledgement.
             response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.KEEP_ALIVE);
         }
         return keepAlive;

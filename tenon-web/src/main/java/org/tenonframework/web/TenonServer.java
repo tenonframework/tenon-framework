@@ -6,7 +6,16 @@ import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.IoHandlerFactory;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.ServerChannel;
+import io.netty.channel.epoll.Epoll;
+import io.netty.channel.epoll.EpollIoHandler;
+import io.netty.channel.epoll.EpollServerSocketChannel;
+import io.netty.channel.kqueue.KQueue;
+import io.netty.channel.kqueue.KQueueIoHandler;
+import io.netty.channel.kqueue.KQueueServerSocketChannel;
+import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
@@ -333,6 +342,42 @@ public final class TenonServer {
     }
 
     /**
+     * A resolved transport: event loop handler factory, matching server channel and diagnostics name.
+     * Netty 4.2 deprecated the transport-specific event loop groups in favour of
+     * {@link MultiThreadIoEventLoopGroup} configured with an {@link IoHandlerFactory}.
+     * @param handlerFactory creates one {@code IoHandler} per event loop
+     * @param channelType the server channel class compatible with the handler factory
+     * @param name transport name for startup diagnostics
+     */
+    private record Transport(IoHandlerFactory handlerFactory,
+                             Class<? extends ServerChannel> channelType, String name) {
+    }
+
+    /**
+     * Resolves the native transport available on this platform once, falling back to NIO.
+     * @return the selected transport
+     */
+    private static Transport resolveTransport() {
+        if (KQueue.isAvailable()) {
+            return new Transport(KQueueIoHandler.newFactory(), KQueueServerSocketChannel.class, "kqueue");
+        }
+        if (Epoll.isAvailable()) {
+            return new Transport(EpollIoHandler.newFactory(), EpollServerSocketChannel.class, "epoll");
+        }
+        return new Transport(NioIoHandler.newFactory(), NioServerSocketChannel.class, "nio");
+    }
+
+    /**
+     * Creates an event loop group for the resolved transport.
+     * @param threads number of event loop threads
+     * @param factory the {@code IoHandler} factory of the selected transport
+     * @return a new event loop group
+     */
+    private static EventLoopGroup newEventLoopGroup(int threads, IoHandlerFactory factory) {
+        return new MultiThreadIoEventLoopGroup(threads, factory);
+    }
+
+    /**
      * Starts the HTTP server without blocking the caller.
      * @return the bound server channel
      */
@@ -359,18 +404,24 @@ public final class TenonServer {
                 : "fixed pool (" + bizThreads + " threads, bounded queue " + bizQueueCapacity + ")")
                 + ", queue timeout " + bizQueueTimeoutMillis + "ms");
         LOG.info("Multipart settings: " + multipartConfig);
+        Transport transport = resolveTransport();
+        LOG.info("Transport: " + transport.name());
 
-        EventLoopGroup bossGroup = new NioEventLoopGroup(1);
-        EventLoopGroup workerGroup = new NioEventLoopGroup();
+        // One event loop per core: the business pool already owns another set of CPU-bound
+        // threads, so doubling the event loops only adds context switches on the same host.
+        int workerThreads = Math.max(2, Runtime.getRuntime().availableProcessors());
+        EventLoopGroup bossGroup = newEventLoopGroup(1, transport.handlerFactory());
+        EventLoopGroup workerGroup = newEventLoopGroup(workerThreads, transport.handlerFactory());
         businessPool = pool;
         boss = bossGroup;
         worker = workerGroup;
         try {
             ServerBootstrap bootstrap = new ServerBootstrap();
             bootstrap.group(bossGroup, workerGroup)
-                    .channel(NioServerSocketChannel.class)
+                    .channel(transport.channelType())
                     .option(ChannelOption.SO_BACKLOG, 1024)
                     .childOption(ChannelOption.SO_KEEPALIVE, true)
+                    .childOption(ChannelOption.TCP_NODELAY, true)
                     .childHandler(new ChannelInitializer<SocketChannel>() {
                         /**
                          * Initializes the Netty channel pipeline.

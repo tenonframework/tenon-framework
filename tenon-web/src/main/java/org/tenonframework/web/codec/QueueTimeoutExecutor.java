@@ -10,7 +10,6 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Fixed-size business pool with a bounded FIFO queue and queue-wait deadline enforcement.
@@ -29,6 +28,9 @@ public final class QueueTimeoutExecutor extends ThreadPoolExecutor {
 
     /**
      * A task that can answer its own client when its queue wait expires.
+     *
+     * <p>Implementations carry their own enqueue timestamp and expiration flag so the executor
+     * does not allocate a wrapper object per request.</p>
      */
     public interface TimedTask extends Runnable {
         /**
@@ -36,6 +38,18 @@ public final class QueueTimeoutExecutor extends ThreadPoolExecutor {
          * The task must never execute its business logic after this callback.
          */
         void onQueueTimeout();
+
+        /** Stamps the submission time in nanoseconds. */
+        void markEnqueued(long nanos);
+
+        /** @return the submission time in nanoseconds */
+        long enqueueNanos();
+
+        /** Atomically claims expiration so the reaper and the worker respond at most once. */
+        boolean claimExpired();
+
+        /** @return whether expiration has already been claimed */
+        boolean isExpired();
     }
 
     private final long timeoutNanos;
@@ -61,7 +75,8 @@ public final class QueueTimeoutExecutor extends ThreadPoolExecutor {
             super.execute(command);
             return;
         }
-        super.execute(new TimedEntry(timed, System.nanoTime()));
+        timed.markEnqueued(System.nanoTime());
+        super.execute(command);
         if (!isShutdown() && !getQueue().isEmpty()) {
             startReaperIfNeeded();
         }
@@ -69,9 +84,9 @@ public final class QueueTimeoutExecutor extends ThreadPoolExecutor {
 
     @Override
     protected void beforeExecute(Thread t, Runnable r) {
-        if (r instanceof TimedEntry entry && timeoutNanos > 0
-                && System.nanoTime() - entry.enqueueNanos >= timeoutNanos) {
-            expire(entry);
+        if (r instanceof TimedTask task && timeoutNanos > 0
+                && System.nanoTime() - task.enqueueNanos() >= timeoutNanos) {
+            expire(task);
         }
     }
 
@@ -124,9 +139,9 @@ public final class QueueTimeoutExecutor extends ThreadPoolExecutor {
             BlockingQueue<Runnable> queue = getQueue();
             while (true) {
                 Runnable head = queue.peek();
-                if (!(head instanceof TimedEntry entry)
-                        || now - entry.enqueueNanos < timeoutNanos
-                        || !expire(entry)) {
+                if (!(head instanceof TimedTask task)
+                        || now - task.enqueueNanos() < timeoutNanos
+                        || !expire(task)) {
                     return;
                 }
             }
@@ -138,38 +153,19 @@ public final class QueueTimeoutExecutor extends ThreadPoolExecutor {
 
     /**
      * Atomically claims expiration so the reaper and the worker respond at most once.
-     * @param entry the timed entry
+     * @param task the queued task
      * @return true if this caller claimed expiration
      */
-    private boolean expire(TimedEntry entry) {
-        if (!entry.expired.compareAndSet(false, true)) {
+    private boolean expire(TimedTask task) {
+        if (!task.claimExpired()) {
             return false;
         }
-        getQueue().remove(entry);
+        getQueue().remove(task);
         try {
-            entry.delegate.onQueueTimeout();
+            task.onQueueTimeout();
         } catch (Throwable t) {
             LOG.error("Failed to answer queue timeout request", t);
         }
         return true;
-    }
-
-    private static final class TimedEntry implements Runnable {
-
-        private final TimedTask delegate;
-        private final long enqueueNanos;
-        private final AtomicBoolean expired = new AtomicBoolean();
-
-        private TimedEntry(TimedTask delegate, long enqueueNanos) {
-            this.delegate = delegate;
-            this.enqueueNanos = enqueueNanos;
-        }
-
-        @Override
-        public void run() {
-            if (!expired.get()) {
-                delegate.run();
-            }
-        }
     }
 }

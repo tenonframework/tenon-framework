@@ -47,11 +47,12 @@ public final class RequestContext {
     private final String protocol;
     private final String contentType;
     private final String remoteAddress;
-    private final String realIp;
+    private String realIp;
+    private boolean realIpResolved;
     private final Map<String, List<String>> queryParams;
     private Map<String, String> headers;
     private Map<String, String> cookies;
-    private final Map<String, Object> attributes = new HashMap<>();
+    private Map<String, Object> attributes;
     private final byte[] bodyBytes;
     private String body;
     private final boolean multipart;
@@ -115,7 +116,6 @@ public final class RequestContext {
                 cookies.put(cookie.name(), cookie.value());
             }
         }
-        this.realIp = resolveRealIp(nettyHeaders);
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
         this.multipartRequest = request;
     }
@@ -217,6 +217,10 @@ public final class RequestContext {
      * @return the real IP, or {@code null} when it cannot be determined
      */
     public String getRealIp() {
+        if (!realIpResolved) {
+            realIp = resolveRealIp(multipartRequest.headers());
+            realIpResolved = true;
+        }
         return realIp;
     }
 
@@ -355,7 +359,8 @@ public final class RequestContext {
      * @return the value, or {@code null} when absent
      */
     public Object getAttribute(String name) {
-        return attributes.get(name);
+        Map<String, Object> map = attributes;
+        return map == null ? null : map.get(name);
     }
 
     /**
@@ -364,6 +369,9 @@ public final class RequestContext {
      * @param value the value
      */
     public void setAttribute(String name, Object value) {
+        if (attributes == null) {
+            attributes = new HashMap<>();
+        }
         attributes.put(name, value);
     }
 

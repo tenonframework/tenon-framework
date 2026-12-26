@@ -264,28 +264,34 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
                     ? null : ctx.channel().remoteAddress().toString();
             request = new RequestContext(nettyRequest, remoteAddress, multipartConfig);
 
-            // Run request filters (e.g. CORS) before route matching so that preflight
-            // OPTIONS requests without a matching route can still be answered. The same
-            // response instance is reused for the eventual route response so headers set
-            // by filters are carried through.
-            Response webResponse = new DefaultResponse();
-            Request webRequest = new DefaultRequest(request, Collections.emptyMap());
-            Context filterContext = new DefaultContext(webRequest, webResponse);
-            for (RequestFilter filter : requestFilters) {
-                if (!filter.matches(webRequest)) {
-                    continue;
-                }
-                if (!filter.filter(filterContext)) {
-                    HttpResponseStatus status = HttpResponseStatus.valueOf(webResponse.status());
-                    if (webResponse.hasBody()) {
-                        ResponseWriter.writeBody(serializationMapper, ctx, nettyRequest, status,
-                                webResponse.body(), webResponse.headers());
-                    } else {
-                        ResponseWriter.writeEmpty(ctx, nettyRequest, status, webResponse.headers());
+            // Filters need a mutable Response/Context to short-circuit with headers. When no
+            // filters are registered (the common case), skip those three objects on the event
+            // loop and carry an empty header map into the business response.
+            Response webResponse = null;
+            Map<String, String> filterHeaders = Collections.emptyMap();
+            if (!requestFilters.isEmpty()) {
+                webResponse = new DefaultResponse();
+                Request webRequest = new DefaultRequest(request, Collections.emptyMap());
+                Context filterContext = new DefaultContext(webRequest, webResponse);
+                for (RequestFilter filter : requestFilters) {
+                    if (!filter.matches(webRequest)) {
+                        continue;
                     }
-                    request.cleanup();
-                    ReferenceCountUtil.release(nettyRequest);
-                    return;
+                    if (!filter.filter(filterContext)) {
+                        HttpResponseStatus status = HttpResponseStatus.valueOf(webResponse.status());
+                        if (webResponse.hasBody()) {
+                            ResponseWriter.writeBody(serializationMapper, ctx, nettyRequest, status,
+                                    webResponse.body(), webResponse.headers());
+                        } else {
+                            ResponseWriter.writeEmpty(ctx, nettyRequest, status, webResponse.headers());
+                        }
+                        request.cleanup();
+                        ReferenceCountUtil.release(nettyRequest);
+                        return;
+                    }
+                }
+                if (!webResponse.headers().isEmpty()) {
+                    filterHeaders = new LinkedHashMap<>(webResponse.headers());
                 }
             }
 
@@ -297,17 +303,15 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             if (match == null) {
                 ResponseWriter.writeJson(serializationMapper, ctx, nettyRequest,
                         HttpResponseStatus.NOT_FOUND,
-                        Collections.singletonMap("error", "not found"), webResponse.headers());
+                        Collections.singletonMap("error", "not found"),
+                        webResponse == null ? filterHeaders : webResponse.headers());
                 request.cleanup();
                 ReferenceCountUtil.release(nettyRequest);
                 return;
             }
             // Dispatch business logic to an isolated pool so slow code never blocks the event loop.
             // Carry headers set by filters (e.g. CORS) into the eventual business response.
-            RequestContext activeRequest = request;
-            Map<String, String> filterHeaders = webResponse.headers().isEmpty()
-                    ? Collections.emptyMap() : new LinkedHashMap<>(webResponse.headers());
-            dispatch(ctx, nettyRequest, activeRequest, match, filterHeaders);
+            dispatch(ctx, nettyRequest, request, match, filterHeaders);
         } catch (Throwable t) {
             LOG.error("Request handling failed before dispatch: " + nettyRequest.uri(), t);
             HttpResponseStatus status = t instanceof MultipartException
@@ -429,6 +433,8 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
         private final Map<String, String> filterHeaders;
         private volatile ScheduledFuture<?> timeout;
         private volatile boolean started;
+        private volatile long enqueueNanos;
+        private final AtomicBoolean expired = new AtomicBoolean();
 
         private BusinessTask(ChannelHandlerContext ctx, FullHttpRequest nettyRequest,
                              RequestContext request, RouteMatch match,
@@ -454,13 +460,35 @@ public final class HttpHandler extends SimpleChannelInboundHandler<FullHttpReque
             if (pending != null) {
                 pending.cancel(false);
             }
-            executeBusiness(ctx, nettyRequest, request, match, filterHeaders);
+            if (!isExpired()) {
+                executeBusiness(ctx, nettyRequest, request, match, filterHeaders);
+            }
         }
 
         @Override
         public void onQueueTimeout() {
             writeServiceUnavailable(ctx, nettyRequest, request, filterHeaders,
                     "request queue timeout", true);
+        }
+
+        @Override
+        public void markEnqueued(long nanos) {
+            this.enqueueNanos = nanos;
+        }
+
+        @Override
+        public long enqueueNanos() {
+            return enqueueNanos;
+        }
+
+        @Override
+        public boolean claimExpired() {
+            return expired.compareAndSet(false, true);
+        }
+
+        @Override
+        public boolean isExpired() {
+            return expired.get();
         }
     }
 

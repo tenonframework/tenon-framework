@@ -18,6 +18,7 @@ public final class DefaultResponse implements Response {
 
     private int status = DEFAULT_STATUS;
     private final Map<String, String> headers = new LinkedHashMap<>();
+    private final Map<String, String> headersView = Collections.unmodifiableMap(headers);
     private Object body;
     private boolean hasBody;
 
@@ -65,7 +66,7 @@ public final class DefaultResponse implements Response {
      */
     @Override
     public Map<String, String> headers() {
-        return Collections.unmodifiableMap(headers);
+        return headersView;
     }
 
     /**
