@@ -1,0 +1,83 @@
+########## ROUND 1 ##########
+=== tenon realworld | port=19080 ===
+--- scenario=db concurrency=1 ---
+RESULT c=1 dur=4.00s reqs=26065 qps=6512.1 errors=0 bad_status=0 bytes=64093835 throughput=15.27MB/s avg=0.15ms p50=0.10ms p90=0.22ms p95=0.35ms p99=0.86ms max=45.02ms status_503=0
+--- scenario=json concurrency=1 ---
+RESULT c=1 dur=4.00s reqs=3892 qps=972.9 errors=0 bad_status=0 bytes=482281072 throughput=114.97MB/s avg=1.00ms p50=0.78ms p90=1.44ms p95=2.16ms p99=4.37ms max=16.09ms status_503=0
+--- scenario=rpc concurrency=1 ---
+RESULT c=1 dur=4.00s reqs=10400 qps=2599.7 errors=0 bad_status=0 bytes=26624000 throughput=6.35MB/s avg=0.38ms p50=0.24ms p90=0.64ms p95=0.98ms p99=2.74ms max=10.19ms status_503=0
+--- scenario=batch concurrency=1 ---
+RESULT c=1 dur=4.00s reqs=319 qps=79.7 errors=0 bad_status=0 bytes=15631 throughput=0.00MB/s avg=12.52ms p50=11.94ms p90=14.69ms p95=15.54ms p99=17.02ms max=21.49ms status_503=0
+--- scenario=mixed concurrency=1 ---
+RESULT c=1 dur=4.00s reqs=3904 qps=975.9 errors=0 bad_status=0 bytes=194633920 throughput=46.40MB/s avg=1.01ms p50=0.79ms p90=1.32ms p95=2.10ms p99=5.21ms max=24.10ms status_503=0
+--- scenario=db concurrency=8 ---
+RESULT c=8 dur=4.00s reqs=164502 qps=41118.4 errors=0 bad_status=0 bytes=404510418 throughput=96.43MB/s avg=0.19ms p50=0.15ms p90=0.30ms p95=0.39ms p99=0.69ms max=17.52ms status_503=0
+--- scenario=json concurrency=8 ---
+RESULT c=8 dur=4.00s reqs=20248 qps=5060.9 errors=0 bad_status=0 bytes=2509051168 throughput=598.08MB/s avg=1.55ms p50=1.40ms p90=2.31ms p95=2.61ms p99=3.48ms max=44.78ms status_503=0
+--- scenario=rpc concurrency=8 ---
+RESULT c=8 dur=4.00s reqs=63819 qps=15952.5 errors=0 bad_status=0 bytes=163376640 throughput=38.95MB/s avg=0.50ms p50=0.34ms p90=0.83ms p95=1.19ms p99=2.85ms max=33.13ms status_503=0
+--- scenario=batch concurrency=8 ---
+RESULT c=8 dur=4.02s reqs=1156 qps=287.6 errors=0 bad_status=761 bytes=72542579 throughput=17.21MB/s avg=27.71ms p50=25.75ms p90=41.73ms p95=48.40ms p99=68.08ms max=175.99ms status_503=0
+--- scenario=mixed concurrency=8 ---
+RESULT c=8 dur=4.00s reqs=11181 qps=2793.5 errors=0 bad_status=0 bytes=557428755 throughput=132.82MB/s avg=2.84ms p50=1.91ms p90=4.46ms p95=6.61ms p99=19.04ms max=107.00ms status_503=0
+--- scenario=db concurrency=22 ---
+RESULT c=22 dur=4.00s reqs=147090 qps=36763.7 errors=0 bad_status=0 bytes=361694310 throughput=86.21MB/s avg=0.58ms p50=0.42ms p90=1.02ms p95=1.46ms p99=3.02ms max=37.62ms status_503=0
+--- scenario=json concurrency=22 ---
+RESULT c=22 dur=4.00s reqs=17204 qps=4296.7 errors=0 bad_status=0 bytes=2131850864 throughput=507.76MB/s avg=5.09ms p50=2.21ms p90=5.76ms p95=11.27ms p99=83.93ms max=287.49ms status_503=0
+--- scenario=rpc concurrency=22 ---
+RESULT c=22 dur=4.00s reqs=87285 qps=21817.6 errors=0 bad_status=0 bytes=223449600 throughput=53.27MB/s avg=1.00ms p50=0.87ms p90=1.57ms p95=1.93ms p99=3.07ms max=24.33ms status_503=0
+--- scenario=batch concurrency=22 ---
+RESULT c=22 dur=4.03s reqs=1292 qps=320.8 errors=0 bad_status=860 bytes=75093518 throughput=17.78MB/s avg=68.36ms p50=54.34ms p90=136.18ms p95=167.16ms p99=235.53ms max=332.19ms status_503=0
+--- scenario=mixed concurrency=22 ---
+RESULT c=22 dur=4.00s reqs=26459 qps=6612.4 errors=0 bad_status=0 bytes=1319113445 throughput=314.39MB/s avg=3.31ms p50=2.90ms p90=4.41ms p95=5.33ms p99=9.65ms max=80.46ms status_503=0
+--- scenario=db concurrency=64 ---
+RESULT c=64 dur=4.00s reqs=217405 qps=54326.5 errors=0 bad_status=0 bytes=534598895 throughput=127.40MB/s avg=1.15ms p50=0.94ms p90=1.98ms p95=2.52ms p99=4.54ms max=27.68ms status_503=0
+--- scenario=json concurrency=64 ---
+RESULT c=64 dur=4.01s reqs=24248 qps=6045.0 errors=0 bad_status=0 bytes=3004715168 throughput=714.37MB/s avg=10.56ms p50=7.77ms p90=11.67ms p95=19.71ms p99=80.10ms max=244.94ms status_503=0
+--- scenario=rpc concurrency=64 ---
+RESULT c=64 dur=4.00s reqs=126787 qps=31675.9 errors=0 bad_status=0 bytes=324574720 throughput=77.33MB/s avg=2.01ms p50=1.89ms p90=2.85ms p95=3.21ms p99=4.12ms max=11.54ms status_503=0
+--- scenario=batch concurrency=64 ---
+RESULT c=64 dur=4.13s reqs=1467 qps=355.6 errors=0 bad_status=930 bytes=81698183 throughput=18.89MB/s avg=177.55ms p50=168.46ms p90=248.67ms p95=276.73ms p99=328.38ms max=426.39ms status_503=0
+--- scenario=mixed concurrency=64 ---
+RESULT c=64 dur=4.01s reqs=20959 qps=5226.0 errors=0 bad_status=0 bytes=1044910945 throughput=248.47MB/s avg=12.21ms p50=10.95ms p90=16.54ms p95=18.71ms p99=33.02ms max=140.56ms status_503=0
+=== springboot4 realworld | port=19081 ===
+--- scenario=db concurrency=1 ---
+RESULT c=1 dur=4.00s reqs=28059 qps=7014.7 errors=0 bad_status=0 bytes=68997081 throughput=16.45MB/s avg=0.14ms p50=0.10ms p90=0.18ms p95=0.27ms p99=0.66ms max=37.24ms status_503=0
+--- scenario=json concurrency=1 ---
+RESULT c=1 dur=4.00s reqs=4501 qps=1125.1 errors=0 bad_status=0 bytes=557745916 throughput=132.96MB/s avg=0.66ms p50=0.59ms p90=0.74ms p95=0.86ms p99=1.34ms max=13.74ms status_503=0
+--- scenario=rpc concurrency=1 ---
+RESULT c=1 dur=4.00s reqs=13914 qps=3478.4 errors=0 bad_status=0 bytes=35619840 throughput=8.49MB/s avg=0.28ms p50=0.19ms p90=0.37ms p95=0.56ms p99=2.40ms max=11.98ms status_503=0
+--- scenario=batch concurrency=1 ---
+RESULT c=1 dur=4.01s reqs=302 qps=75.3 errors=0 bad_status=0 bytes=14798 throughput=0.00MB/s avg=13.26ms p50=12.40ms p90=15.43ms p95=16.25ms p99=27.50ms max=49.35ms status_503=0
+--- scenario=mixed concurrency=1 ---
+RESULT c=1 dur=4.00s reqs=4286 qps=1071.2 errors=0 bad_status=0 bytes=213678530 throughput=50.93MB/s avg=0.84ms p50=0.67ms p90=1.25ms p95=1.84ms p99=3.42ms max=14.05ms status_503=0
+--- scenario=db concurrency=8 ---
+RESULT c=8 dur=4.00s reqs=168322 qps=42059.4 errors=0 bad_status=0 bytes=413903798 throughput=98.63MB/s avg=0.19ms p50=0.15ms p90=0.29ms p95=0.39ms p99=0.70ms max=9.57ms status_503=0
+--- scenario=json concurrency=8 ---
+RESULT c=8 dur=4.00s reqs=17130 qps=4281.1 errors=0 bad_status=0 bytes=2122681080 throughput=505.92MB/s avg=1.52ms p50=1.29ms p90=2.38ms p95=2.86ms p99=5.56ms max=27.72ms status_503=0
+--- scenario=rpc concurrency=8 ---
+RESULT c=8 dur=4.00s reqs=86140 qps=21531.2 errors=0 bad_status=0 bytes=220518400 throughput=52.57MB/s avg=0.37ms p50=0.29ms p90=0.54ms p95=0.69ms p99=1.63ms max=21.60ms status_503=0
+--- scenario=batch concurrency=8 ---
+RESULT c=8 dur=4.05s reqs=555 qps=137.0 errors=0 bad_status=0 bytes=27195 throughput=0.01MB/s avg=58.01ms p50=56.63ms p90=65.32ms p95=71.22ms p99=122.98ms max=158.24ms status_503=0
+--- scenario=mixed concurrency=8 ---
+RESULT c=8 dur=4.00s reqs=18034 qps=4507.6 errors=0 bad_status=0 bytes=899085070 throughput=214.32MB/s avg=1.70ms p50=1.41ms p90=2.60ms p95=3.62ms p99=6.33ms max=23.83ms status_503=0
+--- scenario=db concurrency=22 ---
+RESULT c=22 dur=4.00s reqs=188628 qps=47141.9 errors=0 bad_status=0 bytes=463836252 throughput=110.55MB/s avg=0.46ms p50=0.37ms p90=0.76ms p95=0.96ms p99=1.49ms max=21.29ms status_503=0
+--- scenario=json concurrency=22 ---
+RESULT c=22 dur=4.00s reqs=14186 qps=3542.5 errors=0 bad_status=0 bytes=1757872376 throughput=418.64MB/s avg=4.76ms p50=1.80ms p90=5.59ms p95=10.41ms p99=92.91ms max=319.00ms status_503=0
+--- scenario=rpc concurrency=22 ---
+RESULT c=22 dur=4.00s reqs=90715 qps=22673.1 errors=0 bad_status=0 bytes=232230400 throughput=55.35MB/s avg=0.97ms p50=0.79ms p90=1.53ms p95=1.93ms p99=3.87ms max=18.47ms status_503=0
+--- scenario=batch concurrency=22 ---
+RESULT c=22 dur=4.16s reqs=521 qps=125.3 errors=0 bad_status=0 bytes=25529 throughput=0.01MB/s avg=172.10ms p50=163.49ms p90=210.34ms p95=262.25ms p99=334.15ms max=391.35ms status_503=0
+--- scenario=mixed concurrency=22 ---
+RESULT c=22 dur=4.00s reqs=19163 qps=4786.3 errors=0 bad_status=0 bytes=955371365 throughput=227.57MB/s avg=4.49ms p50=3.91ms p90=7.03ms p95=8.71ms p99=14.14ms max=92.28ms status_503=0
+--- scenario=db concurrency=64 ---
+RESULT c=64 dur=4.00s reqs=213363 qps=53307.8 errors=0 bad_status=0 bytes=524659617 throughput=125.01MB/s avg=1.18ms p50=1.04ms p90=1.90ms p95=2.27ms p99=3.25ms max=49.02ms status_503=0
+--- scenario=json concurrency=64 ---
+RESULT c=64 dur=4.03s reqs=16798 qps=4171.2 errors=0 bad_status=0 bytes=2081540968 throughput=492.94MB/s avg=14.03ms p50=11.48ms p90=17.71ms p95=22.89ms p99=95.76ms max=271.92ms status_503=0
+--- scenario=rpc concurrency=64 ---
+RESULT c=64 dur=4.01s reqs=98742 qps=24653.0 errors=0 bad_status=0 bytes=252779520 throughput=60.19MB/s avg=2.59ms p50=2.24ms p90=3.98ms p95=4.93ms p99=8.11ms max=24.94ms status_503=0
+--- scenario=batch concurrency=64 ---
+RESULT c=64 dur=4.45s reqs=603 qps=135.5 errors=0 bad_status=0 bytes=29547 throughput=0.01MB/s avg=447.12ms p50=453.85ms p90=556.37ms p95=576.93ms p99=610.73ms max=735.31ms status_503=0
+--- scenario=mixed concurrency=64 ---
+RESULT c=64 dur=4.01s reqs=23115 qps=5767.6 errors=0 bad_status=0 bytes=1152398325 throughput=274.22MB/s avg=10.99ms p50=10.39ms p90=14.49ms p95=15.83ms p99=20.45ms max=74.61ms status_503=0

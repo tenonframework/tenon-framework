@@ -1,0 +1,5 @@
+RESULT c=1 dur=6.00s reqs=54680 qps=9113.2 errors=0 bad_status=0 bytes=6342880 throughput=1.01MB/s avg=0.11ms p50=0.07ms p90=0.14ms p95=0.21ms p99=0.61ms max=18.53ms
+RESULT c=8 dur=6.00s reqs=207499 qps=34571.6 errors=0 bad_status=0 bytes=24069884 throughput=3.82MB/s avg=0.22ms p50=0.16ms p90=0.34ms p95=0.49ms p99=1.09ms max=25.40ms
+RESULT c=22 dur=6.00s reqs=247804 qps=41279.8 errors=0 bad_status=0 bytes=28745264 throughput=4.57MB/s avg=0.48ms p50=0.33ms p90=0.88ms p95=1.25ms p99=2.86ms max=99.53ms
+RESULT c=64 dur=6.00s reqs=358031 qps=59627.4 errors=0 bad_status=0 bytes=41531596 throughput=6.60MB/s avg=0.94ms p50=0.66ms p90=1.90ms p95=2.73ms p99=5.57ms max=33.50ms
+RESULT c=128 dur=6.00s reqs=325706 qps=54240.4 errors=0 bad_status=0 bytes=37781896 throughput=6.00MB/s avg=2.06ms p50=1.36ms p90=4.44ms p95=6.53ms p99=12.66ms max=56.41ms

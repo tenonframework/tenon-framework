@@ -1,0 +1,52 @@
+app:
+  name: realworld-tenon
+  port: 19080
+  biz-threads: 22
+  biz-queue-capacity: 220
+  biz-queue-timeout-millis: 5000
+  virtual-threads: false
+
+datasource:
+  db1:
+    main: true
+    driver: org.h2.Driver
+    url: "jdbc:h2:mem:realworld;DB_CLOSE_DELAY=-1"
+    username: sa
+    password: ""
+    pool-name: rw-pool
+    maximum-pool-size: 22
+    minimum-idle: 22
+    mybatis:
+      enabled: true
+      map-underscore-to-camel-case: true
+      mapper-packages:
+        - com.example.bench.realworld.tenon.mapper
+      mapper-locations:
+        - classpath:mapper/BenchMapper.xml
+
+rpc:
+  enabled: true
+  timeout-millis: 3000
+  retries: 0
+  grpc:
+    enabled: true
+    server-enabled: false
+    client-target: 127.0.0.1:19090
+    registry-enabled: false
+    discovery-enabled: false
+
+web:
+  serialization:
+    dateFormat: 'yyyy-MM-dd HH:mm:ss'
+    timeZone: 'GMT+8'
+
+logging:
+  logger:
+    "root":
+      level: WARN
+  appender:
+    console:
+      enable: true
+      level: WARN
+    file:
+      enable: false

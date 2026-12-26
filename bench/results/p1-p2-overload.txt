@@ -1,0 +1,7 @@
+=== tenon-mvc bench | mode=overload port=18081 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+=== overload case: biz-threads=4, queue=8, queue-timeout=300ms, /users/slow?ms=400 ===
+RESULT c=8 dur=6.48s reqs=120 qps=18.5 errors=0 bad_status=56 bytes=2808 throughput=0.00MB/s avg=417.62ms p50=406.16ms p90=508.23ms p95=612.83ms p99=694.84ms max=699.57ms status_503=56
+RESULT c=16 dur=6.47s reqs=450759 qps=69669.6 errors=0 bad_status=450695 bytes=13071611 throughput=1.93MB/s avg=0.22ms p50=0.04ms p90=0.07ms p95=0.09ms p99=0.20ms max=615.93ms status_503=450695
+RESULT c=32 dur=6.46s reqs=585681 qps=90678.0 errors=0 bad_status=585617 bytes=16984349 throughput=2.51MB/s avg=0.32ms p50=0.13ms p90=0.33ms p95=0.48ms p99=1.11ms max=616.63ms status_503=585617
+RESULT c=64 dur=6.45s reqs=692060 qps=107337.6 errors=0 bad_status=691996 bytes=20069340 throughput=2.97MB/s avg=0.51ms p50=0.29ms p90=0.74ms p95=1.07ms p99=2.77ms max=605.49ms status_503=691996

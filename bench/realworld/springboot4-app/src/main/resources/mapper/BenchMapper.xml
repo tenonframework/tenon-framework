@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.bench.realworld.sb4.mapper.BenchMapper">
+
+    <select id="findJoinRange" resultType="com.example.bench.realworld.sb4.model.OrderModels$OrderJoinRow">
+        SELECT o.id, o.user_id, o.sku, o.qty, o.amount, o.status, o.created_at,
+               i.id AS item_id, i.sku AS item_sku, i.qty AS item_qty, i.unit_price, i.label
+        FROM orders o JOIN order_items i ON i.order_id = o.id
+        WHERE o.id BETWEEN #{from} AND #{to}
+        ORDER BY o.id, i.id
+    </select>
+
+    <select id="findJoinById" resultType="com.example.bench.realworld.sb4.model.OrderModels$OrderJoinRow">
+        SELECT o.id, o.user_id, o.sku, o.qty, o.amount, o.status, o.created_at,
+               i.id AS item_id, i.sku AS item_sku, i.qty AS item_qty, i.unit_price, i.label
+        FROM orders o JOIN order_items i ON i.order_id = o.id
+        WHERE o.id = #{id}
+        ORDER BY i.id
+    </select>
+
+    <delete id="deleteItemsByOrderIds">
+        DELETE FROM order_items WHERE order_id IN
+        <foreach collection="orderIds" item="oid" open="(" separator="," close=")">#{oid}</foreach>
+    </delete>
+
+    <delete id="deleteOrdersByIds">
+        DELETE FROM orders WHERE id IN
+        <foreach collection="orderIds" item="oid" open="(" separator="," close=")">#{oid}</foreach>
+    </delete>
+
+    <insert id="insertOrders">
+        INSERT INTO orders (id, user_id, sku, qty, amount, status, created_at) VALUES
+        <foreach collection="orders" item="o" separator=",">
+            (#{o.id}, #{o.userId}, #{o.sku}, #{o.qty}, #{o.amount}, #{o.status}, #{o.createdAt})
+        </foreach>
+    </insert>
+
+    <insert id="insertItems">
+        INSERT INTO order_items (id, order_id, sku, qty, unit_price, label) VALUES
+        <foreach collection="items" item="it" separator=",">
+            (#{it.id}, #{it.orderId}, #{it.sku}, #{it.qty}, #{it.unitPrice}, #{it.label})
+        </foreach>
+    </insert>
+</mapper>

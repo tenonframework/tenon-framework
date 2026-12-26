@@ -1,0 +1,16 @@
+app:
+  name: example-mvc-bench
+  port: 18080
+  env: bench
+  biz-threads: 22
+  virtual-threads: false
+logging:
+  logger:
+    "root":
+      level: WARN
+  appender:
+    console:
+      enable: true
+      level: WARN
+    file:
+      enable: false

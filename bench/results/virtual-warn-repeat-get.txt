@@ -1,0 +1,3 @@
+RESULT c=64 dur=6.00s reqs=297073 qps=49473.2 errors=0 bad_status=0 bytes=34460468 throughput=5.47MB/s avg=1.16ms p50=0.80ms p90=2.24ms p95=3.25ms p99=7.02ms max=56.27ms
+RESULT c=64 dur=6.00s reqs=260413 qps=43378.5 errors=0 bad_status=0 bytes=30207908 throughput=4.80MB/s avg=1.32ms p50=0.80ms p90=2.67ms p95=4.01ms p99=9.92ms max=86.61ms
+RESULT c=64 dur=6.07s reqs=275457 qps=45360.4 errors=0 bad_status=0 bytes=31953012 throughput=5.02MB/s avg=1.24ms p50=0.82ms p90=2.53ms p95=3.60ms p99=7.77ms max=45.95ms

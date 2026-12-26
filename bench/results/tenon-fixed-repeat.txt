@@ -1,0 +1,14 @@
+=== tenon-mvc bench | mode=fixed port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=46076 qps=7679.2 errors=0 bad_status=0 bytes=5344816 throughput=0.85MB/s avg=0.13ms p50=0.08ms p90=0.17ms p95=0.25ms p99=0.54ms max=103.50ms status_503=0
+RESULT c=8 dur=6.00s reqs=174454 qps=29070.2 errors=0 bad_status=0 bytes=20236664 throughput=3.22MB/s avg=0.27ms p50=0.18ms p90=0.38ms p95=0.54ms p99=1.32ms max=118.68ms status_503=0
+RESULT c=22 dur=6.00s reqs=251031 qps=41826.7 errors=0 bad_status=0 bytes=29119596 throughput=4.63MB/s avg=0.48ms p50=0.32ms p90=0.88ms p95=1.26ms p99=2.93ms max=19.21ms status_503=0
+RESULT c=64 dur=6.01s reqs=282912 qps=47095.9 errors=0 bad_status=0 bytes=32817792 throughput=5.21MB/s avg=1.21ms p50=0.76ms p90=2.51ms p95=3.75ms p99=8.08ms max=52.52ms status_503=0
+RESULT c=128 dur=6.05s reqs=285969 qps=47303.7 errors=0 bad_status=0 bytes=33172404 throughput=5.23MB/s avg=2.40ms p50=1.50ms p90=4.94ms p95=7.54ms p99=16.09ms max=90.29ms status_503=0
+=== tenon-mvc bench | mode=fixed port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=46524 qps=7753.3 errors=0 bad_status=0 bytes=5396784 throughput=0.86MB/s avg=0.12ms p50=0.09ms p90=0.19ms p95=0.27ms p99=0.55ms max=65.33ms status_503=0
+RESULT c=8 dur=6.00s reqs=203154 qps=33851.2 errors=0 bad_status=0 bytes=23565864 throughput=3.74MB/s avg=0.23ms p50=0.17ms p90=0.35ms p95=0.49ms p99=1.01ms max=44.40ms status_503=0
+RESULT c=22 dur=6.00s reqs=248975 qps=41484.7 errors=0 bad_status=0 bytes=28881100 throughput=4.59MB/s avg=0.48ms p50=0.32ms p90=0.89ms p95=1.27ms p99=2.89ms max=28.19ms status_503=0
+RESULT c=64 dur=6.00s reqs=282907 qps=47125.4 errors=0 bad_status=0 bytes=32817212 throughput=5.21MB/s avg=1.17ms p50=0.74ms p90=2.45ms p95=3.52ms p99=7.41ms max=67.19ms status_503=0
+RESULT c=128 dur=6.01s reqs=339082 qps=56380.0 errors=0 bad_status=0 bytes=39333512 throughput=6.24MB/s avg=1.96ms p50=1.28ms p90=4.10ms p95=6.01ms p99=11.94ms max=76.60ms status_503=0

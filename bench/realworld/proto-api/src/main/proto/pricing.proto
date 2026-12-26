@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package bench.pricing;
+
+option java_package = "com.example.bench.realworld.pricing";
+option java_multiple_files = true;
+
+message QuoteRequest {
+  string sku = 1;
+  int32 qty = 2;
+  int64 order_id = 3;
+}
+
+message QuoteResponse {
+  string sku = 1;
+  int32 qty = 2;
+  double unit_price = 3;
+  double discount = 4;
+  double total = 5;
+  string region = 6;
+}
+
+service PricingService {
+  rpc Quote(QuoteRequest) returns (QuoteResponse);
+}

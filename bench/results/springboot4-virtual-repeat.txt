@@ -1,0 +1,14 @@
+=== springboot4-bench | mode=springboot4-virtual (virtual threads, no fixed max) port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=40089 qps=6681.3 errors=0 bad_status=0 bytes=4650324 throughput=0.74MB/s avg=0.14ms p50=0.09ms p90=0.20ms p95=0.30ms p99=0.87ms max=53.16ms status_503=0
+RESULT c=8 dur=6.00s reqs=183087 qps=30507.7 errors=0 bad_status=0 bytes=21238092 throughput=3.37MB/s avg=0.25ms p50=0.19ms p90=0.40ms p95=0.54ms p99=0.98ms max=33.86ms status_503=0
+RESULT c=22 dur=6.00s reqs=260194 qps=43346.5 errors=0 bad_status=0 bytes=30182504 throughput=4.80MB/s avg=0.48ms p50=0.36ms p90=0.81ms p95=1.07ms p99=1.97ms max=108.62ms status_503=0
+RESULT c=64 dur=6.01s reqs=291770 qps=48547.0 errors=0 bad_status=0 bytes=33845320 throughput=5.37MB/s avg=1.25ms p50=0.98ms p90=2.24ms p95=2.94ms p99=5.16ms max=28.78ms status_503=0
+RESULT c=128 dur=6.00s reqs=336117 qps=55986.3 errors=0 bad_status=0 bytes=38989572 throughput=6.19MB/s avg=2.14ms p50=1.77ms p90=3.59ms p95=4.48ms p99=7.18ms max=95.01ms status_503=0
+=== springboot4-bench | mode=springboot4-virtual (virtual threads, no fixed max) port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=46670 qps=7777.1 errors=0 bad_status=0 bytes=5413720 throughput=0.86MB/s avg=0.12ms p50=0.08ms p90=0.14ms p95=0.21ms p99=0.80ms max=149.20ms status_503=0
+RESULT c=8 dur=6.00s reqs=185771 qps=30954.9 errors=0 bad_status=0 bytes=21549436 throughput=3.42MB/s avg=0.25ms p50=0.17ms p90=0.39ms p95=0.57ms p99=0.94ms max=123.14ms status_503=0
+RESULT c=22 dur=6.00s reqs=262277 qps=43694.1 errors=0 bad_status=0 bytes=30424132 throughput=4.83MB/s avg=0.48ms p50=0.32ms p90=0.73ms p95=0.99ms p99=2.16ms max=129.90ms status_503=0
+RESULT c=64 dur=6.00s reqs=411424 qps=68534.7 errors=0 bad_status=0 bytes=47725184 throughput=7.58MB/s avg=0.86ms p50=0.73ms p90=1.54ms p95=1.94ms p99=3.17ms max=20.88ms status_503=0
+RESULT c=128 dur=6.01s reqs=335786 qps=55913.4 errors=0 bad_status=0 bytes=38951176 throughput=6.19MB/s avg=2.12ms p50=1.60ms p90=3.52ms p95=4.60ms p99=9.05ms max=141.76ms status_503=0

@@ -1,0 +1,17 @@
+app:
+  name: example-mvc-bench-overload
+  port: 18080
+  env: bench
+  biz-threads: 4
+  biz-queue-capacity: 8
+  biz-queue-timeout-millis: 300
+logging:
+  logger:
+    "root":
+      level: WARN
+  appender:
+    console:
+      enable: true
+      level: WARN
+    file:
+      enable: false

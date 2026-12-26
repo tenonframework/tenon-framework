@@ -1,0 +1,7 @@
+=== springboot4-bench | mode=springboot4-virtual (virtual threads, no fixed max) port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=42151 qps=7025.1 errors=0 bad_status=0 bytes=4889516 throughput=0.78MB/s avg=0.14ms p50=0.08ms p90=0.16ms p95=0.23ms p99=0.96ms max=176.75ms status_503=0
+RESULT c=8 dur=6.00s reqs=164548 qps=27417.6 errors=0 bad_status=0 bytes=19087568 throughput=3.03MB/s avg=0.28ms p50=0.17ms p90=0.43ms p95=0.62ms p99=1.02ms max=176.84ms status_503=0
+RESULT c=22 dur=6.00s reqs=236007 qps=39324.6 errors=0 bad_status=0 bytes=27376812 throughput=4.35MB/s avg=0.54ms p50=0.38ms p90=0.81ms p95=1.03ms p99=1.70ms max=151.22ms status_503=0
+RESULT c=64 dur=6.00s reqs=343536 qps=57214.1 errors=0 bad_status=0 bytes=39850176 throughput=6.33MB/s avg=1.04ms p50=0.86ms p90=1.88ms p95=2.37ms p99=3.78ms max=28.54ms status_503=0
+RESULT c=128 dur=6.01s reqs=315793 qps=52587.9 errors=0 bad_status=0 bytes=36631988 throughput=5.82MB/s avg=2.28ms p50=1.92ms p90=3.69ms p95=4.62ms p99=7.63ms max=91.06ms status_503=0

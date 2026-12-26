@@ -1,0 +1,14 @@
+app:
+  name: example-mvc-bench
+  port: 18080
+  env: bench
+logging:
+  logger:
+    "root":
+      level: INFO
+  appender:
+    console:
+      enable: true
+      level: INFO
+    file:
+      enable: false

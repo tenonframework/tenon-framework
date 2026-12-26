@@ -1,0 +1,21 @@
+=== tenon-mvc bench | mode=fixed port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=82307 qps=13717.4 errors=0 bad_status=0 bytes=9547612 throughput=1.52MB/s avg=0.07ms p50=0.05ms p90=0.10ms p95=0.14ms p99=0.34ms max=8.55ms status_503=0
+RESULT c=8 dur=6.00s reqs=251890 qps=41972.8 errors=0 bad_status=0 bytes=29219240 throughput=4.64MB/s avg=0.19ms p50=0.13ms p90=0.28ms p95=0.41ms p99=1.06ms max=87.17ms status_503=0
+RESULT c=22 dur=6.00s reqs=334577 qps=55745.8 errors=0 bad_status=0 bytes=38810932 throughput=6.17MB/s avg=0.37ms p50=0.25ms p90=0.62ms p95=0.92ms p99=2.75ms max=23.86ms status_503=0
+RESULT c=64 dur=6.00s reqs=317159 qps=52829.4 errors=0 bad_status=0 bytes=36790444 throughput=5.84MB/s avg=1.11ms p50=0.67ms p90=2.23ms p95=3.53ms p99=8.07ms max=59.41ms status_503=0
+RESULT c=128 dur=6.00s reqs=314246 qps=52352.3 errors=0 bad_status=0 bytes=36452536 throughput=5.79MB/s avg=2.30ms p50=1.61ms p90=4.50ms p95=6.67ms p99=14.24ms max=57.65ms status_503=0
+=== tenon-mvc bench | mode=fixed port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=79511 qps=13251.5 errors=0 bad_status=0 bytes=9223276 throughput=1.47MB/s avg=0.07ms p50=0.05ms p90=0.08ms p95=0.11ms p99=0.31ms max=16.05ms status_503=0
+RESULT c=8 dur=6.00s reqs=239973 qps=39978.5 errors=0 bad_status=0 bytes=27836868 throughput=4.42MB/s avg=0.20ms p50=0.13ms p90=0.31ms p95=0.45ms p99=1.19ms max=33.50ms status_503=0
+RESULT c=22 dur=6.00s reqs=256176 qps=42680.7 errors=0 bad_status=0 bytes=29716416 throughput=4.72MB/s avg=0.49ms p50=0.30ms p90=0.88ms p95=1.37ms p99=4.11ms max=26.44ms status_503=0
+RESULT c=64 dur=6.00s reqs=318989 qps=53136.1 errors=0 bad_status=0 bytes=37002724 throughput=5.88MB/s avg=1.12ms p50=0.68ms p90=2.31ms p95=3.68ms p99=8.05ms max=42.65ms status_503=0
+RESULT c=128 dur=6.00s reqs=304651 qps=50740.2 errors=0 bad_status=0 bytes=35339516 throughput=5.61MB/s avg=2.39ms p50=1.60ms p90=4.87ms p95=7.58ms p99=14.40ms max=106.13ms status_503=0
+=== tenon-mvc bench | mode=fixed port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=86727 qps=14450.6 errors=0 bad_status=0 bytes=10060332 throughput=1.60MB/s avg=0.07ms p50=0.05ms p90=0.08ms p95=0.10ms p99=0.25ms max=11.49ms status_503=0
+RESULT c=8 dur=6.00s reqs=245361 qps=40881.3 errors=0 bad_status=0 bytes=28461876 throughput=4.52MB/s avg=0.19ms p50=0.13ms p90=0.28ms p95=0.42ms p99=1.15ms max=25.80ms status_503=0
+RESULT c=22 dur=6.00s reqs=302546 qps=50400.9 errors=0 bad_status=0 bytes=35095336 throughput=5.58MB/s avg=0.41ms p50=0.29ms p90=0.70ms p95=1.01ms p99=2.68ms max=31.09ms status_503=0
+RESULT c=64 dur=6.01s reqs=377079 qps=62748.2 errors=0 bad_status=0 bytes=43741164 throughput=6.94MB/s avg=0.96ms p50=0.60ms p90=1.88ms p95=2.86ms p99=6.68ms max=77.14ms status_503=0
+RESULT c=128 dur=6.00s reqs=380197 qps=63319.1 errors=0 bad_status=0 bytes=44102852 throughput=7.00MB/s avg=1.87ms p50=1.23ms p90=3.65ms p95=5.68ms p99=12.80ms max=80.83ms status_503=0

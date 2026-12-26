@@ -1,0 +1,35 @@
+server:
+  port: 19081
+  tomcat:
+    threads:
+      max: 22
+      min-spare: 22
+      accept-count: 220
+      max-connections: 8192
+
+spring:
+  application:
+    name: realworld-springboot4
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: "jdbc:h2:mem:realworld;DB_CLOSE_DELAY=-1"
+    username: sa
+    password: ""
+    hikari:
+      pool-name: rw-pool
+      maximum-pool-size: 22
+      minimum-idle: 22
+  jackson:
+    default-property-inclusion: non_null
+
+mybatis:
+  mapper-locations: classpath:mapper/BenchMapper.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+bench:
+  pricing-target: 127.0.0.1:19090
+
+logging:
+  level:
+    root: WARN
