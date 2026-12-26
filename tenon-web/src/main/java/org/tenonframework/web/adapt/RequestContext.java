@@ -265,7 +265,7 @@ public final class RequestContext {
 
     /**
      * Returns the request body as a string. Multipart requests return an empty string because
-     * their content is exposed through {@link #files()} and {@link #formFields()}.
+     * their content is exposed through {@link #getFiles()} and {@link #getFormFields()}.
      * @return the body text
      */
     public String getBody() {
