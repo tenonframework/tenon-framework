@@ -5,7 +5,9 @@ import org.tenonframework.app.ConfigLoader;
 import org.tenonframework.context.AppContext;
 import org.tenonframework.context.ConfigurableAppContext;
 import org.tenonframework.test.context.TenonTestContext;
-import org.tenonframework.web.TenonServer;
+import org.tenonframework.server.Server;
+import org.tenonframework.server.ServerFactory;
+import org.tenonframework.server.ServerOptions;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -22,11 +24,11 @@ import java.util.Map;
 public final class TenonHttpServer implements AutoCloseable {
 
     private final ConfigurableAppContext appContext;
-    private final TenonServer server;
+    private final Server server;
     private final HttpClient client;
     private final boolean propertiesApplied;
 
-    private TenonHttpServer(ConfigurableAppContext appContext, TenonServer server,
+    private TenonHttpServer(ConfigurableAppContext appContext, Server server,
                             boolean propertiesApplied) {
         this.appContext = appContext;
         this.server = server;
@@ -47,9 +49,14 @@ public final class TenonHttpServer implements AutoCloseable {
         try {
             ConfigurableAppContext context = TenonTestContext.create(testClass, packages);
             AppConfig config = ConfigLoader.load();
-            TenonServer server = new TenonServer(0, context, config.getBizThreads(),
-                    config.getWeb(), config.getShutdown(), config.isVirtualThreads(),
-                    config.getBizQueueCapacity(), config.getBizQueueTimeoutMillis());
+            ServerOptions options = ServerOptions.builder()
+                    .port(0)
+                    .appContext(context)
+                    .workerThreads(config.getWorkerThreads())
+                    .webConfig(config.getWeb())
+                    .serverName(config.getServer())
+                    .build();
+            Server server = ServerFactory.create(options);
             server.startAsync();
             return new TenonHttpServer(context, server, applied);
         } catch (RuntimeException e) {
@@ -159,7 +166,7 @@ public final class TenonHttpServer implements AutoCloseable {
      * directly and observe in-flight request draining.
      * @return the server
      */
-    public TenonServer server() {
+    public Server server() {
         return server;
     }
 

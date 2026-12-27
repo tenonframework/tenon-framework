@@ -17,7 +17,7 @@ java -Xms1g -Xmx1g -jar target/springboot4-bench.jar --server.port=18080
 | 变量 | 默认值 | 含义 |
 | --- | --- | --- |
 | `BENCH_PORT` | `18080` | HTTP 端口 |
-| `BENCH_TOMCAT_MAX` | `22` | Tomcat 工作线程数（对齐 Tenon `biz-threads=22`） |
+| `BENCH_TOMCAT_MAX` | `22` | Tomcat 工作线程数（对齐 Tenon `worker-threads=22`） |
 | `BENCH_TOMCAT_MIN` | `22` | Tomcat min-spare 线程数 |
 | `BENCH_VIRTUAL` | `false` | `true` 启用 `spring.threads.virtual.enabled`（Tomcat 虚拟线程） |
 

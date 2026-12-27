@@ -26,7 +26,7 @@ import java.util.Map;
 /**
  * Binds a Shiro {@link Subject} to the business thread and enforces the configured filter chains.
  *
- * <p>Tenon runs request filters on the Netty event loop but controllers and interceptors on an
+ * <p>Tenon runs request filters on the container IO/worker thread but controllers and interceptors on an
  * isolated business pool. Shiro's {@link ThreadContext} is thread-local, so this integration is
  * an {@link Interceptor} rather than a {@code RequestFilter}: the subject is created and bound on
  * the same thread that invokes the controller, which makes {@link SecurityUtils#getSubject()}

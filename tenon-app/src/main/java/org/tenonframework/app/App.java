@@ -14,7 +14,8 @@ import org.tenonframework.ioc.bind.TenonModule;
 import org.tenonframework.ioc.bind.TenonModuleProvider;
 import org.tenonframework.log.config.LoggingConfig;
 import org.tenonframework.log.logback.LogbackConfigurator;
-import org.tenonframework.web.TenonServer;
+import org.tenonframework.server.ServerFactory;
+import org.tenonframework.server.ServerOptions;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -95,9 +96,14 @@ public final class App {
         context.refresh();
 
         try {
-            new TenonServer(config.getPort(), context, config.getBizThreads(),
-                    config.getWeb(), config.getShutdown(), config.isVirtualThreads(),
-                    config.getBizQueueCapacity(), config.getBizQueueTimeoutMillis()).start();
+            ServerOptions options = ServerOptions.builder()
+                    .port(config.getPort())
+                    .appContext(context)
+                    .workerThreads(config.getWorkerThreads())
+                    .webConfig(config.getWeb())
+                    .serverName(config.getServer())
+                    .build();
+            ServerFactory.create(options).start();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Tenon server interrupted", e);
@@ -151,8 +157,7 @@ public final class App {
         environment.setProperty("app.name", config.getName());
         environment.setProperty("app.port", String.valueOf(config.getPort()));
         environment.setProperty("app.env", config.getEnv());
-        environment.setProperty("app.biz-threads", String.valueOf(config.getBizThreads()));
-        environment.setProperty("app.virtual-threads", String.valueOf(config.isVirtualThreads()));
+        environment.setProperty("app.worker-threads", String.valueOf(config.getWorkerThreads()));
         return environment;
     }
 }

@@ -1,6 +1,6 @@
 # MVC and routing
 
-Tenon's web layer is a **Jakarta RESTful Web Services 4.0** style MVC on Netty 4: routes are declared with `jakarta.ws.rs.*` annotations, matched efficiently by `RouteTrie`, and arguments are resolved uniformly by `ArgumentResolver`.
+Tenon's web layer is a **Jakarta RESTful Web Services 4.0** style MVC on a pluggable HTTP server: routes are declared with `jakarta.ws.rs.*` annotations, matched efficiently by `RouteTrie`, and arguments are resolved uniformly by `ArgumentResolver`.
 
 ## Declaring controllers
 

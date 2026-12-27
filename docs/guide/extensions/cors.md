@@ -1,6 +1,6 @@
 # CORS
 
-`tenon-web-cors` is implemented as a **leading `RequestFilter`** running on the Netty event loop, **before route matching**. Even without a controller route, a preflight `OPTIONS` therefore gets a `204`.
+`tenon-web-cors` is implemented as a **leading `RequestFilter`** running on the container IO / worker thread, **before route matching**. Even without a controller route, a preflight `OPTIONS` therefore gets a `204`.
 
 ## Enable
 

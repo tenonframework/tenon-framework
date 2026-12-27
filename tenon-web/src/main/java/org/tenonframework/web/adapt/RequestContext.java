@@ -1,14 +1,6 @@
 package org.tenonframework.web.adapt;
 
-import io.netty.buffer.ByteBufUtil;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.HttpHeaderNames;
-import io.netty.handler.codec.http.HttpHeaders;
-import io.netty.handler.codec.http.QueryStringDecoder;
-import io.netty.util.AsciiString;
-import io.netty.handler.codec.http.cookie.Cookie;
-import io.netty.handler.codec.http.cookie.ServerCookieDecoder;
-import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
+import org.tenonframework.web.UploadedFile;
 import org.tenonframework.web.config.MultipartConfig;
 
 import java.io.ByteArrayInputStream;
@@ -21,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Immutable snapshot of a Netty HTTP request used by the web layer.
+ * Immutable, container-neutral snapshot of an HTTP request used by the web layer.
  *
  * <p>Multipart parsing is deferred until a form field or file accessor is called, so requests
  * that do not use uploads never create temporary files. The body is decoded to a string only
@@ -31,93 +23,150 @@ import java.util.Map;
  */
 public final class RequestContext {
 
-    /** Headers inspected, in order, to resolve the client's real IP address. */
     private static final byte[] EMPTY_BYTES = new byte[0];
 
-    private static final AsciiString[] IP_HEADERS = {
-            AsciiString.cached("X-Forwarded-For"), AsciiString.cached("X-Real-IP"),
-            AsciiString.cached("X-Client-IP"), AsciiString.cached("Proxy-Client-IP"),
-            AsciiString.cached("WL-Proxy-Client-IP"), AsciiString.cached("HTTP_CLIENT_IP"),
-            AsciiString.cached("HTTP_X_FORWARDED_FOR")
+    /** Headers inspected, in order, to resolve the client's real IP address. */
+    private static final String[] IP_HEADERS = {
+            "X-Forwarded-For", "X-Real-IP", "X-Client-IP", "Proxy-Client-IP",
+            "WL-Proxy-Client-IP", "HTTP_CLIENT_IP", "HTTP_X_FORWARDED_FOR"
     };
 
+    private final HttpRequestSnapshot snapshot;
     private final String method;
     private final String path;
     private final String uri;
     private final String protocol;
     private final String contentType;
     private final String remoteAddress;
+    private final Map<String, List<String>> queryParams;
+    private final byte[] bodyBytes;
+    private final boolean multipart;
+    private final MultipartConfig multipartConfig;
     private String realIp;
     private boolean realIpResolved;
-    private final Map<String, List<String>> queryParams;
     private Map<String, String> headers;
     private Map<String, String> cookies;
     private Map<String, Object> attributes;
-    private final byte[] bodyBytes;
     private String body;
-    private final boolean multipart;
-    private final MultipartConfig multipartConfig;
-    private final FullHttpRequest multipartRequest;
-
     private MultipartData multipartData;
 
     /**
      * Creates a new RequestContext with default multipart settings.
-     * @param request the request
+     * @param snapshot the raw request snapshot
      */
-    public RequestContext(FullHttpRequest request) {
-        this(request, null, new MultipartConfig());
+    public RequestContext(HttpRequestSnapshot snapshot) {
+        this(snapshot, null, new MultipartConfig());
     }
 
     /**
      * Creates a new RequestContext with default multipart settings.
-     * @param request the request
+     * @param snapshot the raw request snapshot
      * @param remoteAddress the client remote address, or {@code null} when unavailable
      */
-    public RequestContext(FullHttpRequest request, String remoteAddress) {
-        this(request, remoteAddress, new MultipartConfig());
+    public RequestContext(HttpRequestSnapshot snapshot, String remoteAddress) {
+        this(snapshot, remoteAddress, new MultipartConfig());
     }
 
     /**
      * Creates a new RequestContext.
-     * @param request the request
+     * @param snapshot the raw request snapshot
      * @param remoteAddress the client remote address, or {@code null} when unavailable
      * @param multipartConfig the multipart upload configuration
      */
-    public RequestContext(FullHttpRequest request, String remoteAddress,
+    public RequestContext(HttpRequestSnapshot snapshot, String remoteAddress,
                           MultipartConfig multipartConfig) {
-        this.method = request.method().name();
-        this.uri = request.uri();
-        // Avoid QueryStringDecoder (and its parameter map) for the common queryless URI.
+        this.snapshot = snapshot;
+        this.method = snapshot.method();
+        this.uri = snapshot.uri();
         int queryStart = uri.indexOf('?');
         if (queryStart < 0) {
             this.path = uri;
             this.queryParams = Collections.emptyMap();
         } else {
-            QueryStringDecoder decoder = new QueryStringDecoder(uri, StandardCharsets.UTF_8);
-            this.path = decoder.path();
-            this.queryParams = decoder.parameters();
+            this.queryParams = parseQueryParams(uri.substring(queryStart + 1));
+            this.path = uri.substring(0, queryStart);
         }
-        this.multipart = HttpPostRequestDecoder.isMultipart(request);
-        if (request.content().isReadable()) {
-            this.bodyBytes = ByteBufUtil.getBytes(request.content());
-        } else {
-            this.bodyBytes = EMPTY_BYTES;
+        this.protocol = snapshot.protocol();
+        this.remoteAddress = remoteAddress == null ? snapshot.remoteAddress() : remoteAddress;
+        this.contentType = snapshot.header("Content-Type");
+        this.multipart = snapshot.isMultipart();
+        byte[] raw = snapshot.bodyBytes();
+        this.bodyBytes = raw == null ? EMPTY_BYTES : raw;
+        if (this.bodyBytes.length == 0) {
             this.body = "";
         }
-        this.protocol = request.protocolVersion().text();
-        this.remoteAddress = remoteAddress;
-        HttpHeaders nettyHeaders = request.headers();
-        this.contentType = nettyHeaders.get(HttpHeaderNames.CONTENT_TYPE);
-        String cookieHeader = nettyHeaders.get(HttpHeaderNames.COOKIE);
+        String cookieHeader = snapshot.header("Cookie");
         if (cookieHeader != null && !cookieHeader.isEmpty()) {
             cookies = new LinkedHashMap<>();
-            for (Cookie cookie : ServerCookieDecoder.STRICT.decode(cookieHeader)) {
-                cookies.put(cookie.name(), cookie.value());
+            for (String part : cookieHeader.split(";")) {
+                int eq = part.indexOf('=');
+                if (eq > 0) {
+                    cookies.put(part.substring(0, eq).trim(), part.substring(eq + 1).trim());
+                }
             }
         }
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
-        this.multipartRequest = request;
+    }
+
+    /**
+     * Parses a URL-encoded query string using UTF-8.
+     * @param query the query string without the leading {@code ?}
+     * @return the parameter map
+     */
+    private static Map<String, List<String>> parseQueryParams(String query) {
+        if (query.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, List<String>> params = new LinkedHashMap<>();
+        int start = 0;
+        int length = query.length();
+        while (start <= length) {
+            int amp = query.indexOf('&', start);
+            int end = amp < 0 ? length : amp;
+            if (end > start) {
+                String pair = query.substring(start, end);
+                int eq = pair.indexOf('=');
+                String name = decodeQueryPart(eq < 0 ? pair : pair.substring(0, eq));
+                String value = eq < 0 ? "" : decodeQueryPart(pair.substring(eq + 1));
+                params.computeIfAbsent(name, key -> new java.util.ArrayList<>(1)).add(value);
+            }
+            if (amp < 0) {
+                break;
+            }
+            start = amp + 1;
+        }
+        return params;
+    }
+
+    /**
+     * Decodes a single form-urlencoded component ({@code +} becomes space).
+     * @param value the raw component
+     * @return the decoded string
+     */
+    private static String decodeQueryPart(String value) {
+        if (value.indexOf('%') < 0 && value.indexOf('+') < 0) {
+            return value;
+        }
+        byte[] bytes = new byte[value.length()];
+        int count = 0;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '+') {
+                bytes[count++] = ' ';
+            } else if (c == '%' && i + 2 < value.length()) {
+                int hi = Character.digit(value.charAt(i + 1), 16);
+                int lo = Character.digit(value.charAt(i + 2), 16);
+                if (hi >= 0 && lo >= 0) {
+                    bytes[count++] = (byte) ((hi << 4) | lo);
+                    i += 2;
+                } else {
+                    bytes[count++] = (byte) c;
+                }
+            } else {
+                bytes[count++] = (byte) c;
+            }
+        }
+        return new String(bytes, 0, count, StandardCharsets.UTF_8);
     }
 
     /**
@@ -126,7 +175,7 @@ public final class RequestContext {
      */
     private MultipartData data() {
         if (multipartData == null) {
-            multipartData = MultipartParser.parse(multipartRequest, multipartConfig);
+            multipartData = MultipartParser.parse(bodyBytes, contentType, multipartConfig);
         }
         return multipartData;
     }
@@ -135,9 +184,9 @@ public final class RequestContext {
      * Resolves the client's real IP from proxy headers, falling back to the socket address.
      * @return the real IP, or {@code null} when it cannot be determined
      */
-    private String resolveRealIp(HttpHeaders nettyHeaders) {
-        for (AsciiString name : IP_HEADERS) {
-            String value = nettyHeaders.get(name);
+    private String resolveRealIp() {
+        for (String name : IP_HEADERS) {
+            String value = snapshot.header(name);
             if (value == null || value.isEmpty()) {
                 continue;
             }
@@ -164,50 +213,32 @@ public final class RequestContext {
         return port > 0 ? value.substring(0, port) : value;
     }
 
-    /**
-     * Returns the HTTP method of the request.
-     * @return the method
-     */
+    /** @return the HTTP method of the request */
     public String getMethod() {
         return method;
     }
 
-    /**
-     * Returns the request path.
-     * @return the path
-     */
+    /** @return the request path without the query string */
     public String getPath() {
         return path;
     }
 
-    /**
-     * Returns the full request URI including the query string.
-     * @return the URI
-     */
+    /** @return the full request URI including the query string */
     public String getUri() {
         return uri;
     }
 
-    /**
-     * Returns the HTTP protocol version text.
-     * @return the protocol
-     */
+    /** @return the HTTP protocol version text */
     public String getProtocol() {
         return protocol;
     }
 
-    /**
-     * Returns the Content-Type header value.
-     * @return the content type
-     */
+    /** @return the Content-Type header value */
     public String getContentType() {
         return contentType;
     }
 
-    /**
-     * Returns the client remote address.
-     * @return the remote address
-     */
+    /** @return the client remote address */
     public String getRemoteAddress() {
         return remoteAddress;
     }
@@ -218,37 +249,26 @@ public final class RequestContext {
      */
     public String getRealIp() {
         if (!realIpResolved) {
-            realIp = resolveRealIp(multipartRequest.headers());
+            realIp = resolveRealIp();
             realIpResolved = true;
         }
         return realIp;
     }
 
-    /**
-     * Returns all cookies sent with the request.
-     * @return the cookies
-     */
+    /** @return all cookies sent with the request */
     public Map<String, String> getCookies() {
         return Collections.unmodifiableMap(cookies == null ? Collections.emptyMap() : cookies);
     }
 
-    /**
-     * Returns all query parameters.
-     * @return the query parameters
-     */
+    /** @return all query parameters */
     public Map<String, List<String>> getQueryParams() {
         return queryParams;
     }
 
-    /**
-     * Returns all request headers.
-     * @return the headers
-     */
+    /** @return all request headers */
     public Map<String, String> getHeaders() {
         if (headers == null) {
-            headers = new HashMap<>();
-            multipartRequest.headers()
-                    .forEach(entry -> headers.put(entry.getKey(), entry.getValue()));
+            headers = new HashMap<>(snapshot.headers());
         }
         return Collections.unmodifiableMap(headers);
     }
@@ -286,7 +306,6 @@ public final class RequestContext {
 
     /**
      * Returns a fresh input stream over the raw request body bytes.
-     * Each call returns an independent stream, so the body can be read more than once.
      * @return the body stream, never {@code null}
      */
     public InputStream getBodyStream() {
@@ -299,21 +318,15 @@ public final class RequestContext {
      * @return the value, or {@code null} when absent
      */
     public String header(String name) {
-        return multipartRequest.headers().get(name);
+        return snapshot.header(name);
     }
 
-    /**
-     * Returns whether the request is {@code multipart/form-data}.
-     * @return {@code true} when multipart
-     */
+    /** @return {@code true} when the request is {@code multipart/form-data} */
     public boolean isMultipart() {
         return multipart;
     }
 
-    /**
-     * Returns all multipart form fields.
-     * @return the form fields
-     */
+    /** @return all multipart form fields */
     public Map<String, String> getFormFields() {
         return data().getFormFields();
     }
@@ -327,11 +340,8 @@ public final class RequestContext {
         return data().formField(name);
     }
 
-    /**
-     * Returns all uploaded files.
-     * @return the files
-     */
-    public List<org.tenonframework.web.UploadedFile> getFiles() {
+    /** @return all uploaded files */
+    public List<UploadedFile> getFiles() {
         return data().getFiles();
     }
 
@@ -340,7 +350,7 @@ public final class RequestContext {
      * @param name the name
      * @return the files, never {@code null}
      */
-    public List<org.tenonframework.web.UploadedFile> getFiles(String name) {
+    public List<UploadedFile> getFiles(String name) {
         return data().getFiles(name);
     }
 
@@ -349,7 +359,7 @@ public final class RequestContext {
      * @param name the name
      * @return the file, or {@code null} when absent
      */
-    public org.tenonframework.web.UploadedFile getFile(String name) {
+    public UploadedFile getFile(String name) {
         return data().getFile(name);
     }
 
@@ -375,9 +385,7 @@ public final class RequestContext {
         attributes.put(name, value);
     }
 
-    /**
-     * Deletes temporary files created while parsing this request.
-     */
+    /** Deletes temporary files created while parsing this request. */
     public void cleanup() {
         if (multipartData != null) {
             multipartData.cleanup();

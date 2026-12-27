@@ -138,7 +138,7 @@ public class AuditHook {
 ```
 
 ::: warning
-`Context.current()` 依赖 `WebContextHolder`（基于 `ThreadValue`）。在业务线程池之外、或请求已结束的异步任务里调用会抛 `IllegalStateException`；需要跨线程传递时把值显式取出再传入。
+`Context.current()` 依赖 `WebContextHolder`（基于 `ThreadValue`）。在容器工作线程之外、或请求已结束的异步任务里调用会抛 `IllegalStateException`；需要跨线程传递时把值显式取出再传入。
 :::
 
 ## 下一步

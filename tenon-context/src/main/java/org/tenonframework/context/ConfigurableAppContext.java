@@ -9,9 +9,9 @@ package org.tenonframework.context;
  * must be called exactly once, by the bootstrap layer, before any request is served.</p>
  *
  * <p>{@link #close()} releases {@code @PreDestroy} callbacks and clears the global holder. It is
- * normally triggered by {@code TenonServer.stop()} (or the JVM shutdown hook) as the last step
- * of the graceful shutdown sequence. Calling it directly bypasses request draining and Netty
- * event loop shutdown, so application code should not invoke it.</p>
+ * normally triggered by {@code Server.stop()} (or the JVM shutdown hook) as the last step
+ * of the graceful shutdown sequence. Calling it directly bypasses request draining and native
+ * container shutdown, so application code should not invoke it.</p>
  *
  * @author Tang
  */

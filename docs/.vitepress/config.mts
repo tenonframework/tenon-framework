@@ -6,7 +6,7 @@ import type { DefaultTheme } from 'vitepress'
 // Locale-specific themeConfig is shallow-merged on top of the shared themeConfig below.
 export default defineConfig({
   title: 'Tenon Framework',
-  description: 'A lightweight Java web framework built on Guice 7 and Netty 4 — complete documentation',
+  description: 'A lightweight Java web framework built on Guice 7, Undertow and Tomcat — complete documentation',
   // '/' for local dev and custom domains; CI sets VITEPRESS_BASE for GitHub project Pages.
   base: process.env.VITEPRESS_BASE || '/',
   cleanUrls: true,
@@ -16,7 +16,7 @@ export default defineConfig({
   head: [
     ['meta', { name: 'theme-color', content: '#2e8b7a' }],
     ['meta', { name: 'og:title', content: 'Tenon Framework Documentation' }],
-    ['meta', { name: 'og:description', content: 'A lightweight Java web framework built on Guice 7 and Netty 4' }],
+    ['meta', { name: 'og:description', content: 'A lightweight Java web framework built on Guice 7, Undertow and Tomcat' }],
   ],
 
   locales: {
@@ -24,7 +24,7 @@ export default defineConfig({
       label: 'English',
       lang: 'en-US',
       title: 'Tenon Framework',
-      description: 'A lightweight Java web framework built on Guice 7 and Netty 4 — complete documentation',
+      description: 'A lightweight Java web framework built on Guice 7, Undertow and Tomcat — complete documentation',
       themeConfig: {
         nav: [
           { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/' },
@@ -50,7 +50,7 @@ export default defineConfig({
       lang: 'zh-CN',
       link: '/zh/',
       title: 'Tenon Framework',
-      description: '基于 Guice 与 Netty 4 的轻量级 Java Web 框架 — 完整使用文档',
+      description: '基于 Guice、Undertow 与 Tomcat 的轻量级 Java Web 框架 — 完整使用文档',
       themeConfig: {
         nav: [
           { text: '指南', link: '/zh/guide/getting-started', activeMatch: '/zh/guide/' },
@@ -146,6 +146,7 @@ function enSidebar(): DefaultTheme.Sidebar {
         text: 'Web layer',
         collapsed: false,
         items: [
+          { text: 'Pluggable server SPI', link: '/guide/web/server' },
           { text: 'MVC and routing', link: '/guide/web/mvc' },
           { text: 'Context / Request / Response', link: '/guide/web/request-response' },
           { text: 'Filters, interceptors, PathMatcher', link: '/guide/web/filter-interceptor' },
@@ -165,7 +166,6 @@ function enSidebar(): DefaultTheme.Sidebar {
           { text: 'Validator', link: '/guide/extensions/validator' },
           { text: 'Static resources', link: '/guide/extensions/static' },
           { text: 'Shiro security', link: '/guide/extensions/shiro' },
-          { text: 'WebSocket', link: '/guide/extensions/websocket' },
         ],
       },
       {
@@ -229,6 +229,7 @@ function zhSidebar(): DefaultTheme.Sidebar {
         text: 'Web 层',
         collapsed: false,
         items: [
+          { text: '可插拔服务端 SPI', link: '/zh/guide/web/server' },
           { text: 'MVC 与路由', link: '/zh/guide/web/mvc' },
           { text: 'Context / Request / Response', link: '/zh/guide/web/request-response' },
           { text: '过滤器、拦截器与路径匹配', link: '/zh/guide/web/filter-interceptor' },
@@ -248,7 +249,6 @@ function zhSidebar(): DefaultTheme.Sidebar {
           { text: '参数校验 Validator', link: '/zh/guide/extensions/validator' },
           { text: '静态资源', link: '/zh/guide/extensions/static' },
           { text: 'Shiro 安全', link: '/zh/guide/extensions/shiro' },
-          { text: 'WebSocket', link: '/zh/guide/extensions/websocket' },
         ],
       },
       {

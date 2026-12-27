@@ -1,6 +1,6 @@
 # MVC 与路由
 
-Tenon 的 Web 层是 Netty 4 上的 **Jakarta RESTful Web Services 4.0** 风格 MVC：用 `jakarta.ws.rs.*` 注解声明路由，由 `RouteTrie` 做高效匹配，参数由 `ArgumentResolver` 统一解析。
+Tenon 的 Web 层是运行在可插拔 HTTP 服务器上的 **Jakarta RESTful Web Services 4.0** 风格 MVC：用 `jakarta.ws.rs.*` 注解声明路由，由 `RouteTrie` 做高效匹配，参数由 `ArgumentResolver` 统一解析。
 
 ## 声明控制器
 

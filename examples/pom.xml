@@ -17,7 +17,6 @@
     <modules>
         <module>example-mvc</module>
         <module>example-data-mybatis</module>
-        <module>example-websocket</module>
         <module>example-grpc-api</module>
         <module>example-grpc-server</module>
         <module>example-grpc-client</module>

@@ -1,11 +1,5 @@
 package org.tenonframework.web.adapt;
 
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.multipart.Attribute;
-import io.netty.handler.codec.http.multipart.DefaultHttpDataFactory;
-import io.netty.handler.codec.http.multipart.FileUpload;
-import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
-import io.netty.handler.codec.http.multipart.InterfaceHttpData;
 import org.tenonframework.web.UploadedFile;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.context.DefaultUploadedFile;
@@ -16,126 +10,199 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
-import java.util.List;
+import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 import java.util.UUID;
 
 /**
- * Parses {@code multipart/form-data} requests using Netty's post request decoder.
+ * Container-neutral {@code multipart/form-data} parser operating on buffered request bytes.
  *
  * <p>Files at or above the configured threshold are spooled to the configured temporary
- * directory by Netty and then copied to a framework-owned temporary file. All temporary files
- * are removed through {@link MultipartData#cleanup()}; the parser does not rely on
- * {@code deleteOnExit}.</p>
+ * directory. All temporary files are removed through {@link MultipartData#cleanup()}, so the
+ * parser does not rely on {@code deleteOnExit}.</p>
  *
  * @author Tang
  */
 public final class MultipartParser {
 
+    private static final byte[] CRLF = {'\r', '\n'};
+    private static final byte[] HEADER_END = {'\r', '\n', '\r', '\n'};
+
     private MultipartParser() {
     }
 
     /**
-     * Parses the given request using the default multipart configuration.
-     * @param request the aggregated request
+     * Parses the request body using the default multipart configuration.
+     * @param body the raw request body
+     * @param contentType the Content-Type header value
      * @return the multipart data
      */
-    public static MultipartData parse(FullHttpRequest request) {
-        return parse(request, new MultipartConfig());
+    public static MultipartData parse(byte[] body, String contentType) {
+        return parse(body, contentType, new MultipartConfig());
     }
 
     /**
-     * Parses the given request. Non-multipart requests produce an empty snapshot.
-     * @param request the aggregated request
-     * @param config the multipart configuration
+     * Parses the request body.
+     * @param body the raw request body
+     * @param contentType the Content-Type header value
+     * @param config the multipart upload configuration
      * @return the multipart data
      * @throws MultipartException when uploads are disabled or a size limit is exceeded
      */
-    public static MultipartData parse(FullHttpRequest request, MultipartConfig config) {
-        boolean multipart = HttpPostRequestDecoder.isMultipart(request);
-        MultipartData data = new MultipartData(multipart);
-        if (!multipart) {
-            return data;
-        }
-        if (!config.isEnabled()) {
+    public static MultipartData parse(byte[] body, String contentType, MultipartConfig config) {
+        MultipartConfig effective = config == null ? new MultipartConfig() : config;
+        MultipartData data = new MultipartData(true);
+        if (!effective.isEnabled()) {
             throw new MultipartException(400, "Multipart uploads are disabled");
         }
-        Path directory = Paths.get(config.getLocation());
+        byte[] bytes = body == null ? new byte[0] : body;
+        String boundary = extractBoundary(contentType);
+        if (boundary == null) {
+            data.cleanup();
+            throw new MultipartException(400, "Missing multipart boundary");
+        }
+        byte[] delimiter = ("--" + boundary).getBytes(StandardCharsets.ISO_8859_1);
+        Path directory = Paths.get(effective.getLocation());
         try {
             Files.createDirectories(directory);
         } catch (IOException e) {
             throw new IllegalStateException("Cannot create multipart temp directory: " + directory, e);
         }
-
-        DefaultHttpDataFactory factory = new DefaultHttpDataFactory(config.getFileSizeThreshold(),
-                StandardCharsets.UTF_8);
-        factory.setBaseDir(directory.toString());
-        HttpPostRequestDecoder decoder = new HttpPostRequestDecoder(factory, request,
-                StandardCharsets.UTF_8);
-        long totalFileSize = 0L;
         try {
-            List<InterfaceHttpData> items = decoder.getBodyHttpDatas();
-            for (InterfaceHttpData item : items) {
-                if (item.getHttpDataType() == InterfaceHttpData.HttpDataType.Attribute) {
-                    handleAttribute(data, (Attribute) item);
-                } else if (item.getHttpDataType() == InterfaceHttpData.HttpDataType.FileUpload) {
-                    FileUpload upload = (FileUpload) item;
-                    long size = upload.length();
-                    if (config.getMaxFileSize() > 0 && size > config.getMaxFileSize()) {
-                        throw new MultipartException(413, "File '" + safeFileName(upload.getFilename())
-                                + "' exceeds max-file-size " + config.getMaxFileSize());
-                    }
-                    totalFileSize += size;
-                    if (totalFileSize > config.getMaxRequestSize()) {
-                        throw new MultipartException(413,
-                                "Uploaded files exceed max-request-size " + config.getMaxRequestSize());
-                    }
-                    handleFile(data, upload, config);
-                }
+            int pos = find(bytes, delimiter, 0);
+            if (pos < 0) {
+                throw new MultipartException(400, "Malformed multipart body");
             }
+            pos += delimiter.length;
+            long totalFileSize = 0L;
+            while (pos + 1 < bytes.length) {
+                if (bytes[pos] == '-' && bytes[pos + 1] == '-') {
+                    return data; // Closing --boundary--
+                }
+                if (bytes[pos] == '\r' && bytes[pos + 1] == '\n') {
+                    pos += 2;
+                }
+                int partEnd = find(bytes, delimiter, pos);
+                if (partEnd < 0) {
+                    throw new MultipartException(400, "Malformed multipart body");
+                }
+                int headerEnd = find(bytes, HEADER_END, pos);
+                if (headerEnd < 0 || headerEnd > partEnd) {
+                    throw new MultipartException(400, "Malformed multipart part headers");
+                }
+                String headers = new String(bytes, pos, headerEnd - pos, StandardCharsets.UTF_8);
+                int contentStart = headerEnd + HEADER_END.length;
+                int contentEnd = partEnd;
+                if (contentEnd >= CRLF.length
+                        && bytes[contentEnd - CRLF.length] == '\r'
+                        && bytes[contentEnd - 1] == '\n') {
+                    contentEnd -= CRLF.length;
+                }
+                int length = contentEnd - contentStart;
+                byte[] content = Arrays.copyOfRange(bytes, contentStart, contentEnd);
+                String disposition = headerValue(headers, "Content-Disposition");
+                String fieldName = parameter(disposition, "name");
+                String filename = parameter(disposition, "filename");
+                if (filename != null) {
+                    String originalName = safeFileName(filename);
+                    String partType = headerValue(headers, "Content-Type");
+                    if (effective.getMaxFileSize() > 0 && length > effective.getMaxFileSize()) {
+                        throw new MultipartException(413, "File '" + originalName
+                                + "' exceeds max-file-size " + effective.getMaxFileSize());
+                    }
+                    totalFileSize += length;
+                    if (totalFileSize > effective.getMaxRequestSize()) {
+                        throw new MultipartException(413,
+                                "Uploaded files exceed max-request-size " + effective.getMaxRequestSize());
+                    }
+                    UploadedFile file;
+                    if (length < effective.getFileSizeThreshold()) {
+                        file = new DefaultUploadedFile(fieldName, originalName, partType, content);
+                    } else {
+                        try {
+                            Path target = directory.resolve(UUID.randomUUID() + "_" + originalName);
+                            Files.write(target, content, StandardOpenOption.CREATE_NEW);
+                            file = new DefaultUploadedFile(fieldName, originalName, partType,
+                                    target.toFile());
+                        } catch (IOException e) {
+                            throw new IllegalStateException("Cannot spool multipart file", e);
+                        }
+                    }
+                    data.addFile(file);
+                } else if (fieldName != null) {
+                    data.addField(fieldName, new String(content, StandardCharsets.UTF_8));
+                }
+                pos = partEnd + delimiter.length;
+            }
+            return data;
         } catch (MultipartException e) {
             data.cleanup();
             throw e;
-        } catch (IOException e) {
-            data.cleanup();
-            throw new IllegalStateException("Cannot parse multipart request", e);
-        } finally {
-            decoder.destroy();
         }
-        return data;
     }
 
     /**
-     * Adds a form attribute to the snapshot.
-     * @param data the snapshot
-     * @param attribute the attribute
-     * @throws IOException when the value cannot be read
+     * Extracts the boundary token from a {@code multipart/form-data} Content-Type.
+     * @param contentType the header value
+     * @return the boundary, or {@code null} when absent
      */
-    private static void handleAttribute(MultipartData data, Attribute attribute) throws IOException {
-        data.addField(attribute.getName(), attribute.getValue());
+    private static String extractBoundary(String contentType) {
+        if (contentType == null) {
+            return null;
+        }
+        for (String part : contentType.split(";")) {
+            String trimmed = part.trim();
+            if (trimmed.regionMatches(true, 0, "boundary=", 0, 9)) {
+                String value = trimmed.substring(9).trim();
+                if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+                    value = value.substring(1, value.length() - 1);
+                }
+                return value.isEmpty() ? null : value;
+            }
+        }
+        return null;
     }
 
     /**
-     * Adds an uploaded file to the snapshot, copying disk-backed files to a framework-owned temp file.
-     * @param data the snapshot
-     * @param upload the uploaded file data
-     * @param config the multipart configuration
-     * @throws IOException when the content cannot be read or copied
+     * Returns a case-insensitive header value from a part's raw header block.
+     * @param headers the raw header block
+     * @param name the header name
+     * @return the value, or {@code null} when absent
      */
-    private static void handleFile(MultipartData data, FileUpload upload, MultipartConfig config)
-            throws IOException {
-        String fieldName = upload.getName();
-        String originalName = safeFileName(upload.getFilename());
-        String contentType = upload.getContentType();
-        UploadedFile file;
-        if (upload.isInMemory()) {
-            file = new DefaultUploadedFile(fieldName, originalName, contentType, upload.get());
-        } else {
-            Path target = Paths.get(config.getLocation(), UUID.randomUUID() + "_" + originalName);
-            Files.copy(upload.getFile().toPath(), target, StandardCopyOption.REPLACE_EXISTING);
-            file = new DefaultUploadedFile(fieldName, originalName, contentType, target.toFile());
+    private static String headerValue(String headers, String name) {
+        for (String line : headers.split("\\r?\\n")) {
+            int colon = line.indexOf(':');
+            if (colon > 0 && line.substring(0, colon).trim().equalsIgnoreCase(name)) {
+                return line.substring(colon + 1).trim();
+            }
         }
-        data.addFile(file);
+        return null;
+    }
+
+    /**
+     * Returns a quoted or unquoted parameter from a header value such as Content-Disposition.
+     * @param header the header value
+     * @param name the parameter name
+     * @return the parameter value, or {@code null} when absent
+     */
+    private static String parameter(String header, String name) {
+        if (header == null) {
+            return null;
+        }
+        String marker = name + "=";
+        int index = header.indexOf(marker);
+        if (index < 0) {
+            return null;
+        }
+        String value = header.substring(index + marker.length()).trim();
+        int semicolon = value.indexOf(';');
+        if (semicolon >= 0) {
+            value = value.substring(0, semicolon).trim();
+        }
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            value = value.substring(1, value.length() - 1);
+        }
+        return value;
     }
 
     /**
@@ -151,5 +218,25 @@ public final class MultipartParser {
         int slash = normalized.lastIndexOf('/');
         String base = slash >= 0 ? normalized.substring(slash + 1) : normalized;
         return base.isEmpty() ? "upload.bin" : base;
+    }
+
+    /**
+     * Finds a byte pattern within a range.
+     * @param bytes the source bytes
+     * @param pattern the pattern
+     * @param from the first index to inspect
+     * @return the index of the pattern, or {@code -1} when absent
+     */
+    private static int find(byte[] bytes, byte[] pattern, int from) {
+        outer:
+        for (int i = from; i <= bytes.length - pattern.length; i++) {
+            for (int j = 0; j < pattern.length; j++) {
+                if (bytes[i + j] != pattern[j]) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        return -1;
     }
 }

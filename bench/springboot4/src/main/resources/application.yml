@@ -9,7 +9,7 @@ server:
   port: ${BENCH_PORT:18080}
   tomcat:
     threads:
-      # Matches Tenon's fixed pool (bizThreads = max(2, cpus * 2) = 22 on 11 cores).
+      # Matches Tenon's container worker threads (workerThreads = max(2, cpus * 2) = 22 on 11 cores).
       max: ${BENCH_TOMCAT_MAX:22}
       min-spare: ${BENCH_TOMCAT_MIN:22}
     accesslog:

@@ -16,6 +16,10 @@
     <dependencies>
         <dependency>
             <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-server-undertow</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
             <artifactId>example-grpc-api</artifactId>
             <version>${project.version}</version>
         </dependency>

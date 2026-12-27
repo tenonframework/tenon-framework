@@ -9,19 +9,8 @@ Configuration lives in `config.yml` at the classpath root (or an external file p
 | `app.name` | string | `tenon-app` | App name, usable in log path placeholders |
 | `app.port` | int | `8080` | HTTP listening port |
 | `app.env` | string | `dev` | Environment identifier for conditional annotations |
-| `app.biz-threads` | int | `max(2, CPU×2)` | Business concurrency / fixed pool size |
-| `app.virtual-threads` | bool | `false` | Virtual threads (requires Java 21+) |
-| `app.biz-queue-capacity` | int | `max(100, bizThreads×10)` | Bounded business queue capacity; 503 when full |
-| `app.biz-queue-timeout-millis` | int | `2000` | Max queue wait before 503; `0` disables the deadline |
-
-### app.shutdown (seconds)
-
-| Key | Default | Description |
-| --- | --- | --- |
-| `drain-timeout-seconds` | 30 | Wait for in-flight tasks after `shutdown()` |
-| `force-timeout-seconds` | 5 | Wait again after `shutdownNow()` |
-| `netty-quiet-period-seconds` | 0 | `shutdownGracefully` quietPeriod |
-| `netty-timeout-seconds` | 10 | `shutdownGracefully` timeout |
+| `app.server` | string | auto | Server provider: `undertow` or `tomcat`. When unset, the single provider on the classpath is selected automatically; required when multiple providers are present (see [Pluggable server SPI](/guide/web/server)) |
+| `app.worker-threads` | int | `max(2, CPU×2)` | Container worker thread count (Undertow XNIO workers / Tomcat `maxThreads`) |
 
 ## web.multipart
 
@@ -106,22 +95,6 @@ Configuration lives in `config.yml` at the classpath root (or an external file p
 | `roles` | empty | Role → permission mapping |
 | `filter-chains` | empty | Ant path → `anon,authc,user,guest,logout,roles[],perms[]` |
 
-## web.websocket
-
-| Key | Default | Description |
-| --- | --- | --- |
-| `enabled` | `true` | Switch |
-| `path` | `/ws` | Handshake path |
-| `subprotocols` | empty | Advertised subprotocols |
-| `max-frame-size` | `65536` | Maximum frame payload in bytes |
-| `handshake-timeout-millis` | `10000` | Handshake timeout |
-| `idle-timeout-seconds` | `0` | Read-idle timeout; 0 disables |
-| `allowed-origins` | empty (any) | Origin whitelist |
-| `check-starts-with` | `false` | Prefix-match handshake path |
-| `drop-pong-frames` | `true` | Let Netty consume pong frames |
-| `handle-close-frames` | `false` | Let Netty consume close frames |
-| `dispatch-to-business-pool` | `true` | Run endpoint callbacks on the business executor |
-
 ## rpc
 
 | Key | Default | Description |
@@ -199,7 +172,7 @@ Uppercase the dotted path and replace dots and dashes with underscores:
 
 ```text
 app.port                     → APP_PORT
-app.shutdown.drain-timeout-seconds → APP_SHUTDOWN_DRAIN_TIMEOUT_SECONDS
+app.worker-threads            → APP_WORKER_THREADS
 web.multipart.max-file-size  → WEB_MULTIPART_MAX_FILE_SIZE
 ```
 

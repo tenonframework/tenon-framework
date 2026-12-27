@@ -19,27 +19,20 @@ bench/
 │   ├── configs/ / payloads/ / results/
 │   └── README.md
 ├── configs/
-│   ├── default/                 Default INFO logging, default business thread pool
-│   ├── fixed/                   WARN logging, fixed 22 business threads
-│   ├── virtual/                 WARN logging, virtual threads (cap 200)
-│   └── overload/                4 threads, queue capacity 8, 300 ms queue timeout
-│                                (overload protection verification)
+│   ├── default/                 Default INFO logging, default container worker threads
+│   ├── fixed/                   WARN logging, 22 Undertow / Tomcat worker threads
+│   ├── virtual/                 WARN logging, 200 container worker threads
+│   └── overload/                WARN logging, 4 container worker threads (slow endpoint)
 └── results/
-    ├── bench-report.md          Full benchmark report, comparison conclusions, and raw data index
-    ├── *-warn-*.txt             Raw data after fixing the logging configuration
-    ├── overload.txt             Overload results (including status_503 counts)
-    ├── tenon-fixed*.txt         Tenon fixed-pool gradient (with 3 repeat runs)
-    ├── springboot4*.txt         Spring Boot 4 platform-thread / virtual-thread gradient
-    ├── endpoints-*.txt          Multi-endpoint comparison (c=64)
-    ├── p0-1-*.txt               Queue-timeout verification and interleaved SB4 comparison
-    ├── p0-p1-p2-interleaved.txt Three interleaved Tenon / SB4 rounds after hot-path optimization
-    ├── p1-p2-*.txt              Precompilation / pooling re-runs and overload verification
-    └── info-baseline/           Early INFO-logging baseline raw data
+    ├── bench-report.md          Undertow vs Spring Boot 4 comparison report
+    ├── undertow-round1..3.txt   Three interleaved Undertow concurrency-sweep rounds
+    ├── springboot4-round1..3.txt Three interleaved SB4 concurrency-sweep rounds
+    └── endpoints-*.txt          Multi-endpoint comparison (c=64)
 ```
 
 ## Usage
 
-Build the two fat jars first (Java 17+ compile baseline; Java 21+ to run virtual threads):
+Build the two fat jars first (Java 17+ compile baseline; Java 25 recommended runtime):
 
 ```bash
 # Tenon
@@ -48,28 +41,28 @@ mvn -pl examples/example-mvc -am package -DskipTests -Dmaven.javadoc.skip=true
 (cd bench/springboot4 && mvn package -DskipTests)
 ```
 
-Run the Tenon fixed-pool concurrency sweep (default port 18080, 6 s measurement + 2 s warmup):
+Run the Tenon Undertow concurrency sweep (default port 18080, 6 s measurement + 2 s warmup):
 
 ```bash
 cd bench
 ./run.sh fixed
 # ./run.sh virtual 18080 10 3
 # ./run.sh default
-# ./run.sh overload 18080 6 2   # slow endpoint /users/slow?ms=400, verifies 503 fail-fast
+# ./run.sh overload 18080 6 2   # slow endpoint /users/slow?ms=400, container worker saturation
 ```
 
 ### Spring Boot 4 Comparison
 
 ```bash
 cd bench
-./run.sh compare 18080 6 2      # Tenon fixed + SB4 platform threads + SB4 virtual threads + multi-endpoint comparison
+./run.sh compare 18080 6 2      # Tenon Undertow + SB4 platform/virtual threads + multi-endpoint comparison
 # Or run separately:
 ./run.sh springboot4 18080 6 2
 ./run.sh springboot4-virtual 18080 6 2
 ./run.sh springboot4 18080 6 2 endpoints
 ```
 
-The `status_503` field in the load generator output counts overload rejections specifically.
+The `status_503` field in the load generator output counts HTTP 503 responses; with the current container-thread model, Tenon no longer emits its own overload 503 responses and backpressure comes from the container.
 
 Using the load generator directly:
 

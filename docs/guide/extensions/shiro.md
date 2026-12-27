@@ -3,7 +3,7 @@
 `tenon-web-security-shiro` integrates **Apache Shiro 3.0.2**, self-registers through SPI (order 54), and supports declaring users, roles and URL filter chains in YAML.
 
 ::: info Why an Interceptor
-Tenon's `RequestFilter` runs on the Netty event loop while controllers run on a separate business pool. Shiro's `Subject` relies on the thread-local `ThreadContext`, so the integration is an **`Interceptor`**: it creates and binds the `Subject` on the controller thread so `SecurityUtils.getSubject()` works in business code, and clears all `ThreadContext` state in `finalProcess` to prevent cross-request leakage when threads are reused.
+Tenon's `RequestFilter` and controllers both run on the container worker thread. Shiro's `Subject` relies on the thread-local `ThreadContext`, so the integration is an **`Interceptor`**: it creates and binds the `Subject` on the controller thread so `SecurityUtils.getSubject()` works in business code, and clears all `ThreadContext` state in `finalProcess` to prevent cross-request leakage when threads are reused.
 :::
 
 ## YAML configuration

@@ -61,9 +61,16 @@
             <groupId>org.tenonframework</groupId>
             <artifactId>tenon-web-security-shiro</artifactId>
         </dependency>
+        <!-- Both server providers are on the test classpath to verify app.server switching. -->
         <dependency>
             <groupId>org.tenonframework</groupId>
-            <artifactId>tenon-web-websocket</artifactId>
+            <artifactId>tenon-server-undertow</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-server-tomcat</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

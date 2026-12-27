@@ -39,7 +39,7 @@ public StreamBody export() {
 }
 ```
 
-底层用 Netty 的 `ChunkedWriteHandler`（`TenonServer` 已加入 pipeline），大文件不会整体进堆。
+provider 直接把流写入原生输出流，大文件不会整体进堆。
 
 | 来源 | 传输方式 |
 | --- | --- |

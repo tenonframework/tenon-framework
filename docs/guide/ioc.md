@@ -118,7 +118,7 @@ Evaluated with **Aviator** at context creation, supporting:
 Scan components → evaluate conditions → Guice bindings → refresh()
    → instantiate → TenonTypeListener fires @PostConstruct
    → application runs
-   → TenonServer.stop() → close() → @PreDestroy (idempotent)
+   → Server.stop() → close() → @PreDestroy (idempotent)
 ```
 
 | Point | Detail |
@@ -174,7 +174,7 @@ public class MyModuleProvider implements TenonModuleProvider {
 | `@Inject` field is null | Class is not a Guice-managed bean, or the instance was created with `new` |
 | AOP / transaction does not apply on self-invocation | Guice method interception only applies to calls through the proxy, see [AOP](/guide/aop) |
 | Conditional results are unstable | Depends on beans outside the scan order; factory methods are already stably ordered |
-| `@PreDestroy` never fires | Direct `System.exit` or kill -9, bypassing the shutdown hook / `TenonServer.stop()` |
+| `@PreDestroy` never fires | Direct `System.exit` or kill -9, bypassing the shutdown hook / `Server.stop()` |
 
 ## Next steps
 

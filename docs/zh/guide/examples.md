@@ -42,30 +42,6 @@ POST   /users                 JSON 请求体绑定
 | `controller/*Controller.java` | 暴露三个数据源的 REST 端点 |
 | `resources/config.yml` | 顶层 `datasource` 三数据源配置 |
 
-## example-websocket
-
-`Main` 位于 `com.example.websocket` 包下；POM 增加 `tenon-web-websocket`（端点）与 `tenon-web-static`（浏览器客户端）。`config.yml` 开启 `web.websocket` 且设置 `check-starts-with: true`，使两个端点路径共用 `/ws` 握手前缀。
-
-| 路径 | 演示内容 |
-| --- | --- |
-| `endpoint/ChatEndpoint.java` | `@Component` 端点 `/ws/chat`：`getPath()` 路径路由、会话属性、注入 `WebSocketSessionRegistry`、广播、文本/二进制/ping 帧、完整生命周期 |
-| `endpoint/EchoEndpoint.java` | 普通 `WebSocketHandler` `/ws/echo`，不使用 `@Component` |
-| `config/WebSocketBeans.java` | `@Config` + `@Bean` 编程式注册端点（按可赋值 bean 类型发现） |
-| `controller/StatusController.java` | 与 WebSocket 共用同一 Netty 端口的 MVC 路由，读取注册表中的会话数 |
-| `resources/config.yml` | `web.websocket` 与 `web.static` 配置节 |
-| `resources/static/index.html` | 由 `tenon-web-static` 提供的浏览器客户端 |
-
-端点与命令示例：
-
-```text
-GET  http://localhost:8080/index.html     浏览器客户端（静态资源）
-GET  http://localhost:8080/api/status     MVC 路由，返回会话数
-WS   ws://localhost:8080/ws/chat          子协议 "chat"；/name Alice、/count、广播
-WS   ws://localhost:8080/ws/echo          文本 -> "echo:<text>"，二进制回显，ping -> pong
-```
-
-聊天端点会返回 `welcome:`、`nickname:`、`online:`、`chat:`、`join:`、`leave:` 文本帧；在 `/ws/chat` 上打开两个浏览器标签页即可看到广播效果。
-
 ## example-grpc-api / example-grpc-server / example-grpc-client
 
 以 **etcd** 作为注册中心的 gRPC 服务注册/发现示例。`example-grpc-api` 发布共享 `@Remote` 契约，服务端与消费端共同依赖；先在本机 `127.0.0.1:2379` 启动 etcd，再启动服务端（可启动多个实例监听不同端口），最后运行消费端即可看到轮询发现与 `RpcContext` 元数据传播。
@@ -104,7 +80,6 @@ WS   ws://localhost:8080/ws/echo          文本 -> "echo:<text>"，二进制回
 mvn clean package
 java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
-java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
 # 本机启动 etcd（127.0.0.1:2379）后：
 java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-SNAPSHOT-all.jar
@@ -117,7 +92,6 @@ curl 'http://localhost:8084/proto-greeter?name=Tenon' -H 'X-Trace-Id: proto-trac
 ```bash
 curl http://localhost:8080/users
 curl http://localhost:8080/users/download -o 用户列表.csv
-# WebSocket 示例请打开 http://localhost:8080/index.html
 curl http://localhost:8080/api/status
 ```
 

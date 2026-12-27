@@ -79,7 +79,7 @@ if $IS_SB4; then
   export BENCH_PORT="$PORT"
   if [ "$MODE" = "springboot4-virtual" ]; then
     export BENCH_VIRTUAL=true
-    echo "=== springboot4-bench | mode=$MODE (virtual threads, no fixed max) port=$PORT ==="
+    echo "=== springboot4-bench | mode=$MODE (virtual threads) port=$PORT ==="
   else
     export BENCH_VIRTUAL=false
     export BENCH_TOMCAT_MAX=22
@@ -111,9 +111,8 @@ if ! curl -s --retry 30 --retry-connrefused --retry-delay 1 --max-time 5 \
 fi
 
 if [ "$MODE" = "overload" ]; then
-  # Saturate 4 business threads with 400ms requests; queue capacity 8 and a 300ms
-  # queue deadline must shed the remaining traffic as fast 503 responses.
-  echo "=== overload case: biz-threads=4, queue=8, queue-timeout=300ms, /users/slow?ms=400 ==="
+  # Saturate 4 container worker threads with 400ms requests; backpressure is handled by the container.
+  echo "=== overload case: worker-threads=4, /users/slow?ms=400 ==="
   for c in 8 16 32 64; do
     "$TMP/loadtest" -c "$c" -d "$DURATION" -warmup "$WARMUP" \
       -url "http://127.0.0.1:$PORT/users/slow?ms=400"

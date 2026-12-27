@@ -4,7 +4,7 @@ Tenon offers two cross-cutting mechanisms acting at different points in the requ
 
 | Dimension | `RequestFilter` | `Interceptor` |
 | --- | --- | --- |
-| Execution thread | Netty event loop | Business pool |
+| Execution thread | Container worker thread | Container worker thread |
 | Timing | **Before route matching** | **After** route matching, argument resolution and validation |
 | Sees | Every request (including OPTIONS with no route) | Only requests matching a route; can access `Route` |
 | Short-circuit | `filter()` returns `false` | `beforeHandle()` returns `false` |

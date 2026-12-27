@@ -9,7 +9,9 @@ import org.tenonframework.context.env.StandardEnvironment;
 import org.tenonframework.context.event.ApplicationEventMulticaster;
 import org.tenonframework.ioc.bind.GuiceBeanFactory;
 import org.tenonframework.ioc.bind.TenonModule;
-import org.tenonframework.web.TenonServer;
+import org.tenonframework.server.Server;
+import org.tenonframework.server.ServerFactory;
+import org.tenonframework.server.ServerOptions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -112,10 +114,14 @@ class DestroyLifecycleTest {
         // Instantiate the bean so @PreDestroy is registered in this injector's registry.
         injector.getInstance(LifecycleProbe.class);
 
-        TenonServer server = new TenonServer(0, context);
+        Server server = ServerFactory.create(ServerOptions.builder()
+                .port(0)
+                .appContext(context)
+                .serverName("undertow")
+                .build());
         server.stop();
         assertEquals(1, LifecycleProbe.DESTROY_COUNT.get(),
-                "TenonServer.stop() must close the app context and fire @PreDestroy");
+                "Server.stop() must close the app context and fire @PreDestroy");
 
         server.stop();
         assertEquals(1, LifecycleProbe.DESTROY_COUNT.get(),

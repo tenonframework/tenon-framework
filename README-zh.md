@@ -2,28 +2,28 @@
 
 ## 基本介绍
 
-Tenon 是基于 **Guice 7**、**Netty 4** 与 **Jakarta RESTful Web Services 4.0** 的轻量级 Java 应用框架。从单一 `config.yml` 扫描并装配组件，在嵌入式 Netty 服务上提供 JAX-RS 风格路由，扩展能力通过 SPI 按需接入。
+Tenon 是基于 **Guice 7**、**Undertow / Tomcat** 与 **Jakarta RESTful Web Services 4.0** 的轻量级 Java 应用框架。从单一 `config.yml` 扫描并装配组件，在可插拔嵌入式 HTTP 服务上提供 JAX-RS 风格路由，扩展能力通过 SPI 按需接入。
 
-- Java 17 编译基线（`--release 17`），推荐 Java 25 运行，可选虚拟线程
+- Java 17 编译基线（`--release 17`），推荐 Java 25 运行
 - 单一启动入口：`App.start(Main.class, args)`
 - 配置优先级明确：测试属性 → 命令行参数 → JVM 系统属性 → 环境变量 → 配置文件原值
 - 完整文档（英文默认，中文位于 `/zh/`）：[docs/zh/index.md](docs/zh/index.md)，`docs/` 下为 VitePress 文档站
 
 ## 功能特性
 
-**Web 层** — Netty 4 管道 + 独立业务线程池（可选虚拟线程），JAX-RS 4.0 注解路由与参数绑定，`Request` / `Response` / `Context`，过滤器 / 拦截器链与 `PathMatcher` 路径规则，文件上传，`RawBody` / `StreamBody` 下载（RFC 5987 中文文件名），可配置的 Jackson 序列化，优雅停机。
+**Web 层** — 可插拔 Undertow / Tomcat 服务端 SPI，控制器直接在容器工作线程执行，JAX-RS 4.0 注解路由与参数绑定，`Request` / `Response` / `Context`，过滤器 / 拦截器链与 `PathMatcher` 路径规则，文件上传，`RawBody` / `StreamBody` 下载（RFC 5987 中文文件名），可配置的 Jackson 序列化，优雅停机。
 
 **IOC / AOP** — Guice 7 + JSR-330，类路径扫描，`@Bean` 工厂方法，四种条件装配（`@ConditionalOnProperty`、`@ConditionalOnBean`、`@ConditionalOnMissingBean`、`@ConditionalOnExpression`），`@Value` / `@PostConstruct` / `@PreDestroy`，无需 javaagent 的方法拦截式 AOP，`@Transactional` 与 `@RequiresRole`。
 
 **配置体系** — `config.yml` 与 `config-<app.env>.yml` 深度合并（profile 缺失直接启动报错），支持外部 `-Dconfig.path` / `--config.path`、`${xx}`、`${xx:default}` 与嵌套占位符；支持环境变量、命令行参数、JVM 系统属性及 `@TenonTest(properties = ...)` 覆盖。
 
-**按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、WebSocket 端点与会话广播、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存），以及 RPC（`tenon-rpc` + `tenon-rpc-grpc` + `tenon-rpc-registry-etcd`）：客户端代理、超时、重试、`ThreadValue` 元数据传播、内嵌 gRPC Netty 服务端与基于 etcd 的服务注册发现。
+**按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存），以及 RPC（`tenon-rpc` + `tenon-rpc-grpc` + `tenon-rpc-registry-etcd`）：客户端代理、超时、重试、`ThreadValue` 元数据传播、内嵌 gRPC Netty 服务端与基于 etcd 的服务注册发现。
 
 **数据对象** — `tenon-data` 提供不可变的 `PageRequest`、`Page<T>`、`QueryResult<T>`、`Sort` / `Order` 与无状态的 `Paging` 算法；`tenon-data-mybatis` 另提供 `PageQuery` 分页助手与基于白名单的 `OrderBy` 片段生成。
 
-**运行时状态** — `ThreadValue<T>` 统一承载请求级状态：Java 25 反射使用 `ScopedValue`，Java 17–24 降级 `ThreadLocal`，并为每个业务任务建立结构化作用域。
+**运行时状态** — `ThreadValue<T>` 统一承载请求级状态：Java 25 反射使用 `ScopedValue`，Java 17–24 降级 `ThreadLocal`，并为每个请求建立结构化作用域。
 
-**测试支持** — `@TenonTest` + JUnit 5 `TenonExtension`、Guice 注入、`@Stub` Mockito mock、真实 Netty HTTP 测试服务 `TenonHttpServer`，以及单测试级配置覆盖。
+**测试支持** — `@TenonTest` + JUnit 5 `TenonExtension`、Guice 注入、`@Stub` Mockito mock、真实嵌入式 HTTP 测试服务 `TenonHttpServer`，以及单测试级配置覆盖。
 
 ## 快速开始
 
@@ -31,8 +31,8 @@ Tenon 是基于 **Guice 7**、**Netty 4** 与 **Jakarta RESTful Web Services 4.0
 
 | 项目 | 要求 |
 | --- | --- |
-| JDK | 17+ 编译；推荐 Java 25 运行（17 / 21 关闭虚拟线程后亦可） |
-| 虚拟线程 | 需 Java 21+，通过 `app.virtual-threads: true` 启用 |
+| JDK | 17+ 编译；推荐 Java 25 运行（17 / 21 亦支持） |
+| HTTP 工作线程 | `app.worker-threads`（Undertow XNIO worker / Tomcat `maxThreads`） |
 | Maven | 3.8+ |
 | 端口 | `config.yml` 中的 `app.port`（示例为 8080） |
 
@@ -101,7 +101,7 @@ curl http://localhost:8080/hello
 
 响应为 JSON 字符串 `"hello tenon"` —— 除 `RawBody` / `StreamBody` 外，返回值统一按 JSON 序列化。
 
-可运行示例位于 `examples/`：`example-mvc`（Controller / Service / 拦截器）、`example-data-mybatis`（多数据源）、`example-websocket`（WebSocket 聊天、回显与浏览器客户端）、`example-test-case`（集中回归测试）。配置项、注解与 API 明细见[参考手册](docs/zh/reference/config.md)。
+可运行示例位于 `examples/`：`example-mvc`（Controller / Service / 拦截器）、`example-data-mybatis`（多数据源）、`example-test-case`（集中回归测试）。配置项、注解与 API 明细见[参考手册](docs/zh/reference/config.md)。
 
 ## 测试
 
@@ -113,7 +113,7 @@ mvn -pl examples/example-test-case test   # 只跑示例测试模块
 ```
 
 - `@TenonTest` + `TenonExtension` 启动真实 `AppContext`，依赖由 Guice 注入，`@Stub` 字段替换为 Mockito mock。
-- `TenonHttpServer` 在随机端口启动嵌入式 Netty 服务，用于 HTTP 级断言；`TenonServer.startAsync()` / `boundPort()` / `stop()` 可直接管理生命周期。
+- `TenonHttpServer` 在随机端口启动嵌入式服务，用于 HTTP 级断言；`ServerFactory.create(ServerOptions)` / `startAsync()` / `boundPort()` / `stop()` 可直接管理生命周期。
 - `@TenonTest(properties = {"app.port=19090"})` 在单个测试中覆盖 `config.yml`，结束后自动恢复。
 - 覆盖 IOC / AOP、配置覆盖、CORS、国际化、参数校验、静态资源、上传下载、Shiro 过滤链、MyBatis 注解与 XML Mapper，以及 `ThreadValue` 两种后端；JDK 25（`scoped-value`）与 JDK 17（`thread-local`）下均通过。
 
@@ -129,7 +129,6 @@ mvn clean install
 ```bash
 java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
-java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
 ```
 
 文档站（VitePress 1.6.4）：

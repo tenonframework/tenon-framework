@@ -10,7 +10,7 @@
     <packaging>pom</packaging>
 
     <name>Tenon Framework Parent</name>
-    <description>Tenon - a lightweight application framework based on Guice and Netty</description>
+    <description>Tenon - a lightweight application framework based on Guice, Undertow and Tomcat</description>
     <url>https://github.com/tenonframework/tenon-framework</url>
 
     <licenses>
@@ -45,12 +45,14 @@
         <module>tenon-rpc-grpc</module>
         <module>tenon-rpc-registry-etcd</module>
         <module>tenon-web</module>
+        <module>tenon-server</module>
+        <module>tenon-server-undertow</module>
+        <module>tenon-server-tomcat</module>
         <module>tenon-web-cors</module>
         <module>tenon-web-i18n</module>
         <module>tenon-web-validator</module>
         <module>tenon-web-static</module>
         <module>tenon-web-security-shiro</module>
-        <module>tenon-web-websocket</module>
         <module>tenon-test</module>
         <module>tenon-app</module>
         <module>examples</module>
@@ -65,6 +67,8 @@
         <!-- Dependency version baseline -->
         <guice.version>7.0.0</guice.version>
         <netty.version>4.2.22.Final</netty.version>
+        <undertow.version>2.3.3.Final</undertow.version>
+        <tomcat.version>11.0.30</tomcat.version>
         <jackson.version>2.17.2</jackson.version>
         <jaxrs.version>4.0.0</jaxrs.version>
         <slf4j.version>2.0.13</slf4j.version>
@@ -149,6 +153,21 @@
             </dependency>
             <dependency>
                 <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-server</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-server-undertow</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-server-tomcat</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-web-cors</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -174,11 +193,6 @@
             </dependency>
             <dependency>
                 <groupId>org.tenonframework</groupId>
-                <artifactId>tenon-web-websocket</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-test</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -189,7 +203,7 @@
             </dependency>
 
             <!-- Third-party dependencies -->
-            <!-- Align all Netty split artifacts (e.g. gRPC's netty-codec-http2) with netty-all. -->
+            <!-- Align all Netty split artifacts (e.g. gRPC's netty-codec-http2). -->
             <dependency>
                 <groupId>io.netty</groupId>
                 <artifactId>netty-bom</artifactId>
@@ -211,9 +225,14 @@
                 <version>${guice.version}</version>
             </dependency>
             <dependency>
-                <groupId>io.netty</groupId>
-                <artifactId>netty-all</artifactId>
-                <version>${netty.version}</version>
+                <groupId>io.undertow</groupId>
+                <artifactId>undertow-core</artifactId>
+                <version>${undertow.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-core</artifactId>
+                <version>${tomcat.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>

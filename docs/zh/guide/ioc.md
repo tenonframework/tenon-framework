@@ -118,7 +118,7 @@ public DevOnlyService devOnlyService() { return new DevOnlyService(); }
 扫描组件 → 条件求值 → Guice 绑定 → refresh()
    → 实例化 → TenonTypeListener 触发 @PostConstruct
    → 应用运行
-   → TenonServer.stop() → close() → @PreDestroy（幂等）
+   → Server.stop() → close() → @PreDestroy（幂等）
 ```
 
 | 要点 | 说明 |
@@ -174,7 +174,7 @@ public class MyModuleProvider implements TenonModuleProvider {
 | `@Inject` 字段为 null | 类不是 Guice 管理的 Bean；或用了 `new` 自己创建实例 |
 | 自调用时 AOP / 事务不生效 | Guice 方法拦截只对通过代理发起的调用生效，见 [AOP](/zh/guide/aop) |
 | 条件注解结果不稳定 | 依赖了扫描顺序之外的 Bean；工厂方法已按字母序稳定化 |
-| `@PreDestroy` 不触发 | 直接 `System.exit` 或 kill -9，未走 shutdown hook / `TenonServer.stop()` |
+| `@PreDestroy` 不触发 | 直接 `System.exit` 或 kill -9，未走 shutdown hook / `Server.stop()` |
 
 ## 下一步
 

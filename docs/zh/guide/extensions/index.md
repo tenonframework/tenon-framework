@@ -25,7 +25,6 @@ public interface TenonModuleProvider {
 | 52 | `tenon-web-validator` | `ValidatorConfiguration`、`Jsr303ArgumentValidator` |
 | 53 | `tenon-web-static` | `StaticConfiguration`、`StaticResourceFilter` |
 | 54 | `tenon-web-security-shiro` | `ShiroConfiguration`、`SecurityManager`、`ShiroInterceptor` |
-| 55 | `tenon-web-websocket` | `WebSocketSessionRegistry`、`WebSocketPipelineCustomizer` |
 | 100 | `tenon-data-mybatis` | 数据源、Mapper Bean、事务管理器 |
 
 ## 统一的配置优先级
@@ -43,7 +42,6 @@ public interface TenonModuleProvider {
 | Validator | `web.validator` | `ValidatorConfiguration` | 
 | Static | `web.static` | `StaticConfiguration` |
 | Shiro | `web.security.shiro` / `web.shiro` | `ShiroConfiguration` |
-| WebSocket | `web.websocket` | `WebSocketConfiguration` |
 
 ```java
 @Config
@@ -65,9 +63,8 @@ Shiro 模块在未配置 `filter-chains` 时拦截器是 no-op，仅加依赖不
 
 | 类型 | 执行位置 | 模块示例 |
 | --- | --- | --- |
-| `RequestFilter`（事件循环，路由前） | CORS、i18n、静态资源 | 能处理无路由的请求（如 OPTIONS 预检） |
-| `Interceptor`（业务线程，路由后） | Shiro | 能拿到 `Route`、使用线程绑定的 `Subject` |
-| `ChannelPipelineCustomizer`（通道初始化时） | WebSocket | 在 `HttpHandler` 之前插入协议处理器 |
+| `RequestFilter`（容器工作线程，路由前） | CORS、i18n、静态资源 | 能处理无路由的请求（如 OPTIONS 预检） |
+| `Interceptor`（容器工作线程，路由后） | Shiro | 能拿到 `Route`、使用线程绑定的 `Subject` |
 
 自定义扩展也可以直接实现 `RequestFilter` / `Interceptor` 并标 `@Component`，详见 [过滤器、拦截器与路径匹配](/zh/guide/web/filter-interceptor)。
 
@@ -78,5 +75,4 @@ Shiro 模块在未配置 `filter-chains` 时拦截器是 no-op，仅加依赖不
 - [参数校验 Validator](/zh/guide/extensions/validator)
 - [静态资源](/zh/guide/extensions/static)
 - [Shiro 安全](/zh/guide/extensions/shiro)
-- [WebSocket](/zh/guide/extensions/websocket)
 - [MyBatis 多数据源](/zh/guide/data/mybatis)（同属 SPI 装配）

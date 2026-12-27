@@ -50,15 +50,8 @@ app:
   name: example-mvc
   port: 8080
   env: dev
-  biz-threads: 200
-  virtual-threads: false
-  biz-queue-capacity: 2000
-  biz-queue-timeout-millis: 2000
-  shutdown:
-    drain-timeout-seconds: 30
-    force-timeout-seconds: 5
-    netty-quiet-period-seconds: 0
-    netty-timeout-seconds: 10
+  server: undertow           # undertow | tomcat (see Pluggable server SPI)
+  worker-threads: 200
 
 web:
   multipart:
@@ -163,8 +156,7 @@ See [Configuration keys](/reference/config) and the corresponding feature chapte
 
 | Node | Consumer | Purpose |
 | --- | --- | --- |
-| `app` | `ConfigLoader` → `AppConfig` | App name, port, environment, business concurrency, virtual threads |
-| `app.shutdown` | `ShutdownConfig` | Four shutdown timeouts (seconds) |
+| `app` | `ConfigLoader` → `AppConfig` | App name, server provider, port, environment, container worker thread count |
 | `web.multipart` | `MultipartConfig` | Upload switch, size limits, disk threshold and directory |
 | `web.serialization` | `SerializationConfig` | Jackson serialization behavior |
 | `web.cors` | `tenon-web-cors` | Cross-origin whitelist and paths |

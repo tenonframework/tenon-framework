@@ -1,0 +1,7 @@
+=== tenon-mvc bench | mode=fixed port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=68246 qps=11374.1 errors=0 bad_status=0 bytes=7916536 throughput=1.26MB/s avg=0.08ms p50=0.04ms p90=0.10ms p95=0.17ms p99=0.56ms max=152.01ms status_503=0
+RESULT c=8 dur=6.00s reqs=165782 qps=27610.8 errors=0 bad_status=0 bytes=19230712 throughput=3.05MB/s avg=0.28ms p50=0.13ms p90=0.40ms p95=0.66ms p99=2.65ms max=138.14ms status_503=0
+RESULT c=22 dur=6.00s reqs=202119 qps=33677.4 errors=0 bad_status=0 bytes=23445804 throughput=3.73MB/s avg=0.63ms p50=0.27ms p90=1.14ms p95=2.26ms p99=6.44ms max=82.06ms status_503=0
+RESULT c=64 dur=6.01s reqs=362456 qps=60335.4 errors=0 bad_status=0 bytes=42044896 throughput=6.67MB/s avg=1.00ms p50=0.56ms p90=2.03ms p95=3.35ms p99=8.76ms max=60.56ms status_503=0
+RESULT c=128 dur=6.00s reqs=270189 qps=45000.9 errors=0 bad_status=0 bytes=31341924 throughput=4.98MB/s avg=2.66ms p50=1.47ms p90=6.01ms p95=9.53ms p99=21.15ms max=127.30ms status_503=0

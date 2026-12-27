@@ -11,7 +11,6 @@ import org.tenonframework.log.config.LoggerConfig;
 import org.tenonframework.log.config.LoggingConfig;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
-import org.tenonframework.web.config.ShutdownConfig;
 import java.util.Collections;
 import java.util.Map;
 
@@ -28,17 +27,10 @@ import java.util.Map;
  * <pre>
  * app:
  *   name: demo
+ *   server: undertow         # undertow | tomcat; omit when only one provider is on the classpath
  *   port: 8080
  *   env: dev
- *   biz-threads: 200
- *   virtual-threads: false
- *   biz-queue-capacity: 2000
- *   biz-queue-timeout-millis: 2000
- *   shutdown:
- *     drain-timeout-seconds: 30
- *     force-timeout-seconds: 5
- *     netty-quiet-period-seconds: 0
- *     netty-timeout-seconds: 10
+ *   worker-threads: 200
  * web:
  *   multipart:
  *     enabled: true
@@ -85,21 +77,10 @@ public final class ConfigLoader {
     private static final String KEY_APP = "app";
     private static final String KEY_WEB = "web";
     private static final String KEY_NAME = "name";
+    private static final String KEY_SERVER = "server";
     private static final String KEY_PORT = "port";
     private static final String KEY_ENV = "env";
-    private static final String KEY_BIZ_THREADS = "biz-threads";
-    private static final String KEY_VIRTUAL_THREADS = "virtual-threads";
-    private static final String KEY_BIZ_QUEUE_CAPACITY = "biz-queue-capacity";
-    private static final String KEY_BIZ_QUEUE_TIMEOUT_MILLIS = "biz-queue-timeout-millis";
-    private static final String KEY_SHUTDOWN = "shutdown";
-    private static final String KEY_DRAIN_TIMEOUT_SECONDS = "drain-timeout-seconds";
-    private static final String KEY_DRAIN_TIMEOUT_SECONDS_ALIAS = "drainTimeoutSeconds";
-    private static final String KEY_FORCE_TIMEOUT_SECONDS = "force-timeout-seconds";
-    private static final String KEY_FORCE_TIMEOUT_SECONDS_ALIAS = "forceTimeoutSeconds";
-    private static final String KEY_NETTY_QUIET_PERIOD_SECONDS = "netty-quiet-period-seconds";
-    private static final String KEY_NETTY_QUIET_PERIOD_SECONDS_ALIAS = "nettyQuietPeriodSeconds";
-    private static final String KEY_NETTY_TIMEOUT_SECONDS = "netty-timeout-seconds";
-    private static final String KEY_NETTY_TIMEOUT_SECONDS_ALIAS = "nettyTimeoutSeconds";
+    private static final String KEY_WORKER_THREADS = "worker-threads";
     private static final String KEY_MULTIPART = "multipart";
     private static final String KEY_SERIALIZATION = "serialization";
     private static final String KEY_DATE_FORMAT = "dateFormat";
@@ -201,22 +182,13 @@ public final class ConfigLoader {
         Object appValue = root.get(KEY_APP);
         Map<?, ?> section = appValue instanceof Map ? (Map<?, ?>) appValue : root;
         config.setName(readString(section, KEY_NAME));
+        config.setServer(readString(section, KEY_SERVER));
         config.setPort(readInt(section, KEY_PORT));
         config.setEnv(readString(section, KEY_ENV));
-        int bizThreads = readInt(section, KEY_BIZ_THREADS);
-        if (bizThreads > 0) {
-            config.setBizThreads(bizThreads);
+        int workerThreads = readInt(section, KEY_WORKER_THREADS);
+        if (workerThreads > 0) {
+            config.setWorkerThreads(workerThreads);
         }
-        config.setVirtualThreads(readBoolean(section, KEY_VIRTUAL_THREADS, false));
-        int bizQueueCapacity = readInt(section, KEY_BIZ_QUEUE_CAPACITY);
-        if (bizQueueCapacity > 0) {
-            config.setBizQueueCapacity(bizQueueCapacity);
-        }
-        int bizQueueTimeoutMillis = readInt(section, -1, KEY_BIZ_QUEUE_TIMEOUT_MILLIS);
-        if (bizQueueTimeoutMillis >= 0) {
-            config.setBizQueueTimeoutMillis(bizQueueTimeoutMillis);
-        }
-        applyShutdown(config.getShutdown(), sectionOf(section, KEY_SHUTDOWN));
         if (!sectionOf(section, KEY_MULTIPART).isEmpty()) {
             LOG.warn("Legacy 'app.multipart' section is ignored; use 'web.multipart' instead");
         }
@@ -224,26 +196,6 @@ public final class ConfigLoader {
                 sectionOf(sectionOf(root, KEY_WEB), KEY_MULTIPART));
         applySerialization(config.getWeb().getSerialization(),
                 sectionOf(sectionOf(root, KEY_WEB), KEY_SERIALIZATION));
-    }
-
-    /**
-     * Applies the {@code app.shutdown} section of the parsed root map. Values are read with
-     * their existing defaults, so a missing or invalid key leaves the default in place.
-     * @param config the target shutdown configuration
-     * @param section the parsed shutdown section
-     */
-    private static void applyShutdown(ShutdownConfig config, Map<?, ?> section) {
-        if (section.isEmpty()) {
-            return;
-        }
-        config.setDrainTimeoutSeconds(readInt(section, config.getDrainTimeoutSeconds(),
-                KEY_DRAIN_TIMEOUT_SECONDS, KEY_DRAIN_TIMEOUT_SECONDS_ALIAS));
-        config.setForceTimeoutSeconds(readInt(section, config.getForceTimeoutSeconds(),
-                KEY_FORCE_TIMEOUT_SECONDS, KEY_FORCE_TIMEOUT_SECONDS_ALIAS));
-        config.setNettyQuietPeriodSeconds(readInt(section, config.getNettyQuietPeriodSeconds(),
-                KEY_NETTY_QUIET_PERIOD_SECONDS, KEY_NETTY_QUIET_PERIOD_SECONDS_ALIAS));
-        config.setNettyTimeoutSeconds(readInt(section, config.getNettyTimeoutSeconds(),
-                KEY_NETTY_TIMEOUT_SECONDS, KEY_NETTY_TIMEOUT_SECONDS_ALIAS));
     }
 
     /**

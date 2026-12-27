@@ -59,11 +59,10 @@ ThreadValue.scope().with(NAME, "outer").run(() -> {
 
 ## Where the framework uses it
 
-`HttpHandler` opens a structured scope for **every business task**:
+`RequestDispatcher` opens a structured scope for **every request** on the container worker thread:
 
 ```java
-businessPool.execute(() -> ThreadValue.scope().run(
-        () -> handleBusiness(ctx, nettyRequest, request, match, filterHeaders)));
+ThreadValue.runInScope(() -> handleScoped(exchange));
 ```
 
 These 6 framework-owned `ThreadLocal`s have all been migrated to `ThreadValue`:

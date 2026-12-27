@@ -59,11 +59,10 @@ ThreadValue.scope().with(NAME, "outer").run(() -> {
 
 ## 框架中的使用位置
 
-`HttpHandler` 为**每个业务任务**建立结构化作用域：
+`RequestDispatcher` 在容器工作线程上为**每个请求**建立结构化作用域：
 
 ```java
-businessPool.execute(() -> ThreadValue.scope().run(
-        () -> handleBusiness(ctx, nettyRequest, request, match, filterHeaders)));
+ThreadValue.runInScope(() -> handleScoped(exchange));
 ```
 
 以下 6 处自有 `ThreadLocal` 已全部迁移到 `ThreadValue`：

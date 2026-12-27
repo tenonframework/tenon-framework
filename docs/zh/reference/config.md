@@ -9,19 +9,8 @@
 | `app.name` | string | `tenon-app` | 应用名，可用于日志路径占位符 |
 | `app.port` | int | `8080` | HTTP 监听端口 |
 | `app.env` | string | `dev` | 环境标识，供条件注解使用 |
-| `app.biz-threads` | int | `max(2, CPU×2)` | 业务并发上限 |
-| `app.virtual-threads` | bool | `false` | 虚拟线程（需 Java 21+） |
-| `app.biz-queue-capacity` | int | `max(100, bizThreads×10)` | 有界业务队列容量，满时返回 503 |
-| `app.biz-queue-timeout-millis` | int | `2000` | 最长排队等待毫秒数，超时返回 503；`0` 关闭 |
-
-### app.shutdown（单位：秒）
-
-| 键 | 默认值 | 说明 |
-| --- | --- | --- |
-| `drain-timeout-seconds` | 30 | `shutdown()` 后等待在途任务 |
-| `force-timeout-seconds` | 5 | `shutdownNow()` 后再等待 |
-| `netty-quiet-period-seconds` | 0 | `shutdownGracefully` quietPeriod |
-| `netty-timeout-seconds` | 10 | `shutdownGracefully` timeout |
+| `app.server` | string | 自动 | 服务端 provider：`undertow` 或 `tomcat`。未设置时自动选择 classpath 上唯一的 provider；存在多个 provider 时必须显式指定（见[可插拔服务端 SPI](/zh/guide/web/server)） |
+| `app.worker-threads` | int | `max(2, CPU×2)` | 容器工作线程数（Undertow XNIO worker / Tomcat `maxThreads`） |
 
 ## web.multipart
 
@@ -106,22 +95,6 @@
 | `roles` | 空 | 角色 → 权限映射 |
 | `filter-chains` | 空 | Ant 路径 → `anon,authc,user,guest,logout,roles[],perms[]` |
 
-## web.websocket
-
-| 键 | 默认值 | 说明 |
-| --- | --- | --- |
-| `enabled` | `true` | 开关 |
-| `path` | `/ws` | 握手路径 |
-| `subprotocols` | 空 | 声明的子协议 |
-| `max-frame-size` | `65536` | 单帧最大载荷字节数 |
-| `handshake-timeout-millis` | `10000` | 握手超时（毫秒） |
-| `idle-timeout-seconds` | `0` | 读空闲超时（秒）；0 关闭检测 |
-| `allowed-origins` | 空（任意） | Origin 白名单 |
-| `check-starts-with` | `false` | 握手路径按前缀匹配 |
-| `drop-pong-frames` | `true` | 由 Netty 消费 pong 帧 |
-| `handle-close-frames` | `false` | 由 Netty 消费 close 帧 |
-| `dispatch-to-business-pool` | `true` | 端点回调运行在业务线程池 |
-
 ## rpc
 
 | 键 | 默认值 | 说明 |
@@ -199,7 +172,7 @@
 
 ```text
 app.port                     → APP_PORT
-app.shutdown.drain-timeout-seconds → APP_SHUTDOWN_DRAIN_TIMEOUT_SECONDS
+app.worker-threads            → APP_WORKER_THREADS
 web.multipart.max-file-size  → WEB_MULTIPART_MAX_FILE_SIZE
 ```
 

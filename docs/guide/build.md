@@ -39,7 +39,6 @@ JAVA_HOME=/path/to/jdk25 mvn clean package
 ```bash
 java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
-java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
 ```
 
 Shade merges `META-INF/services` descriptors, so Guice AOP and the MyBatis `TenonModuleProvider` still work inside the fat jar. The server binds `app.port` from `config.yml`.
@@ -60,18 +59,17 @@ If Docker caching matters, copy dependencies into a separate `lib/` directory an
 
 ## Runtime version matrix
 
-| Runtime | Virtual threads | `ThreadValue` backend | Notes |
-| --- | --- | --- | --- |
-| Java 17 | Off | `thread-local` | Minimum runtime baseline |
-| Java 21 | Available | `thread-local` | Virtual threads usable |
-| Java 25 | Available | `scoped-value` | Recommended; request state is structurally isolated |
+| Runtime | `ThreadValue` backend | Notes |
+| --- | --- | --- |
+| Java 17 | `thread-local` | Minimum runtime baseline |
+| Java 21 | `thread-local` | Compatible |
+| Java 25 | `scoped-value` | Recommended; request state is structurally isolated |
 
-Virtual thread switch:
+HTTP worker thread count:
 
 ```yaml
 app:
-  virtual-threads: true   # requires Java 21+
-  biz-threads: 200        # business concurrency limit (Semaphore permits, 503 when full)
+  worker-threads: 200   # Undertow XNIO workers / Tomcat maxThreads
 ```
 
 ## Runtime arguments

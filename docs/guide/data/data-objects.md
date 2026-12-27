@@ -1,6 +1,6 @@
 # Data objects and paging
 
-`tenon-data` holds the framework's basic data objects and paging algorithms: page requests, paged results, sorting descriptions and query result carriers. It depends only on `tenon-core`, registers no SPI provider, adds no configuration section and pulls in no Jackson or Netty dependency. Add the artifact and use the types directly.
+`tenon-data` holds the framework's basic data objects and paging algorithms: page requests, paged results, sorting descriptions and query result carriers. It depends only on `tenon-core`, registers no SPI provider, adds no configuration section and pulls in no Jackson or HTTP container dependency. Add the artifact and use the types directly.
 
 ```xml
 <dependency>

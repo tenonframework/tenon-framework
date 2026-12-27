@@ -42,7 +42,7 @@ logging:
       level: INFO
 ```
 
-The minimal configuration is just the `app` node; `port` defaults to 8080 and `biz-threads` defaults to `CPU cores × 2`.
+The minimal configuration is just the `app` node; `port` defaults to 8080 and `worker-threads` defaults to `CPU cores × 2`.
 
 ## 3. Write the entry point
 
@@ -58,7 +58,7 @@ public class Main {
 }
 ```
 
-`App.start` does four things: component scanning rooted at `Main`'s package → read and resolve `config.yml` → assemble optional Guice modules through `ServiceLoader` → start the embedded Netty server. It returns a **read-only** `AppContext`; use the `App.start(Main.class)` overload when there are no arguments.
+`App.start` does four things: component scanning rooted at `Main`'s package → read and resolve `config.yml` → assemble optional Guice modules through `ServiceLoader` → start the embedded HTTP server (Undertow by default). It returns a **read-only** `AppContext`; use the `App.start(Main.class)` overload when there are no arguments.
 
 ::: warning The entry class package matters
 The scan root is the entry class's package. Controllers, services, `@Component` and `@Config` classes must live in that package or a subpackage, otherwise they are not discovered.
@@ -156,10 +156,10 @@ java -Dapp.port=9090 -jar app.jar
 | `MissingImplementation` / Guice error | Fat jar did not merge `META-INF/services`; make sure you run the Maven Shade `*-all.jar` |
 | Port already in use | `app.port` implicitly overridden by an environment variable; check `APP_PORT` |
 | `@Inject` field is null | The class is not a Guice-managed bean (missing `@Component` / `@Controller` / `@Bean`) |
-| Virtual thread startup failure | Runtime is below Java 21; set `app.virtual-threads: false` |
+| Slow requests reduce throughput | Controllers occupy container worker threads; raise `app.worker-threads` or offload blocking calls to an async client |
 
 ## Next steps
 
 - [Configuration](/guide/configuration): placeholders, override order, all config sections
 - [MVC and routing](/guide/web/mvc): argument binding, return values, path matching
-- [Example projects](/guide/examples): start from example-mvc / example-data-mybatis / example-websocket
+- [Example projects](/guide/examples): start from example-mvc / example-data-mybatis

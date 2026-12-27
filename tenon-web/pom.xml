@@ -10,7 +10,7 @@
     </parent>
     <artifactId>tenon-web</artifactId>
     <name>Tenon Web</name>
-    <description>Web server: high-performance HTTP entry point based on JAX-RS 2 + Netty 4</description>
+    <description>Container-neutral JAX-RS 4 web MVC core: routing, DI binding, serialization and validation</description>
 
     <dependencies>
         <dependency>
@@ -24,10 +24,6 @@
         <dependency>
             <groupId>org.tenonframework</groupId>
             <artifactId>tenon-context</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.netty</groupId>
-            <artifactId>netty-all</artifactId>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

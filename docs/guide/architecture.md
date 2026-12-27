@@ -2,7 +2,7 @@
 
 ## Module overview
 
-The project contains 27 Maven modules: 19 framework modules (including `tenon-app`), 7 example modules and 1 root aggregator POM.
+The project contains 31 Maven modules: 21 framework modules (including `tenon-app`), 9 example modules and 1 root aggregator POM.
 
 ### Framework modules
 
@@ -18,13 +18,15 @@ The project contains 27 Maven modules: 19 framework modules (including `tenon-ap
 | `tenon-rpc` | `org.tenonframework.rpc` | Transport-neutral remote proxy, timeout, retry, `ThreadValue` metadata propagation and `ServiceRegistry` SPI |
 | `tenon-rpc-grpc` | `org.tenonframework.rpc.grpc` | gRPC Netty transport and embedded gRPC server (`@RpcService`) |
 | `tenon-rpc-registry-etcd` | `org.tenonframework.rpc.registry.etcd` | etcd v3 service registry with lease keep-alive, watch and cache |
-| `tenon-web` | `org.tenonframework.web` | JAX-RS style MVC on Netty 4, Request/Response/Context, server |
+| `tenon-web` | `org.tenonframework.web` | Container-neutral JAX-RS style MVC: routing, Request/Response/Context, serialization, validation |
+| `tenon-server` | `org.tenonframework.server` | Server SPI (`Server`, `ServerProvider`, `ServerFactory`, `HttpExchange`), shared `AbstractServer` lifecycle and `RequestDispatcher` |
+| `tenon-server-undertow` | `org.tenonframework.server.undertow` | Undertow 2.3 provider (XNIO blocking handler) |
+| `tenon-server-tomcat` | `org.tenonframework.server.tomcat` | Embedded Tomcat 11 provider (Jakarta Servlet async bridge) |
 | `tenon-web-cors` | `org.tenonframework.web.cors` | CORS preflight and response header injection (leading `RequestFilter`) |
 | `tenon-web-i18n` | `org.tenonframework.web.i18n` | YAML message bundles and per-request Locale resolution |
 | `tenon-web-validator` | `org.tenonframework.web.validator` | JSR-303 controller argument validation with i18n messages |
 | `tenon-web-static` | `org.tenonframework.web.staticres` | Classpath / filesystem static resource mapping |
 | `tenon-web-security-shiro` | `org.tenonframework.web.shiro` | Apache Shiro 3 authentication / authorization with YAML filter chains |
-| `tenon-web-websocket` | `org.tenonframework.web.websocket` | WebSocket endpoints, sessions, broadcasting and pipeline customization |
 | `tenon-test` | `org.tenonframework.test` | JUnit 5 / TestNG integration, `@Stub`, HTTP test server |
 | `tenon-app` | `org.tenonframework.app` | Bootstrap facade: read `config.yml` and start the server |
 
@@ -34,7 +36,6 @@ The project contains 27 Maven modules: 19 framework modules (including `tenon-ap
 | --- | --- |
 | `example-mvc` | MVC example: controllers, services, interceptors, upload, download, custom AOP annotation |
 | `example-data-mybatis` | MyBatis example: db1/db2 H2 + db3 MySQL, XML and annotation SQL mixed |
-| `example-websocket` | WebSocket example: chat broadcast, `@Bean` echo endpoint, browser client and MVC coexistence |
 | `example-grpc-api` | Shared `@Remote("example.Greeter")` contract depended on by both gRPC examples |
 | `example-grpc-server` | gRPC provider example registering itself in etcd with a lease |
 | `example-grpc-client` | gRPC consumer example discovering providers via etcd with `RpcContext` propagation |
@@ -54,16 +55,19 @@ tenon-core
                     │                 ├── tenon-web-static
                     │                 ├── tenon-web-validator (depends on i18n)
                     │                 ├── tenon-web-security-shiro
-                    │                 └── tenon-web-websocket
+                                      │
+              tenon-server (depends on tenon-web, tenon-context)
+                    ├── tenon-server-undertow
+                    └── tenon-server-tomcat
                     │
-              tenon-app (depends on web + other framework modules)
+              tenon-app (depends on tenon-server + one provider + other framework modules)
                     │
               tenon-test (depends on context / web / app)
                     │
               examples/*
 ```
 
-`tenon-data-mybatis` depends on `tenon-aop` (transaction management) and `tenon-core`; `tenon-rpc` depends on `tenon-ioc`, `tenon-rpc-grpc` depends on `tenon-rpc` + `tenon-context`, and `tenon-rpc-registry-etcd` depends on `tenon-rpc` + jetcd. All optional integration modules (AOP, MyBatis, RPC, gRPC, etcd registry, CORS, i18n, Validator, Static, Shiro, WebSocket) self-register through the `TenonModuleProvider` SPI — see [Extension overview](/guide/extensions/) and [RPC](/guide/rpc).
+`tenon-data-mybatis` depends on `tenon-aop` (transaction management) and `tenon-core`; `tenon-rpc` depends on `tenon-ioc`, `tenon-rpc-grpc` depends on `tenon-rpc` + `tenon-context`, and `tenon-rpc-registry-etcd` depends on `tenon-rpc` + jetcd. All optional integration modules (AOP, MyBatis, RPC, gRPC, etcd registry, CORS, i18n, Validator, Static, Shiro) self-register through the `TenonModuleProvider` SPI — see [Extension overview](/guide/extensions/) and [RPC](/guide/rpc).
 
 ::: tip POM hygiene
 `tenon-web` already brings in `core` and `ioc` transitively, so extension module POMs must not declare those two again.
@@ -79,16 +83,16 @@ tenon-core
 2. `StandardEnvironment` holds the resolved properties (placeholders and external overrides included);
 3. `discoverModuleProviders()` uses `ServiceLoader<TenonModuleProvider>`, sorted by `order()`, to assemble Guice modules;
 4. Build `DefaultAppContext` (`ConfigurableAppContext`), `refresh()` once;
-5. Configure Logback, construct `TenonServer`, register the JVM shutdown hook;
+5. Configure Logback, call `ServerFactory.create(ServerOptions)` to construct the selected server provider, register the JVM shutdown hook;
 6. Return the read-only `AppContext` to the caller.
 
 ### Container layer (`tenon-ioc` / `tenon-context`)
 
 `ClassPathScanner` handles both directories and resources inside jars; `TenonModule` binds scanned classes, factory methods and condition results into Guice; `TenonTypeListener` handles `@PostConstruct` / `@PreDestroy` lifecycle callbacks. The public read-only interface is `AppContext extends BeanFactory, MessageSource`.
 
-### Web layer (`tenon-web`)
+### Web layer (`tenon-web`, `tenon-server`, `tenon-server-*`)
 
-`TenonServer` builds the Netty pipeline: `HttpServerCodec` → `HttpObjectAggregator` → `ChunkedWriteHandler` → `HttpHandler`. `HttpHandler` runs the filter chain on the event loop, then dispatches business work to the business pool (or virtual threads), limits concurrency with a `Semaphore`, and wraps the whole business handling in `ThreadValue.scope()`.
+`tenon-web` compiles routes, arguments, interceptors and filters into a container-neutral pipeline; `tenon-server` adds the shared `AbstractServer` lifecycle and `RequestDispatcher`. The selected provider adapts its native container to `HttpExchange`: Undertow bridges XNIO worker threads and Tomcat bridges servlet threads to the same `RequestDispatcher`, executing filters and controllers directly on the container worker thread inside `ThreadValue.runInScope()`. See [Pluggable server SPI](/guide/web/server).
 
 ### Request-level state (`tenon-core`)
 

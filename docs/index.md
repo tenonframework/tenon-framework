@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Tenon Framework
   text: Lightweight Java web framework
-  tagline: Guice 7 + Netty 4 + Jakarta RESTful Web Services 4.0. Started from a single config.yml.
+  tagline: Guice 7 + Undertow / Tomcat + Jakarta RESTful Web Services 4.0. Started from a single config.yml.
   image:
     src: /logo.svg
     alt: Tenon Framework
@@ -22,7 +22,7 @@ hero:
 features:
   - icon: ⚡
     title: High-performance network layer
-    details: Netty 4 event loops handle the protocol, an isolated business pool (virtual threads optional) with Semaphore-based limiting, graceful shutdown and streaming responses.
+    details: Undertow / Tomcat worker threads run the shared MVC dispatcher directly; container-managed concurrency, graceful shutdown and streaming responses.
     link: /guide/web/shutdown
   - icon: 🧩
     title: Lightweight IOC / AOP
@@ -42,13 +42,13 @@ features:
     link: /guide/configuration
   - icon: 🧵
     title: Structured scoped values
-    details: ScopedValue on Java 25, automatic ThreadLocal fallback on Java 17–24. Request state never leaks across pooled or virtual threads.
+    details: ScopedValue on Java 25, automatic ThreadLocal fallback on Java 17–24. Request state never leaks across pooled container threads.
     link: /guide/thread-value
 ---
 
 ## Tenon in one paragraph
 
-Tenon combines **Guice's wiring** with **Netty's networking**, driven by a single `config.yml`, to deliver a JAX-RS style MVC experience. The compile baseline is Java 17 and Java 25 is the recommended runtime.
+Tenon combines **Guice's wiring** with **pluggable Undertow / Tomcat HTTP servers**, driven by a single `config.yml`, to deliver a JAX-RS style MVC experience. The compile baseline is Java 17 and Java 25 is the recommended runtime.
 
 ```java
 public class Main {

@@ -39,7 +39,7 @@ public StreamBody export() {
 }
 ```
 
-Under the hood Netty's `ChunkedWriteHandler` is used (already added to the pipeline by `TenonServer`), so large files never enter the heap as a whole.
+The provider writes streamed bodies directly to the native output stream, so large files never enter the heap as a whole.
 
 | Source | Transfer |
 | --- | --- |

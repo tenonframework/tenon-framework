@@ -8,7 +8,6 @@ import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.tool.PlaceholderResolver;
 import org.tenonframework.web.cors.CorsConfigLoader;
 import org.tenonframework.web.staticres.StaticConfigLoader;
-import org.tenonframework.web.websocket.WebSocketConfigLoader;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -54,10 +53,7 @@ class MultiConfigFileTest {
                         + "    max-age: 100\n"
                         + "  static:\n"
                         + "    enabled: true\n"
-                        + "    cache-seconds: 60\n"
-                        + "  websocket:\n"
-                        + "    enabled: true\n"
-                        + "    path: /ws\n");
+                        + "    cache-seconds: 60\n");
         write("config-dev.yml",
                 "app:\n"
                         + "  name: dev-app\n"
@@ -67,9 +63,7 @@ class MultiConfigFileTest {
                         + "    enabled: false\n"
                         + "    allowed-origins: [https://dev.example.com]\n"
                         + "  static:\n"
-                        + "    cache-seconds: 0\n"
-                        + "  websocket:\n"
-                        + "    path: /socket\n");
+                        + "    cache-seconds: 0\n");
 
         PlaceholderResolver.setCommandLineArguments(new String[]{"--config.path=" + config});
 
@@ -85,7 +79,6 @@ class MultiConfigFileTest {
         assertEquals("https://dev.example.com",
                 CorsConfigLoader.load().getAllowedOrigins().iterator().next());
         assertEquals(0, StaticConfigLoader.load().getCacheSeconds());
-        assertEquals("/socket", WebSocketConfigLoader.load().getPath());
     }
 
     @Test

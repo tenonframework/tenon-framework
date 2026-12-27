@@ -1,6 +1,6 @@
 # Testing
 
-`tenon-test` provides a JUnit 5 extension, a TestNG listener, `@Stub` Mockito doubles and a real Netty HTTP test server. Centralized regression tests live in `examples/example-test-case`.
+`tenon-test` provides a JUnit 5 extension, a TestNG listener, `@Stub` Mockito doubles and a real embedded HTTP test server. Centralized regression tests live in `examples/example-test-case`.
 
 ## Service-layer tests (JUnit 5)
 
@@ -38,7 +38,7 @@ class PortOverrideTest { /* ... */ }
 
 ## HTTP integration tests
 
-`TenonHttpServer` starts a real Netty server on a **random port**:
+`TenonHttpServer` starts a real embedded server on a **random port**:
 
 ```java
 class UserHttpTest {
@@ -64,10 +64,10 @@ class UserHttpTest {
 | `get(path)` / `get(path, headers)` | GET |
 | `postJson(path, json)` | POST JSON |
 | `post(path, body, contentType)` / `post(path)` | Custom POST |
-| `appContext()` / `server()` | Access the context and `TenonServer` |
+| `appContext()` / `server()` | Access the context and `Server` |
 | `close()` | Close (`AutoCloseable`, try-with-resources friendly) |
 
-`TenonServer` itself also exposes `startAsync()`, `boundPort()` and `stop()` for tests needing finer lifecycle control.
+`Server` itself also exposes `startAsync()`, `boundPort()` and `stop()` for tests needing finer lifecycle control.
 
 ## TestNG
 
@@ -75,7 +75,7 @@ class UserHttpTest {
 
 ## Shared configuration
 
-`examples/example-test-case/src/test/resources/config.yml` merges all config sections of the example applications (CORS, i18n, Validator, Static, Shiro, WebSocket, 3 MyBatis datasources …) and is the baseline for all regression tests. `ClassPathScanner` handles both directories and jar resources, so both `mvn test` and `mvn -pl examples/example-test-case test` work.
+`examples/example-test-case/src/test/resources/config.yml` merges all config sections of the example applications (CORS, i18n, Validator, Static, Shiro, 3 MyBatis datasources …) and is the baseline for all regression tests. `ClassPathScanner` handles both directories and jar resources, so both `mvn test` and `mvn -pl examples/example-test-case test` work.
 
 ```bash
 mvn test

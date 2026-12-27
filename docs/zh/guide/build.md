@@ -39,7 +39,6 @@ JAVA_HOME=/path/to/jdk25 mvn clean package
 ```bash
 java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
 java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
-java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
 ```
 
 Shade 会合并 `META-INF/services` 描述符，因此 Guice AOP 与 MyBatis 的 `TenonModuleProvider` 在 fat jar 里仍然生效。服务器绑定 `config.yml` 中的 `app.port`。
@@ -60,18 +59,17 @@ Shade 会合并 `META-INF/services` 描述符，因此 Guice AOP 与 MyBatis 的
 
 ## 运行时版本矩阵
 
-| 运行时 | 虚拟线程 | `ThreadValue` 后端 | 说明 |
-| --- | --- | --- | --- |
-| Java 17 | 关闭 | `thread-local` | 最低运行基线 |
-| Java 21 | 可开启 | `thread-local` | 虚拟线程可用 |
-| Java 25 | 可开启 | `scoped-value` | 推荐，请求状态自动结构化隔离 |
+| 运行时 | `ThreadValue` 后端 | 说明 |
+| --- | --- | --- |
+| Java 17 | `thread-local` | 最低运行基线 |
+| Java 21 | `thread-local` | 兼容运行 |
+| Java 25 | `scoped-value` | 推荐，请求状态自动结构化隔离 |
 
-虚拟线程开关：
+HTTP 工作线程数：
 
 ```yaml
 app:
-  virtual-threads: true   # 需 Java 21+
-  biz-threads: 200        # 业务并发上限（Semaphore 许可数，满时返回 503）
+  worker-threads: 200   # Undertow XNIO worker / Tomcat maxThreads
 ```
 
 ## 运行参数

@@ -2,17 +2,10 @@
 # with @TenonTest(properties = ...).
 app:
   name: example-mvc
+  server: undertow
   port: 8080
   env: dev
-  biz-threads: 200
-  virtual-threads: false
-  biz-queue-capacity: 2000
-  biz-queue-timeout-millis: 2000
-  shutdown:
-    drain-timeout-seconds: 30
-    force-timeout-seconds: 5
-    netty-quiet-period-seconds: 0
-    netty-timeout-seconds: 10
+  worker-threads: 200
 
 web:
   multipart:
@@ -74,18 +67,6 @@ web:
     cache-seconds: 60
     locations:
       - classpath:/static/**
-  websocket:
-    enabled: true
-    path: /ws
-    subprotocols: [chat]
-    max-frame-size: 65536
-    handshake-timeout-millis: 10000
-    idle-timeout-seconds: 0
-    allowed-origins: []
-    check-starts-with: true
-    drop-pong-frames: true
-    handle-close-frames: false
-    dispatch-to-business-pool: true
   security:
     shiro:
       enabled: true

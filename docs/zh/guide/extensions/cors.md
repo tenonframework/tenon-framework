@@ -1,6 +1,6 @@
 # CORS 跨域
 
-`tenon-web-cors` 实现为一个**前置 `RequestFilter`**，运行在 Netty 事件循环、**路由匹配之前**。因此即便没有控制器路由，预检 `OPTIONS` 也能得到 `204`。
+`tenon-web-cors` 实现为一个**前置 `RequestFilter`**，运行在容器 IO / worker 线程、**路由匹配之前**。因此即便没有控制器路由，预检 `OPTIONS` 也能得到 `204`。
 
 ## 启用
 

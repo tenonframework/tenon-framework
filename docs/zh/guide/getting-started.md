@@ -42,7 +42,7 @@ logging:
       level: INFO
 ```
 
-最小配置只有 `app` 节点；`port` 默认 8080，`biz-threads` 默认 `CPU 核数 × 2`。
+最小配置只有 `app` 节点；`port` 默认 8080，`worker-threads` 默认 `CPU 核数 × 2`。
 
 ## 3. 写入口类
 
@@ -58,7 +58,7 @@ public class Main {
 }
 ```
 
-`App.start` 做四件事：以 `Main` 所在包为根做组件扫描 → 读取并解析 `config.yml` → 通过 `ServiceLoader` 装配可选 Guice 模块 → 启动嵌入式 Netty 服务器。它返回**只读**的 `AppContext`，无参场景可用 `App.start(Main.class)` 重载。
+`App.start` 做四件事：以 `Main` 所在包为根做组件扫描 → 读取并解析 `config.yml` → 通过 `ServiceLoader` 装配可选 Guice 模块 → 启动嵌入式 HTTP 服务器（默认 Undertow）。它返回**只读**的 `AppContext`，无参场景可用 `App.start(Main.class)` 重载。
 
 ::: warning 启动类所在包很关键
 扫描根是入口类的 package。控制器、Service、`@Component`、`@Config` 都必须在该包或其子包下，否则不会被发现。
@@ -156,10 +156,10 @@ java -Dapp.port=9090 -jar app.jar
 | `MissingImplementation` / Guice 报错 | fat jar 未合并 `META-INF/services`，确认使用 Maven Shade 打出的 `*-all.jar` |
 | 端口被占用 | `app.port` 被环境变量隐式覆盖，检查 `APP_PORT` |
 | `@Inject` 字段为 null | 该类不是 Guice 管理的 Bean（缺 `@Component` / `@Controller` / `@Bean`） |
-| 虚拟线程启动失败 | 运行时低于 Java 21，设 `app.virtual-threads: false` |
+| 慢请求导致吞吐下降 | 控制器占用容器工作线程；可调大 `app.worker-threads` 或将阻塞调用改为异步客户端 |
 
 ## 下一步
 
 - [配置体系](/zh/guide/configuration)：占位符、覆盖顺序、全部配置节
 - [MVC 与路由](/zh/guide/web/mvc)：参数绑定、返回值、路径匹配
-- [示例工程导览](/zh/guide/examples)：直接照着 example-mvc / example-data-mybatis / example-websocket 改
+- [示例工程导览](/zh/guide/examples)：直接照着 example-mvc / example-data-mybatis 改

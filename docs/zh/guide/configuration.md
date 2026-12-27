@@ -50,15 +50,8 @@ app:
   name: example-mvc
   port: 8080
   env: dev
-  biz-threads: 200
-  virtual-threads: false
-  biz-queue-capacity: 2000
-  biz-queue-timeout-millis: 2000
-  shutdown:
-    drain-timeout-seconds: 30
-    force-timeout-seconds: 5
-    netty-quiet-period-seconds: 0
-    netty-timeout-seconds: 10
+  server: undertow           # undertow | tomcat（见「可插拔服务端 SPI」）
+  worker-threads: 200
 
 web:
   multipart:
@@ -163,8 +156,7 @@ datasource:
 
 | 节点 | 消费方 | 说明 |
 | --- | --- | --- |
-| `app` | `ConfigLoader` → `AppConfig` | 应用名、端口、环境、业务并发、虚拟线程 |
-| `app.shutdown` | `ShutdownConfig` | 四个停机超时（秒） |
+| `app` | `ConfigLoader` → `AppConfig` | 应用名、服务端、端口、环境、容器工作线程数 |
 | `web.multipart` | `MultipartConfig` | 上传开关、大小限制、落盘阈值与目录 |
 | `web.serialization` | `SerializationConfig` | Jackson 序列化行为 |
 | `web.cors` | `tenon-web-cors` | 跨域白名单与路径 |

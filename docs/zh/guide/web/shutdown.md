@@ -1,81 +1,56 @@
-# 优雅停机与并发控制
+# 优雅停机
 
-## 业务线程池
+## 容器工作线程
 
-`TenonServer` 把协议处理留在 Netty 事件循环，把控制器调用投递到独立业务线程池：
+`RequestDispatcher` 直接在容器的工作线程上执行，没有独立业务线程池、业务队列、并发信号量或准入计数；并发能力由容器自身控制：
 
 ```yaml
 app:
-  biz-threads: 8                 # 业务并发数 / 固定池大小
-  virtual-threads: false         # Java 21+ 可设 true，改用虚拟线程
-  biz-queue-capacity: 100        # 有界业务队列容量
-  biz-queue-timeout-millis: 2000 # 最长排队等待毫秒数；0 表示不限制
+  worker-threads: 8   # Undertow XNIO worker 线程数 / Tomcat maxThreads
 ```
 
-- `biz-threads` 默认 `max(2, CPU 核数 × 2)`（4 核机器上为 8）。
-- `virtual-threads: false` 时是 `ThreadPoolExecutor` + `bizThreads` 个平台线程 + **有界** `ArrayBlockingQueue` + `AbortPolicy`；默认队列容量为 `max(100, bizThreads × 10)`。
-- `virtual-threads: true` 时由 `new Semaphore(bizThreads, true)` 限制并发，事件循环通过非阻塞 `tryAcquire()` 申请许可，不会阻塞等待。
-- 过载时快速失败返回 **HTTP 503**（`{"error":"server overloaded"}` + `Retry-After: 1`）；队列满或许可耗尽即拒绝。排队时间超过 `biz-queue-timeout-millis` 的任务由事件循环定时任务从队列摘除并返回 503（`{"error":"request queue timeout"}`），同时释放已聚合的请求体；配 `0` 可关闭排队超时。
-- 客户端已断开的请求在执行前被跳过，避免无效业务处理。
-- 停机阶段 `accepting=false`，新请求返回 503。
-- 每个业务任务都被 `ThreadValue.scope().run(...)` 包住，见 [作用域值](/zh/guide/thread-value)。
+- `worker-threads` 默认 `max(2, CPU 核数 × 2)`。
+- Undertow 使用 `BlockingHandler` 在 XNIO worker 线程执行；Tomcat 在 servlet 工作线程同步执行。
+- 每个请求都被 `ThreadValue.runInScope(...)` 与 `RequestScopeContext` 包住，见 [作用域值](/zh/guide/thread-value)。
+- 连接数、accept 队列与 socket 超时由容器自身管理；Undertow 的 `SHUTDOWN_TIMEOUT` 与 Tomcat connector 超时限制停机时等待在途交换的时长。
 
 ::: tip 小规格机器的取值
-`biz-threads` 应结合 CPU 核数、堆大小与下游连接池来定。4 核 8G 的主机上，默认 8（混合 I/O 型可到 16）比大的固定池更稳妥；`biz-queue-capacity` 要小到能限制排队请求体占用的内存，`biz-queue-timeout-millis` 应低于客户端超时，让慢请求及时被快速拒绝而不是无限堆积。
+`worker-threads` 应结合 CPU 核数、堆大小与下游连接池来定。由于控制器代码在整个请求期间占用容器线程，慢速下游调用会直接降低可用并发。4 核 8G 的主机上，默认 8（混合 I/O 型可到 16）是合理的起点。
 :::
 
 ## 停机顺序
 
-`TenonServer.stop()` 按固定顺序执行，且**幂等**，可同时由 shutdown hook 与测试调用：
+`Server.stop()`（`AbstractServer`）是**幂等**的，可同时由 shutdown hook 与测试调用：
 
 ```text
-1. accepting=false          原子拒绝新请求（HTTP 503）
-2. 关闭监听 channel
-3. 等待在途业务任务排空    awaitTermination(drain-timeout-seconds)
-   └─ 超时后 shutdownNow()，再等 force-timeout-seconds
-4. 停止 Netty event loops   shutdownGracefully(quietPeriod, timeout)
-5. 关闭应用上下文          触发 @PreDestroy
+1. 停止接入新请求
+   └─ Undertow GracefulShutdownHandler.shutdown() / Tomcat connector 停止
+2. 等待在途请求写回响应
+   └─ Undertow awaitShutdown(5000ms) / Tomcat connector 排空
+3. 释放容器资源
+   └─ Undertow.stop() / Tomcat stop+destroy（doStop）
+4. 关闭应用上下文 → 触发 @PreDestroy
 ```
 
-::: tip 为什么 event loop 最后停
-保留事件循环直到业务池排空，才能保证在途 handler 仍能把响应写回客户端。只有超过排空宽限期后才会强制中断任务。
-:::
-
-## 可配置超时
-
-`app.shutdown` 下四个值，单位都是**秒**：
-
-```yaml
-app:
-  shutdown:
-    drain-timeout-seconds: 30       # shutdown() 后 awaitTermination
-    force-timeout-seconds: 5        # shutdownNow() 后再 awaitTermination
-    netty-quiet-period-seconds: 0   # shutdownGracefully quietPeriod
-    netty-timeout-seconds: 10       # shutdownGracefully timeout
-```
-
-| 键 | 默认值 | 对应调用 |
-| --- | --- | --- |
-| `drain-timeout-seconds` | 30 | `ExecutorService.awaitTermination` before `shutdownNow()` |
-| `force-timeout-seconds` | 5 | `awaitTermination` after `shutdownNow()` |
-| `netty-quiet-period-seconds` | 0 | `shutdownGracefully(quietPeriod, ...)` |
-| `netty-timeout-seconds` | 10 | `shutdownGracefully(..., timeout, ...)` |
-
-kebab-case 与 camelCase（如 `drainTimeoutSeconds`）都接受，也能被同名环境变量、系统属性、CLI 参数或 `@TenonTest(properties)` 覆盖。
+容器会保持存活直到在途请求完成，保证 handler 仍能把响应写回客户端；`@PreDestroy` 回调仅在排空完成后触发。
 
 ## 编程式生命周期
 
-`TenonServer` 暴露给需要自己管理生命周期的测试与嵌入式场景：
+`Server` 暴露给需要自己管理生命周期的测试与嵌入式场景：
 
 ```java
-TenonServer server = new TenonServer(port, configurableAppContext, webConfig, shutdownConfig, false);
+Server server = ServerFactory.create(ServerOptions.builder()
+        .port(port)
+        .appContext(configurableAppContext)
+        .webConfig(webConfig)
+        .build());
 server.startAsync();
 int actualPort = server.boundPort();
 // ...
 server.stop();
 ```
 
-构造重载支持显式传入 `MultipartConfig`、`SerializationConfig`、`ShutdownConfig` 等；单 `drainTimeoutSeconds` 的旧构造器已标记 `@Deprecated`，推荐传完整 `ShutdownConfig`。
+`ServerFactory` 根据 `app.server` 或 classpath 上唯一的 provider 依赖选择实现，详见[可插拔服务端 SPI](/zh/guide/web/server)。
 
 ## 生命周期回调验证
 
@@ -90,10 +65,9 @@ public void destroy() { LOG.info("released"); }
 
 | 现象 | 原因 |
 | --- | --- |
-| 停机时响应写不出去 | 自行提前关闭了 event loop；应使用 `TenonServer.stop()` 的完整顺序 |
+| 停机时响应写不出去 | 自行提前关闭了容器 IO；应调用 `Server.stop()` |
 | `@PreDestroy` 没执行 | `kill -9` / `System.exit` 绕过 hook 且未调用 `stop()` |
-| 停机卡很久 | `drain-timeout-seconds` 过大且有长任务；按 SLA 调小并配好 `force-timeout-seconds` |
-| 虚拟线程开启失败 | 运行时低于 Java 21 |
+| 停机卡很久 | 长请求超过了容器的停机等待窗口 |
 
 ## 下一步
 

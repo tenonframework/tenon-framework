@@ -1,6 +1,6 @@
 # 测试
 
-`tenon-test` 提供 JUnit 5 扩展、TestNG 监听、`@Stub` Mockito 替身和真实 Netty HTTP 测试服务器。集中式回归测试位于 `examples/example-test-case`。
+`tenon-test` 提供 JUnit 5 扩展、TestNG 监听、`@Stub` Mockito 替身和真实嵌入式 HTTP 测试服务器。集中式回归测试位于 `examples/example-test-case`。
 
 ## 服务层测试（JUnit 5）
 
@@ -38,7 +38,7 @@ class PortOverrideTest { /* ... */ }
 
 ## HTTP 集成测试
 
-`TenonHttpServer` 在**随机端口**启动真实 Netty 服务器：
+`TenonHttpServer` 在**随机端口**启动真实嵌入式服务器：
 
 ```java
 class UserHttpTest {
@@ -64,10 +64,10 @@ class UserHttpTest {
 | `get(path)` / `get(path, headers)` | GET |
 | `postJson(path, json)` | POST JSON |
 | `post(path, body, contentType)` / `post(path)` | 自定义 POST |
-| `appContext()` / `server()` | 拿上下文与 `TenonServer` |
+| `appContext()` / `server()` | 拿上下文与 `Server` |
 | `close()` | 关闭（`AutoCloseable`，可 try-with-resources） |
 
-`TenonServer` 本身也暴露 `startAsync()`、`boundPort()`、`stop()`，供需要精细控制生命周期的测试使用。
+`Server` 本身也暴露 `startAsync()`、`boundPort()`、`stop()`，供需要精细控制生命周期的测试使用。
 
 ## TestNG
 
@@ -75,7 +75,7 @@ class UserHttpTest {
 
 ## 共享配置
 
-`examples/example-test-case/src/test/resources/config.yml` 合并了各示例应用的全部配置节（CORS、i18n、Validator、Static、Shiro、WebSocket、MyBatis 3 个数据源……），是所有回归测试的基线。`ClassPathScanner` 同时支持目录与 jar 资源，`mvn test` 与 `mvn -pl examples/example-test-case test` 都能跑。
+`examples/example-test-case/src/test/resources/config.yml` 合并了各示例应用的全部配置节（CORS、i18n、Validator、Static、Shiro、MyBatis 3 个数据源……），是所有回归测试的基线。`ClassPathScanner` 同时支持目录与 jar 资源，`mvn test` 与 `mvn -pl examples/example-test-case test` 都能跑。
 
 ```bash
 mvn test

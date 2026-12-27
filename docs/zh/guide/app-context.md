@@ -20,7 +20,7 @@ public interface AppContext extends BeanFactory, MessageSource {
 ```
 
 ::: warning 不要自己 close
-`App.start()` 返回的是只读 `AppContext`；`refresh()` / `close()` 只存在于 `ConfigurableAppContext`，由启动层与 `TenonServer` 内部持有。停机请用 `TenonServer.stop()`（或 JVM shutdown hook），它会先排空在途请求再关上下文。
+`App.start()` 返回的是只读 `AppContext`；`refresh()` / `close()` 只存在于 `ConfigurableAppContext`，由启动层与 `Server` 内部持有。停机请用 `Server.stop()`（或 JVM shutdown hook），它会先排空在途请求再关上下文。
 :::
 
 `DefaultAppContext` 用 `AtomicBoolean` 保证 `refresh()` 只执行一次：先检查 closed 状态，再 CAS 抢刷新权。
@@ -114,15 +114,14 @@ Object ds = jndi.lookup("java:comp/env/jdbc/MyDS");
 ## 生命周期与停机顺序
 
 ```text
-TenonServer.stop()
-  1. accepting=false，拒绝新请求（HTTP 503）
-  2. 关闭监听 channel
-  3. 等待在途业务任务排空（drain-timeout-seconds）
-  4. 停止 Netty event loops（shutdownGracefully）
-  5. 关闭 ConfigurableAppContext → 触发 @PreDestroy
+Server.stop()
+  1. 停止接入新请求（Undertow GracefulShutdownHandler / Tomcat connector）
+  2. 等待在途请求写回响应
+  3. 释放容器资源（doStop）
+  4. 关闭 ConfigurableAppContext → 触发 @PreDestroy
 ```
 
-事件循环会一直保留到业务池排空，保证在途 handler 还能写出响应；只有超过排空宽限期才强制中断任务。详见 [优雅停机](/zh/guide/web/shutdown)。
+容器会保持存活直到在途请求完成，保证 handler 仍能把响应写回客户端。详见 [优雅停机](/zh/guide/web/shutdown)。
 
 ## 下一步
 

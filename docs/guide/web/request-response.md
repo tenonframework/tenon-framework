@@ -138,7 +138,7 @@ public class AuditHook {
 ```
 
 ::: warning
-`Context.current()` depends on `WebContextHolder` (backed by `ThreadValue`). Calling it off the business pool, or in an async task after the request ended, throws `IllegalStateException`; extract the value explicitly and pass it in when crossing threads.
+`Context.current()` depends on `WebContextHolder` (backed by `ThreadValue`). Calling it off the container worker thread, or in an async task after the request ended, throws `IllegalStateException`; extract the value explicitly and pass it in when crossing threads.
 :::
 
 ## Next steps

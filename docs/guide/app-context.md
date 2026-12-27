@@ -20,7 +20,7 @@ public interface AppContext extends BeanFactory, MessageSource {
 ```
 
 ::: warning Do not close it yourself
-`App.start()` returns the read-only `AppContext`; `refresh()` / `close()` exist only on `ConfigurableAppContext`, held by the bootstrap layer and `TenonServer` internally. For shutdown use `TenonServer.stop()` (or the JVM shutdown hook), which drains in-flight requests before closing the context.
+`App.start()` returns the read-only `AppContext`; `refresh()` / `close()` exist only on `ConfigurableAppContext`, held by the bootstrap layer and `Server` internally. For shutdown use `Server.stop()` (or the JVM shutdown hook), which drains in-flight requests before closing the context.
 :::
 
 `DefaultAppContext` uses an `AtomicBoolean` to guarantee `refresh()` runs once: it checks the closed state first, then CAS-es for the refresh right.
@@ -114,15 +114,14 @@ Object ds = jndi.lookup("java:comp/env/jdbc/MyDS");
 ## Lifecycle and shutdown order
 
 ```text
-TenonServer.stop()
-  1. accepting=false, reject new requests (HTTP 503)
-  2. Close the listening channel
-  3. Wait for in-flight business tasks to drain (drain-timeout-seconds)
-  4. Stop Netty event loops (shutdownGracefully)
-  5. Close ConfigurableAppContext → fire @PreDestroy
+Server.stop()
+  1. Stop admitting new requests (Undertow GracefulShutdownHandler / Tomcat connector)
+  2. Wait for in-flight exchanges to write their responses
+  3. Release container resources (doStop)
+  4. Close ConfigurableAppContext → fire @PreDestroy
 ```
 
-Event loops are kept until the business pool drains so in-flight handlers can still write responses; tasks are only forcibly interrupted after the drain grace period. See [Graceful shutdown](/guide/web/shutdown).
+The container stays alive until in-flight requests finish so handlers can still write responses. See [Graceful shutdown](/guide/web/shutdown).
 
 ## Next steps
 

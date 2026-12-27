@@ -29,8 +29,7 @@ integration instead of backend differences.
 | `mixed` | `GET /api/orders/mixed?size=20&rpc=4` | 20 orders + 4 gRPC quotes + 49,855 B JSON |
 
 Concurrency gradient: `c = 1, 8, 22, 64`. Both stacks use `-Xms1g -Xmx1g`, root `WARN`,
-22 business/Tomcat threads, 22 HikariCP connections, 2,000 ms queue timeout equivalent
-(Tenon `biz-queue-timeout-millis: 5000` after tuning), and byte-for-byte identical responses.
+22 container/Tomcat worker threads, 22 HikariCP connections, and byte-for-byte identical responses.
 
 ## Build
 

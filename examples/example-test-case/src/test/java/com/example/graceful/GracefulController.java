@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Test-only controller exposing a controllable slow endpoint used to verify graceful shutdown.
- * The test uses {@link #ENTERED} to detect that a request reached the business thread and
+ * The test uses {@link #ENTERED} to detect that a request reached the container worker thread and
  * {@link #RELEASE} to let it finish, so shutdown can be observed while a request is in flight.
  *
  * @author Tang

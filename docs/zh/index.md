@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Tenon Framework
   text: 轻量级 Java Web 框架
-  tagline: Guice 7 + Netty 4 + Jakarta RESTful Web Services 4.0，从一份 config.yml 启动。
+  tagline: Guice 7 + Undertow / Tomcat + Jakarta RESTful Web Services 4.0，从一份 config.yml 启动。
   image:
     src: /logo.svg
     alt: Tenon Framework
@@ -22,7 +22,7 @@ hero:
 features:
   - icon: ⚡
     title: 高性能网络层
-    details: Netty 4 事件循环处理协议，独立业务线程池（可选虚拟线程）+ Semaphore 限流，支持优雅停机与流式响应。
+    details: Undertow / Tomcat 工作线程直接执行共享 MVC 分发器，并发由容器管理，支持优雅停机与流式响应。
     link: /zh/guide/web/shutdown
   - icon: 🧩
     title: 轻量 IOC / AOP
@@ -42,13 +42,13 @@ features:
     link: /zh/guide/configuration
   - icon: 🧵
     title: 结构化作用域值
-    details: Java 25 使用 ScopedValue，Java 17–24 自动降级 ThreadLocal，请求级状态不会在线程池或虚拟线程间泄漏。
+    details: Java 25 使用 ScopedValue，Java 17–24 自动降级 ThreadLocal，请求级状态不会在容器线程池间泄漏。
     link: /zh/guide/thread-value
 ---
 
 ## 一句话认识 Tenon
 
-Tenon 把 **Guice 的装配能力** 和 **Netty 的网络能力** 拼在一起，用一份 `config.yml` 驱动，提供 JAX-RS 风格的 MVC 开发体验。编译基线为 Java 17，推荐运行在 Java 25 上。
+Tenon 把 **Guice 的装配能力** 和 **可插拔的 Undertow / Tomcat HTTP 服务** 拼在一起，用一份 `config.yml` 驱动，提供 JAX-RS 风格的 MVC 开发体验。编译基线为 Java 17，推荐运行在 Java 25 上。
 
 ```java
 public class Main {

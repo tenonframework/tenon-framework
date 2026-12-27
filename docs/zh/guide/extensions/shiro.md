@@ -3,7 +3,7 @@
 `tenon-web-security-shiro` 集成 **Apache Shiro 3.0.2**，通过 SPI 自注册（order 54），支持 YAML 声明用户、角色与 URL 过滤链。
 
 ::: info 为什么是 Interceptor
-Tenon 的 `RequestFilter` 跑在 Netty 事件循环，控制器跑在独立业务池。Shiro 的 `Subject` 依赖线程本地 `ThreadContext`，所以集成实现为 **`Interceptor`**：在控制器线程上创建并绑定 `Subject`，`SecurityUtils.getSubject()` 才能在业务代码里用；`finalProcess` 中清理全部 `ThreadContext` 状态，避免线程池复用串号。
+Tenon 的 `RequestFilter` 与控制器都跑在容器工作线程上。Shiro 的 `Subject` 依赖线程本地 `ThreadContext`，所以集成实现为 **`Interceptor`**：在控制器线程上创建并绑定 `Subject`，`SecurityUtils.getSubject()` 才能在业务代码里用；`finalProcess` 中清理全部 `ThreadContext` 状态，避免线程池复用串号。
 :::
 
 ## YAML 配置

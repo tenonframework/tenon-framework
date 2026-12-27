@@ -24,7 +24,7 @@
 | `web.Request` | `method/path/uri/protocol/contentType`, `remoteAddress/realIp`, `isGet/isPost`, `query/queryParams`, `header/headers`, `cookies`, `isMultipart/formFields/formField/files/file/files()`, `pathParam`, `body`, `stream`, `attribute/setAttribute` |
 | `web.Response` | `status()/status(int)`, `header()/header(name,value)/headers()`, `body()/body(Object)/hasBody()`, `redirect(location)` |
 | `web.UploadedFile` | `name/originalName/contentType/size/isEmpty`, `bytes`, `inputStream`, `transferTo(File)`, `delete` |
-| `web.TenonServer` | 多个构造器；`startAsync()`, `boundPort()`, `stop()`；`DEFAULT_DRAIN_TIMEOUT_SECONDS` |
+| `server.Server` / `server.ServerFactory` | `start()`、`startAsync()`、`stop()`、`boundPort()`、`name()`；`ServerFactory.create(ServerOptions)` |
 | `web.filter.RequestFilter` | `pathMatcher()`, `matches(Request)`, `filter(Context)`, `order()` |
 | `web.intercept.Interceptor` | `pathMatcher()`, `matches(Context, Route)`, `beforeHandle`, `afterHandle`, `finalProcess`, `order()` |
 | `web.route.PathMatcher` | `build()`, `include(...)`/`exclude(...)`（varargs 或 Collection）, `match(path)`, `getIncludes/getExcludes`, `static antMatch(pattern, path)` |
@@ -48,7 +48,6 @@
 | `web.config.WebConfig` | `web`（`getMultipart()`, `getSerialization()`） |
 | `web.config.MultipartConfig` | `web.multipart` |
 | `web.config.SerializationConfig` | `web.serialization` |
-| `web.config.ShutdownConfig` | `app.shutdown` |
 | `cors.CorsConfiguration` | `web.cors` |
 | `i18n.I18nConfiguration` | `web.i18n` |
 | `validator.ValidatorConfiguration` | `web.validator` |
@@ -107,20 +106,6 @@
 | `data.mybatis.page.OrderBy` | `of`（白名单，可选兜底唯一键） |
 
 完整契约见 [数据对象与分页](/zh/guide/data/data-objects)。
-
-## WebSocket
-
-| 类型 | API |
-| --- | --- |
-| `web.pipeline.ChannelPipelineCustomizer` | `customize(pipeline, businessPool)`、`order` |
-| `websocket.WebSocketHandler` | `getPath`、`matches`、`onOpen`、`onMessage`、`onClose`、`onError` |
-| `websocket.WebSocketSession` | `getId`、`getPath`、`getUri`、`getSubprotocol`、`getHeaders`、`getAttributes`、`send`、`ping`、`pong`、`close` |
-| `websocket.WebSocketMessage` | `of`、`getType`、`getText`、`getBytes`、`getStatusCode`、`getReason` |
-| `websocket.WebSocketSessionRegistry` | `register`、`unregister`、`find`、`sessions`、`broadcast`、`sendTo`、`closeAll` |
-| `websocket.WebSocketConfiguration` | `setPath`、`setSubprotocols`、`setMaxFrameSize`、`toProtocolConfig` |
-| `websocket.WebSocketPipelineCustomizer` | `customize`、`getConfiguration`、`getRegistry`、`getHandlers` |
-
-完整契约见 [WebSocket](/zh/guide/extensions/websocket)。
 
 ## 测试
 

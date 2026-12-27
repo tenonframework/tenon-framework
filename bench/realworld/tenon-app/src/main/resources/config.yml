@@ -1,10 +1,7 @@
 app:
   name: realworld-tenon
   port: 19080
-  biz-threads: 22
-  biz-queue-capacity: 220
-  biz-queue-timeout-millis: 5000
-  virtual-threads: false
+  worker-threads: 22
 
 datasource:
   db1:

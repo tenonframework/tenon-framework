@@ -1,0 +1,7 @@
+=== springboot4-bench | mode=springboot4 (Tomcat 22 threads, WARN) port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.03s reqs=68279 qps=11315.1 errors=0 bad_status=0 bytes=7920364 throughput=1.25MB/s avg=0.08ms p50=0.05ms p90=0.10ms p95=0.18ms p99=0.52ms max=68.66ms status_503=0
+RESULT c=8 dur=6.00s reqs=266187 qps=44345.9 errors=0 bad_status=0 bytes=30877692 throughput=4.91MB/s avg=0.18ms p50=0.11ms p90=0.27ms p95=0.40ms p99=1.16ms max=25.15ms status_503=0
+RESULT c=22 dur=6.00s reqs=275311 qps=45852.3 errors=0 bad_status=0 bytes=31936076 throughput=5.07MB/s avg=0.47ms p50=0.33ms p90=0.82ms p95=1.19ms p99=2.57ms max=47.00ms status_503=0
+RESULT c=64 dur=6.01s reqs=358948 qps=59758.2 errors=0 bad_status=0 bytes=41637968 throughput=6.61MB/s avg=1.04ms p50=0.80ms p90=1.92ms p95=2.54ms p99=4.32ms max=35.98ms status_503=0
+RESULT c=128 dur=6.00s reqs=343140 qps=57155.3 errors=0 bad_status=0 bytes=39804240 throughput=6.32MB/s avg=2.15ms p50=1.65ms p90=3.44ms p95=4.26ms p99=8.04ms max=150.70ms status_503=0
