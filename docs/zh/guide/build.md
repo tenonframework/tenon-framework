@@ -68,8 +68,11 @@ Shade 会合并 `META-INF/services` 描述符，因此 Guice AOP 与 MyBatis 的
 HTTP 工作线程数：
 
 ```yaml
-app:
-  worker-threads: 200   # Undertow XNIO worker / Tomcat maxThreads
+server:
+  undertow:
+    worker-threads: 200   # XNIO worker 线程；默认 max(4, CPU 核数 * 2)
+  tomcat:
+    max-threads: 200      # Tomcat 工作线程；默认 max(4, CPU 核数 * 2)
 ```
 
 ## 运行参数

@@ -68,8 +68,11 @@ If Docker caching matters, copy dependencies into a separate `lib/` directory an
 HTTP worker thread count:
 
 ```yaml
-app:
-  worker-threads: 200   # Undertow XNIO workers / Tomcat maxThreads
+server:
+  undertow:
+    worker-threads: 200   # XNIO workers; default max(4, CPU cores * 2)
+  tomcat:
+    max-threads: 200      # Tomcat worker threads; default max(4, CPU cores * 2)
 ```
 
 ## Runtime arguments
