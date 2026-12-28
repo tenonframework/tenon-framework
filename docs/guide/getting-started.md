@@ -156,7 +156,7 @@ java -Dapp.port=9090 -jar app.jar
 | `MissingImplementation` / Guice error | Fat jar did not merge `META-INF/services`; make sure you run the Maven Shade `*-all.jar` |
 | Port already in use | `app.port` implicitly overridden by an environment variable; check `APP_PORT` |
 | `@Inject` field is null | The class is not a Guice-managed bean (missing `@Component` / `@Controller` / `@Bean`) |
-| Slow requests reduce throughput | Controllers occupy container worker threads; raise `app.worker-threads` or offload blocking calls to an async client |
+| Slow requests reduce throughput | Controllers occupy container worker threads; raise `server.undertow.worker-threads` / `server.tomcat.max-threads` or offload blocking calls to an async client |
 
 ## Next steps
 

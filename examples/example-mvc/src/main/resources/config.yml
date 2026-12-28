@@ -2,8 +2,19 @@ app:
   name: example-mvc
   port: 8080
   env: dev
-  # Maximum container worker threads.
-#  worker-threads: 200
+
+# Container-specific tuning (only the active provider's section is applied).
+# server:
+#   undertow:
+#     io-threads: 11        # default: max(2, CPU cores)
+#     worker-threads: 200   # default: max(4, CPU cores * 2)
+#     buffer-size: 16KB
+#   tomcat:
+#     max-threads: 200      # default: max(4, CPU cores * 2)
+#     min-spare-threads: 4
+#     connection-timeout: 20000
+#     keep-alive-timeout: 30000
+#     processor-cache: 500
 
 web:
   multipart:

@@ -2,7 +2,10 @@ app:
   name: example-data-mybatis
   port: 8081
   env: dev
-  worker-threads: 50
+
+server:
+  undertow:
+    worker-threads: 50
 
 web:
   serialization:

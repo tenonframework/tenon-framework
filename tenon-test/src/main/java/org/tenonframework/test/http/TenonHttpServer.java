@@ -45,18 +45,37 @@ public final class TenonHttpServer implements AutoCloseable {
      * @return the running test server
      */
     public static TenonHttpServer start(Class<?> testClass, String... packages) {
+        return startInternal(testClass, null, packages);
+    }
+
+    /**
+     * Starts a server using a programmatically selected provider, overriding the default
+     * provider selection without changing configuration files.
+     * @param testClass the test class
+     * @param provider the provider name, for example {@code undertow} or {@code tomcat}
+     * @param packages optional component scan packages
+     * @return the running test server
+     */
+    public static TenonHttpServer startWithProvider(Class<?> testClass, String provider,
+                                                    String... packages) {
+        return startInternal(testClass, provider, packages);
+    }
+
+    private static TenonHttpServer startInternal(Class<?> testClass, String provider,
+                                                 String... packages) {
         boolean applied = TenonTestContext.applyProperties(testClass);
         try {
             ConfigurableAppContext context = TenonTestContext.create(testClass, packages);
             AppConfig config = ConfigLoader.load();
-            ServerOptions options = ServerOptions.builder()
+            ServerOptions.Builder options = ServerOptions.builder()
                     .port(0)
                     .appContext(context)
-                    .workerThreads(config.getWorkerThreads())
                     .webConfig(config.getWeb())
-                    .serverName(config.getServer())
-                    .build();
-            Server server = ServerFactory.create(options);
+                    .serverConfig(config.getServerConfig());
+            if (provider != null) {
+                options.serverName(provider);
+            }
+            Server server = ServerFactory.create(options.build());
             server.startAsync();
             return new TenonHttpServer(context, server, applied);
         } catch (RuntimeException e) {

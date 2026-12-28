@@ -20,7 +20,7 @@ Tenon 是一个基于 **Guice 7**、**Undertow** 与 **Tomcat** 的轻量级 Jav
 | 编译基线 | Java 17（`--release 17`），Maven 3.8+ |
 | 推荐运行时 | Java 25 |
 | 兼容运行时 | Java 17 / 21 / 25 |
-| HTTP 工作线程 | `app.worker-threads` 映射到 Undertow XNIO worker / Tomcat `maxThreads` |
+| HTTP 工作线程 | `server.undertow.worker-threads` / `server.tomcat.max-threads` |
 | 核心依赖 | Guice 7.0.0、Undertow 2.3.3.Final、Tomcat 11.0.30、Jackson 2.17.2、Jakarta RESTful Web Services 4.0 |
 
 ## 一次请求的生命周期

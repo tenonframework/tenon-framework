@@ -50,7 +50,7 @@ int actualPort = server.boundPort();
 server.stop();
 ```
 
-`ServerFactory` 根据 `app.server` 或 classpath 上唯一的 provider 依赖选择实现，详见[可插拔服务端 SPI](/zh/guide/web/server)。
+`ServerFactory` 使用 classpath 上唯一的 provider 依赖，多个 provider 同时存在时默认使用 Undertow，详见[可插拔服务端 SPI](/zh/guide/web/server)。
 
 ## 生命周期回调验证
 

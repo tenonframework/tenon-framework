@@ -7,8 +7,11 @@ import org.apache.catalina.Wrapper;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.coyote.AbstractProtocol;
 import org.apache.coyote.ProtocolHandler;
+import org.tenonframework.core.log.Log;
+import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.server.AbstractServer;
 import org.tenonframework.server.ServerOptions;
+import org.tenonframework.server.config.TomcatConfig;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,6 +25,8 @@ import java.nio.file.Files;
  * @author Tang
  */
 public final class TomcatServer extends AbstractServer {
+
+    private static final Log LOG = LogFactory.getLog(TomcatServer.class);
 
     private volatile Tomcat tomcat;
     private volatile Connector connector;
@@ -62,11 +67,25 @@ public final class TomcatServer extends AbstractServer {
         Connector current = instance.getConnector();
         ProtocolHandler protocolHandler = current.getProtocolHandler();
         if (protocolHandler instanceof AbstractProtocol<?> protocol) {
-            protocol.setMaxThreads(Math.max(4, workerThreads));
-            protocol.setMinSpareThreads(Math.min(4, Math.max(2, workerThreads)));
-            protocol.setConnectionTimeout(20000);
-            protocol.setKeepAliveTimeout(30000);
-            protocol.setProcessorCache(500);
+            TomcatConfig config = serverConfig.getTomcat();
+            int maxThreads = config.getMaxThreads() > 0
+                    ? config.getMaxThreads() : TomcatConfig.defaultMaxThreads();
+            int minSpareThreads = config.getMinSpareThreads() > 0
+                    ? config.getMinSpareThreads() : Math.min(4, Math.max(2, maxThreads));
+            int connectionTimeout = config.getConnectionTimeout() > 0
+                    ? config.getConnectionTimeout() : TomcatConfig.DEFAULT_CONNECTION_TIMEOUT;
+            int keepAliveTimeout = config.getKeepAliveTimeout() > 0
+                    ? config.getKeepAliveTimeout() : TomcatConfig.DEFAULT_KEEP_ALIVE_TIMEOUT;
+            int processorCache = config.getProcessorCache() > 0
+                    ? config.getProcessorCache() : TomcatConfig.DEFAULT_PROCESSOR_CACHE;
+            protocol.setMaxThreads(maxThreads);
+            protocol.setMinSpareThreads(minSpareThreads);
+            protocol.setConnectionTimeout(connectionTimeout);
+            protocol.setKeepAliveTimeout(keepAliveTimeout);
+            protocol.setProcessorCache(processorCache);
+            LOG.info("Tomcat settings: maxThreads=" + maxThreads + ", minSpareThreads="
+                    + minSpareThreads + ", connectionTimeout=" + connectionTimeout
+                    + ", keepAliveTimeout=" + keepAliveTimeout + ", processorCache=" + processorCache);
         }
         Context context = instance.addContext("", baseDir);
         int maxRequestSize = (int) Math.min(multipartConfig.getMaxRequestSize(), Integer.MAX_VALUE);

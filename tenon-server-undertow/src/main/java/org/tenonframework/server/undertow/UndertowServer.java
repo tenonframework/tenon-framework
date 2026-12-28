@@ -4,8 +4,11 @@ import io.undertow.Undertow;
 import io.undertow.UndertowOptions;
 import io.undertow.server.handlers.BlockingHandler;
 import io.undertow.server.handlers.GracefulShutdownHandler;
+import org.tenonframework.core.log.Log;
+import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.server.AbstractServer;
 import org.tenonframework.server.ServerOptions;
+import org.tenonframework.server.config.UndertowConfig;
 
 import java.net.InetSocketAddress;
 
@@ -20,6 +23,7 @@ import java.net.InetSocketAddress;
  */
 public final class UndertowServer extends AbstractServer {
 
+    private static final Log LOG = LogFactory.getLog(UndertowServer.class);
     private static final long SHUTDOWN_TIMEOUT_MILLIS = 5000L;
 
     private volatile Undertow undertow;
@@ -52,7 +56,15 @@ public final class UndertowServer extends AbstractServer {
 
     @Override
     protected void doStart() {
-        int ioThreads = Math.max(2, Runtime.getRuntime().availableProcessors());
+        UndertowConfig config = serverConfig.getUndertow();
+        int ioThreads = config.getIoThreads() > 0
+                ? config.getIoThreads() : Math.max(2, Runtime.getRuntime().availableProcessors());
+        int workers = config.getWorkerThreads() > 0
+                ? config.getWorkerThreads() : UndertowConfig.defaultWorkerThreads();
+        int bufferSize = config.getBufferSize() > 0
+                ? config.getBufferSize() : UndertowConfig.DEFAULT_BUFFER_SIZE;
+        LOG.info("Undertow settings: ioThreads=" + ioThreads + ", workerThreads=" + workers
+                + ", bufferSize=" + bufferSize);
         int maxRequestSize = (int) Math.min(multipartConfig.getMaxRequestSize(), Integer.MAX_VALUE);
         GracefulShutdownHandler shutdownHandler = new GracefulShutdownHandler(
                 new BlockingHandler(exchange ->
@@ -62,8 +74,8 @@ public final class UndertowServer extends AbstractServer {
         undertow = Undertow.builder()
                 .addHttpListener(options.port(), "0.0.0.0")
                 .setIoThreads(ioThreads)
-                .setWorkerThreads(Math.max(4, workerThreads))
-                .setBufferSize(16 * 1024)
+                .setWorkerThreads(workers)
+                .setBufferSize(bufferSize)
                 .setServerOption(UndertowOptions.MAX_ENTITY_SIZE, (long) maxRequestSize)
                 .setServerOption(UndertowOptions.SHUTDOWN_TIMEOUT, (int) SHUTDOWN_TIMEOUT_MILLIS)
                 .setHandler(shutdownHandler)

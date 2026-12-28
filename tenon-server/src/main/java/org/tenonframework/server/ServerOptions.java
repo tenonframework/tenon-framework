@@ -1,6 +1,7 @@
 package org.tenonframework.server;
 
 import org.tenonframework.context.ConfigurableAppContext;
+import org.tenonframework.server.config.ServerConfig;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
 import org.tenonframework.web.config.WebConfig;
@@ -14,23 +15,24 @@ public final class ServerOptions {
 
     private final int port;
     private final ConfigurableAppContext appContext;
-    private final int workerThreads;
     private final MultipartConfig multipartConfig;
     private final SerializationConfig serializationConfig;
+    private final ServerConfig serverConfig;
     private final String serverName;
 
     private ServerOptions(Builder builder) {
         this.port = builder.port;
         this.appContext = builder.appContext;
-        this.workerThreads = Math.max(1, builder.workerThreads);
         this.multipartConfig = builder.multipartConfig == null
                 ? new MultipartConfig() : builder.multipartConfig;
         this.serializationConfig = builder.serializationConfig == null
                 ? new SerializationConfig() : builder.serializationConfig;
+        this.serverConfig = builder.serverConfig == null
+                ? new ServerConfig() : builder.serverConfig;
         this.serverName = builder.serverName;
     }
 
-    /** @return a new builder with default thread and port settings */
+    /** @return a new builder with default port and configuration */
     public static Builder builder() {
         return new Builder();
     }
@@ -45,11 +47,6 @@ public final class ServerOptions {
         return appContext;
     }
 
-    /** @return the maximum number of container worker threads */
-    public int workerThreads() {
-        return workerThreads;
-    }
-
     /** @return the multipart configuration */
     public MultipartConfig multipartConfig() {
         return multipartConfig;
@@ -60,7 +57,12 @@ public final class ServerOptions {
         return serializationConfig;
     }
 
-    /** @return the optional explicit provider name, or {@code null} for automatic discovery */
+    /** @return the container-specific server configuration */
+    public ServerConfig serverConfig() {
+        return serverConfig;
+    }
+
+    /** @return the optional explicit provider name for programmatic selection, or {@code null} */
     public String serverName() {
         return serverName;
     }
@@ -70,9 +72,9 @@ public final class ServerOptions {
 
         private int port = 8080;
         private ConfigurableAppContext appContext;
-        private int workerThreads = Math.max(2, Runtime.getRuntime().availableProcessors() * 2);
         private MultipartConfig multipartConfig;
         private SerializationConfig serializationConfig;
+        private ServerConfig serverConfig;
         private String serverName;
 
         private Builder() {
@@ -87,12 +89,6 @@ public final class ServerOptions {
         /** @param appContext the application context; @return this builder */
         public Builder appContext(ConfigurableAppContext appContext) {
             this.appContext = appContext;
-            return this;
-        }
-
-        /** @param workerThreads the container worker thread count; @return this builder */
-        public Builder workerThreads(int workerThreads) {
-            this.workerThreads = workerThreads;
             return this;
         }
 
@@ -117,7 +113,13 @@ public final class ServerOptions {
             return this;
         }
 
-        /** @param serverName optional explicit provider name; @return this builder */
+        /** @param serverConfig the container-specific server configuration; @return this builder */
+        public Builder serverConfig(ServerConfig serverConfig) {
+            this.serverConfig = serverConfig;
+            return this;
+        }
+
+        /** @param serverName optional explicit provider name for programmatic selection; @return this builder */
         public Builder serverName(String serverName) {
             this.serverName = serverName;
             return this;

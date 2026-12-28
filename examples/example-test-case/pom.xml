@@ -61,7 +61,7 @@
             <groupId>org.tenonframework</groupId>
             <artifactId>tenon-web-security-shiro</artifactId>
         </dependency>
-        <!-- Both server providers are on the test classpath to verify app.server switching. -->
+        <!-- Both server providers are on the test classpath to verify provider selection. -->
         <dependency>
             <groupId>org.tenonframework</groupId>
             <artifactId>tenon-server-undertow</artifactId>

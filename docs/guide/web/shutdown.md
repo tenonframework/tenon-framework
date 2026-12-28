@@ -50,7 +50,7 @@ int actualPort = server.boundPort();
 server.stop();
 ```
 
-`ServerFactory` picks the provider from `app.server` or the single provider dependency on the classpath — see [Pluggable server SPI](/guide/web/server).
+`ServerFactory` uses the single provider dependency on the classpath, or defaults to Undertow when multiple providers are present — see [Pluggable server SPI](/guide/web/server).
 
 ## Verifying lifecycle callbacks
 

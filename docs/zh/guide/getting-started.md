@@ -156,7 +156,7 @@ java -Dapp.port=9090 -jar app.jar
 | `MissingImplementation` / Guice 报错 | fat jar 未合并 `META-INF/services`，确认使用 Maven Shade 打出的 `*-all.jar` |
 | 端口被占用 | `app.port` 被环境变量隐式覆盖，检查 `APP_PORT` |
 | `@Inject` 字段为 null | 该类不是 Guice 管理的 Bean（缺 `@Component` / `@Controller` / `@Bean`） |
-| 慢请求导致吞吐下降 | 控制器占用容器工作线程；可调大 `app.worker-threads` 或将阻塞调用改为异步客户端 |
+| 慢请求导致吞吐下降 | 控制器占用容器工作线程；可调大 `server.undertow.worker-threads` / `server.tomcat.max-threads` 或将阻塞调用改为异步客户端 |
 
 ## 下一步
 

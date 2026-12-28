@@ -8,7 +8,7 @@ All previous results under `bench/results/` were removed; this report contains a
 | --- | --- |
 | Machine | macOS darwin/arm64, 11 cores, 36 GB RAM |
 | JVM | Java 25.0.4 LTS, `-Xms1g -Xmx1g`, G1 GC (same JVM for both stacks) |
-| Tenon artifact | `examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar` (12 MB), `tenon-server-undertow`, `app.worker-threads: 22`, WARN logging |
+| Tenon artifact | `examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar` (12 MB), `tenon-server-undertow`, 22 worker threads, WARN logging |
 | SB4 artifact | `bench/springboot4/target/springboot4-bench.jar` (19 MB), Spring Boot 4.2.1 / Tomcat 11 / Jackson 3.1.9, Tomcat `maxThreads=22`, WARN logging |
 | Endpoint | `GET /users/1` (path param + `Context` injection + 3 interceptors + User JSON) |
 | Load generator | `bench/loadtest.go`, Go HTTP/1.1 keep-alive pool, 2 s warmup + 6 s measurement per concurrency point |

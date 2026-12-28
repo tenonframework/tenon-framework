@@ -23,14 +23,41 @@ Depend on **one** provider module and no explicit configuration is needed — `S
 
 Replace that artifact with `tenon-server-tomcat` to switch containers. No controller, filter, interceptor or configuration change is required.
 
-When both provider jars coexist on the same classpath (for example in tests or while migrating), select one explicitly with `app.server`:
+When both provider jars coexist on the same classpath (for example in tests or while migrating), `undertow` is used by default. To select a different provider programmatically in embedded or test code, pass `ServerOptions.builder().serverName("tomcat")` to `ServerFactory.create(...)` (or `TenonHttpServer.startWithProvider(...)` in tests). There is no `app.server` configuration key.
+
+## Provider configuration
+
+Container-specific tuning lives under the top-level `server` node. Only the section for the active provider is applied; both kebab-case and camelCase keys are accepted.
 
 ```yaml
-app:
-  server: undertow   # undertow | tomcat
+server:
+  undertow:
+    io-threads: 11         # XNIO IO threads; default max(2, CPU cores)
+    worker-threads: 200    # XNIO workers; default max(4, CPU cores * 2)
+    buffer-size: 16KB      # buffer size in bytes or size expression; default 16KB
+  tomcat:
+    max-threads: 200       # default max(4, CPU cores * 2)
+    min-spare-threads: 4   # default min(4, max(2, maxThreads))
+    connection-timeout: 20000
+    keep-alive-timeout: 30000
+    processor-cache: 500
 ```
 
-`app.server` can also be supplied externally (`--app.server=tomcat`, `-Dapp.server=tomcat`, `APP_SERVER=tomcat`) and takes precedence over automatic single-provider discovery. If multiple providers are present and `app.server` is unset, startup fails with a diagnostic listing the discovered providers.
+| `server.undertow` | Default | Description |
+| --- | --- | --- |
+| `io-threads` | `max(2, CPU cores)` | XNIO IO thread count |
+| `worker-threads` | `max(4, CPU cores * 2)` | XNIO worker thread count (request execution) |
+| `buffer-size` | `16KB` | Buffer size; accepts bytes or `B`/`KB`/`MB` suffixes |
+
+| `server.tomcat` | Default | Description |
+| --- | --- | --- |
+| `max-threads` | `max(4, CPU cores * 2)` | Connector maximum worker threads |
+| `min-spare-threads` | `min(4, max(2, maxThreads))` | Connector minimum spare threads |
+| `connection-timeout` | `20000` | Connection timeout in milliseconds |
+| `keep-alive-timeout` | `30000` | Keep-alive timeout in milliseconds |
+| `processor-cache` | `500` | Cached request processor count |
+
+Any omitted key falls back to the container default above. Declared scalar leaves can be overridden externally using their dotted path (e.g. `-Dserver.undertow.io-threads=8`, `SERVER_TOMCAT_MAX_THREADS=100`).
 
 ## Shared behavior
 

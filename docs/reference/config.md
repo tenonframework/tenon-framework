@@ -9,8 +9,28 @@ Configuration lives in `config.yml` at the classpath root (or an external file p
 | `app.name` | string | `tenon-app` | App name, usable in log path placeholders |
 | `app.port` | int | `8080` | HTTP listening port |
 | `app.env` | string | `dev` | Environment identifier for conditional annotations |
-| `app.server` | string | auto | Server provider: `undertow` or `tomcat`. When unset, the single provider on the classpath is selected automatically; required when multiple providers are present (see [Pluggable server SPI](/guide/web/server)) |
-| `app.worker-threads` | int | `max(2, CPU×2)` | Container worker thread count (Undertow XNIO workers / Tomcat `maxThreads`) |
+
+## server.undertow
+
+Applied only when the `undertow` provider is active. See [Pluggable server SPI](/guide/web/server).
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `server.undertow.io-threads` | int | `max(2, CPU cores)` | XNIO IO thread count |
+| `server.undertow.worker-threads` | int | `max(4, CPU×2)` | XNIO worker thread count |
+| `server.undertow.buffer-size` | int / size | `16KB` | Buffer size in bytes or with `B`/`KB`/`MB` suffix |
+
+## server.tomcat
+
+Applied only when the `tomcat` provider is active.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `server.tomcat.max-threads` | int | `max(4, CPU×2)` | Connector maximum worker threads |
+| `server.tomcat.min-spare-threads` | int | `min(4, max(2, maxThreads))` | Connector minimum spare threads |
+| `server.tomcat.connection-timeout` | int | `20000` | Connection timeout in milliseconds |
+| `server.tomcat.keep-alive-timeout` | int | `30000` | Keep-alive timeout in milliseconds |
+| `server.tomcat.processor-cache` | int | `500` | Cached processor count |
 
 ## web.multipart
 
@@ -172,7 +192,8 @@ Uppercase the dotted path and replace dots and dashes with underscores:
 
 ```text
 app.port                     → APP_PORT
-app.worker-threads            → APP_WORKER_THREADS
+server.undertow.io-threads    → SERVER_UNDERTOW_IO_THREADS
+server.tomcat.max-threads     → SERVER_TOMCAT_MAX_THREADS
 web.multipart.max-file-size  → WEB_MULTIPART_MAX_FILE_SIZE
 ```
 

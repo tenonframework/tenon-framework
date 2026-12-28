@@ -2,7 +2,7 @@ package com.example.server;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.tenonframework.core.tool.PlaceholderResolver;
+import org.tenonframework.server.ServerOptions;
 import org.tenonframework.test.http.TenonHttpServer;
 
 import java.net.URI;
@@ -11,14 +11,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Verifies that all three pluggable server providers serve the exact same MVC behavior,
- * selected solely through the {@code app.server} configuration key.
+ * Verifies that both pluggable server providers serve the exact same MVC behavior when
+ * selected programmatically through {@link ServerOptions#serverName()}.
  *
  * @author Tang
  */
@@ -29,11 +28,11 @@ class ServerProviderSwitchTest {
     @ParameterizedTest
     @ValueSource(strings = {"undertow", "tomcat"})
     void sameMvcContractAcrossProviders(String provider) throws Exception {
-        PlaceholderResolver.setOverrideProperties(Map.of("app.server", provider));
         TenonHttpServer server = null;
         try {
-            server = TenonHttpServer.start(ServerProviderSwitchTest.class, "com.example.mvc");
-            assertEquals(provider, server.server().name(), "selected provider must match app.server");
+            server = TenonHttpServer.startWithProvider(
+                    ServerProviderSwitchTest.class, provider, "com.example.mvc");
+            assertEquals(provider, server.server().name(), "selected provider must match request");
             HttpClient client = HttpClient.newBuilder()
                     .connectTimeout(Duration.ofSeconds(5))
                     .build();
@@ -109,7 +108,6 @@ class ServerProviderSwitchTest {
             if (server != null) {
                 server.close();
             }
-            PlaceholderResolver.clearOverrideProperties();
         }
     }
 }

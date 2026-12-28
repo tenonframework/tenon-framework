@@ -10,16 +10,20 @@ import java.util.stream.Collectors;
  *
  * <p>Selection rules:</p>
  * <ol>
- *   <li>When {@code app.server} (or {@link ServerOptions#serverName()}) is set, that provider
- *       name is selected explicitly.</li>
+ *   <li>When {@link ServerOptions#serverName()} is set programmatically, that provider name is
+ *       selected explicitly.</li>
  *   <li>Otherwise, when exactly one provider jar is present on the classpath, it is selected
  *       automatically — adding a different provider dependency is all that is needed to switch.</li>
- *   <li>Otherwise startup fails with a diagnostic listing the available providers.</li>
+ *   <li>Otherwise, {@code undertow} is selected by default when present among the discovered
+ *       providers.</li>
  * </ol>
  *
  * @author Tang
  */
 public final class ServerFactory {
+
+    /** Provider name used as the default when multiple providers are on the classpath. */
+    public static final String DEFAULT_PROVIDER = "undertow";
 
     private ServerFactory() {
     }
@@ -38,18 +42,19 @@ public final class ServerFactory {
         String requested = options == null ? null : options.serverName();
         if (requested != null && !requested.trim().isEmpty()) {
             String name = requested.trim();
-            return providers.stream()
-                    .filter(provider -> provider.name().equalsIgnoreCase(name))
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalStateException("Unknown Tenon server '" + name
-                            + "'. Available providers: " + names(providers)))
-                    .create(options);
+            return findProvider(providers, name).create(options);
         }
         if (providers.size() == 1) {
             return providers.get(0).create(options);
         }
-        throw new IllegalStateException("Multiple Tenon server providers found: " + names(providers)
-                + ". Keep only one provider dependency or set app.server explicitly");
+        return providers.stream()
+                .filter(provider -> DEFAULT_PROVIDER.equalsIgnoreCase(provider.name()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Multiple Tenon server providers found: "
+                        + names(providers) + ", and no default '" + DEFAULT_PROVIDER
+                        + "' provider available. Keep only one provider dependency or select "
+                        + "one explicitly via ServerOptions.serverName()"))
+                .create(options);
     }
 
     /**
@@ -62,6 +67,14 @@ public final class ServerFactory {
             providers.add(provider);
         }
         return providers;
+    }
+
+    private static ServerProvider findProvider(List<ServerProvider> providers, String name) {
+        return providers.stream()
+                .filter(provider -> provider.name().equalsIgnoreCase(name))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Unknown Tenon server '" + name
+                        + "'. Available providers: " + names(providers)));
     }
 
     private static String names(List<ServerProvider> providers) {

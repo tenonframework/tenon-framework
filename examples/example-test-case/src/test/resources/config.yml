@@ -2,10 +2,20 @@
 # with @TenonTest(properties = ...).
 app:
   name: example-mvc
-  server: undertow
   port: 8080
   env: dev
-  worker-threads: 200
+
+server:
+  undertow:
+    io-threads: 8
+    worker-threads: 200
+    buffer-size: 16KB
+  tomcat:
+    max-threads: 200
+    min-spare-threads: 4
+    connection-timeout: 20000
+    keep-alive-timeout: 30000
+    processor-cache: 500
 
 web:
   multipart:

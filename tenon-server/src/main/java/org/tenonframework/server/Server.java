@@ -3,10 +3,10 @@ package org.tenonframework.server;
 /**
  * Contract of an embedded Tenon HTTP server, independent of the underlying container.
  *
- * <p>Applications obtain an instance through {@link ServerFactory} by adding exactly one
- * server provider dependency ({@code tenon-server-undertow} or
- * {@code tenon-server-tomcat}), or by setting
- * {@code app.server} when several providers are present.</p>
+ * <p>Applications obtain an instance through {@link ServerFactory}. Adding a single provider
+ * dependency ({@code tenon-server-undertow} or {@code tenon-server-tomcat}) selects that
+ * container automatically; when multiple providers are present, {@code undertow} is the
+ * default.</p>
  *
  * @author Tang
  */

@@ -23,14 +23,41 @@ Tenon 将容器无关的 MVC 核心与 HTTP 传输层分离。`tenon-web` 负责
 
 把该依赖替换为 `tenon-server-tomcat` 即完成切换，控制器、过滤器、拦截器和业务配置均无需改动。
 
-当 classpath 上同时存在两个 provider（例如测试或迁移阶段），可通过 `app.server` 显式指定：
+当 classpath 上同时存在两个 provider（例如测试或迁移阶段），默认使用 `undertow`。若需在嵌入式或测试代码中指定其他 provider，可通过 `ServerOptions.builder().serverName("tomcat")` 传给 `ServerFactory.create(...)`（测试也可用 `TenonHttpServer.startWithProvider(...)`）。不再提供 `app.server` 配置项。
+
+## Provider 专属配置
+
+容器调优参数位于顶层的 `server` 节点，仅当前启用的 provider 节会生效；键名同时支持 kebab-case 与 camelCase。
 
 ```yaml
-app:
-  server: undertow   # undertow | tomcat
+server:
+  undertow:
+    io-threads: 11         # XNIO IO 线程；默认 max(2, CPU 核数)
+    worker-threads: 200    # XNIO worker 线程；默认 max(4, CPU 核数 * 2)
+    buffer-size: 16KB      # 缓冲区大小，支持字节数或 B/KB/MB；默认 16KB
+  tomcat:
+    max-threads: 200       # 默认 max(4, CPU 核数 * 2)
+    min-spare-threads: 4   # 默认 min(4, max(2, maxThreads))
+    connection-timeout: 20000
+    keep-alive-timeout: 30000
+    processor-cache: 500
 ```
 
-`app.server` 也支持外部传参（`--app.server=tomcat`、`-Dapp.server=tomcat`、`APP_SERVER=tomcat`），优先级高于「单 provider 自动发现」。若存在多个 provider 且未设置 `app.server`，启动会失败并列出已发现的 provider。
+| `server.undertow` | 默认值 | 说明 |
+| --- | --- | --- |
+| `io-threads` | `max(2, CPU 核数)` | XNIO IO 线程数 |
+| `worker-threads` | `max(4, CPU 核数 * 2)` | XNIO worker 线程数（执行请求） |
+| `buffer-size` | `16KB` | 缓冲区大小，支持字节数或 `B`/`KB`/`MB` 后缀 |
+
+| `server.tomcat` | 默认值 | 说明 |
+| --- | --- | --- |
+| `max-threads` | `max(4, CPU 核数 * 2)` | Connector 最大工作线程数 |
+| `min-spare-threads` | `min(4, max(2, maxThreads))` | Connector 最小空闲线程数 |
+| `connection-timeout` | `20000` | 连接超时（毫秒） |
+| `keep-alive-timeout` | `30000` | Keep-alive 超时（毫秒） |
+| `processor-cache` | `500` | 请求处理器缓存数量 |
+
+未配置的参数回退到上述容器默认值。配置文件中已声明的标量键支持通过点分路径外部覆盖，例如 `-Dserver.undertow.io-threads=8`、`SERVER_TOMCAT_MAX_THREADS=100`。
 
 ## 一致的行为
 

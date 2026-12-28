@@ -9,8 +9,28 @@
 | `app.name` | string | `tenon-app` | 应用名，可用于日志路径占位符 |
 | `app.port` | int | `8080` | HTTP 监听端口 |
 | `app.env` | string | `dev` | 环境标识，供条件注解使用 |
-| `app.server` | string | 自动 | 服务端 provider：`undertow` 或 `tomcat`。未设置时自动选择 classpath 上唯一的 provider；存在多个 provider 时必须显式指定（见[可插拔服务端 SPI](/zh/guide/web/server)） |
-| `app.worker-threads` | int | `max(2, CPU×2)` | 容器工作线程数（Undertow XNIO worker / Tomcat `maxThreads`） |
+
+## server.undertow
+
+仅在启用 `undertow` provider 时生效。详见[可插拔服务端 SPI](/zh/guide/web/server)。
+
+| 键 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `server.undertow.io-threads` | int | `max(2, CPU 核数)` | XNIO IO 线程数 |
+| `server.undertow.worker-threads` | int | `max(4, CPU×2)` | XNIO worker 线程数 |
+| `server.undertow.buffer-size` | int / 大小 | `16KB` | 缓冲区大小（字节数或 `B`/`KB`/`MB` 后缀） |
+
+## server.tomcat
+
+仅在启用 `tomcat` provider 时生效。
+
+| 键 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `server.tomcat.max-threads` | int | `max(4, CPU×2)` | Connector 最大工作线程数 |
+| `server.tomcat.min-spare-threads` | int | `min(4, max(2, maxThreads))` | Connector 最小空闲线程数 |
+| `server.tomcat.connection-timeout` | int | `20000` | 连接超时（毫秒） |
+| `server.tomcat.keep-alive-timeout` | int | `30000` | Keep-alive 超时（毫秒） |
+| `server.tomcat.processor-cache` | int | `500` | 请求处理器缓存数量 |
 
 ## web.multipart
 
@@ -172,7 +192,8 @@
 
 ```text
 app.port                     → APP_PORT
-app.worker-threads            → APP_WORKER_THREADS
+server.undertow.io-threads    → SERVER_UNDERTOW_IO_THREADS
+server.tomcat.max-threads     → SERVER_TOMCAT_MAX_THREADS
 web.multipart.max-file-size  → WEB_MULTIPART_MAX_FILE_SIZE
 ```
 

@@ -11,7 +11,7 @@ package org.tenonframework.server;
  */
 public interface ServerProvider {
 
-    /** @return the short identifier used by {@code app.server}, for example {@code undertow} */
+    /** @return the short provider identifier, for example {@code undertow} or {@code tomcat} */
     String name();
 
     /**

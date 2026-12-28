@@ -20,8 +20,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TenonTest(basePackages = "com.example.mvc.service", properties = {
         "app.name=test-app",
         "app.port=19090",
-        "app.worker-threads=16",
-        "app.server=tomcat",
+        "server.undertow.io-threads=4",
+        "server.undertow.worker-threads=12",
+        "server.undertow.buffer-size=24KB",
+        "server.tomcat.max-threads=18",
+        "server.tomcat.min-spare-threads=3",
+        "server.tomcat.connection-timeout=12000",
+        "server.tomcat.keep-alive-timeout=22000",
+        "server.tomcat.processor-cache=128",
         "web.multipart.max-file-size=2MB"
 })
 @ExtendWith(TenonExtension.class)
@@ -34,9 +40,15 @@ class ConfigOverrideTest {
     void injectedConfigUsesOverrides() {
         assertEquals("test-app", config.getName());
         assertEquals(19090, config.getPort());
-        assertEquals(16, config.getWorkerThreads());
         assertEquals(2L * 1024 * 1024, config.getWeb().getMultipart().getMaxFileSize());
-        assertEquals("tomcat", config.getServer());
+        assertEquals(4, config.getServerConfig().getUndertow().getIoThreads());
+        assertEquals(12, config.getServerConfig().getUndertow().getWorkerThreads());
+        assertEquals(24 * 1024, config.getServerConfig().getUndertow().getBufferSize());
+        assertEquals(18, config.getServerConfig().getTomcat().getMaxThreads());
+        assertEquals(3, config.getServerConfig().getTomcat().getMinSpareThreads());
+        assertEquals(12000, config.getServerConfig().getTomcat().getConnectionTimeout());
+        assertEquals(22000, config.getServerConfig().getTomcat().getKeepAliveTimeout());
+        assertEquals(128, config.getServerConfig().getTomcat().getProcessorCache());
     }
 
     @Test

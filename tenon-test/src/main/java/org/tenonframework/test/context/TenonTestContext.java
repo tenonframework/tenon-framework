@@ -101,7 +101,6 @@ public final class TenonTestContext {
         environment.setProperty("app.name", config.getName());
         environment.setProperty("app.port", String.valueOf(config.getPort()));
         environment.setProperty("app.env", config.getEnv());
-        environment.setProperty("app.worker-threads", String.valueOf(config.getWorkerThreads()));
         DefaultAppContext context = new DefaultAppContext(
                 new GuiceBeanFactory(injector), environment,
                 new ApplicationEventMulticaster(), null);

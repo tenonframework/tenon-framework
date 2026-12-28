@@ -50,8 +50,18 @@ app:
   name: example-mvc
   port: 8080
   env: dev
-  server: undertow           # undertow | tomcat (see Pluggable server SPI)
-  worker-threads: 200
+
+server:
+  undertow:
+    io-threads: 11
+    worker-threads: 200
+    buffer-size: 16KB
+  tomcat:
+    max-threads: 200
+    min-spare-threads: 4
+    connection-timeout: 20000
+    keep-alive-timeout: 30000
+    processor-cache: 500
 
 web:
   multipart:
@@ -156,7 +166,8 @@ See [Configuration keys](/reference/config) and the corresponding feature chapte
 
 | Node | Consumer | Purpose |
 | --- | --- | --- |
-| `app` | `ConfigLoader` → `AppConfig` | App name, server provider, port, environment, container worker thread count |
+| `app` | `ConfigLoader` → `AppConfig` | App name, port, environment |
+| `server.undertow` / `server.tomcat` | `ConfigLoader` → `ServerConfig` | Container-specific thread, buffer and timeout settings |
 | `web.multipart` | `MultipartConfig` | Upload switch, size limits, disk threshold and directory |
 | `web.serialization` | `SerializationConfig` | Jackson serialization behavior |
 | `web.cors` | `tenon-web-cors` | Cross-origin whitelist and paths |

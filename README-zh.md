@@ -32,7 +32,7 @@ Tenon 是基于 **Guice 7**、**Undertow / Tomcat** 与 **Jakarta RESTful Web Se
 | 项目 | 要求 |
 | --- | --- |
 | JDK | 17+ 编译；推荐 Java 25 运行（17 / 21 亦支持） |
-| HTTP 工作线程 | `app.worker-threads`（Undertow XNIO worker / Tomcat `maxThreads`） |
+| HTTP 工作线程 | `server.undertow.worker-threads` / `server.tomcat.max-threads` |
 | Maven | 3.8+ |
 | 端口 | `config.yml` 中的 `app.port`（示例为 8080） |
 

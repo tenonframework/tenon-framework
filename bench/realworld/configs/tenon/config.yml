@@ -1,7 +1,10 @@
 app:
   name: realworld-tenon
   port: 19080
-  worker-threads: 22
+
+server:
+  undertow:
+    worker-threads: 22
 
 datasource:
   db1:

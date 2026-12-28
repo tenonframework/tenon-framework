@@ -9,6 +9,9 @@ import org.tenonframework.log.config.ConsoleAppenderConfig;
 import org.tenonframework.log.config.FileAppenderConfig;
 import org.tenonframework.log.config.LoggerConfig;
 import org.tenonframework.log.config.LoggingConfig;
+import org.tenonframework.server.config.ServerConfig;
+import org.tenonframework.server.config.TomcatConfig;
+import org.tenonframework.server.config.UndertowConfig;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
 import java.util.Collections;
@@ -27,10 +30,19 @@ import java.util.Map;
  * <pre>
  * app:
  *   name: demo
- *   server: undertow         # undertow | tomcat; omit when only one provider is on the classpath
  *   port: 8080
  *   env: dev
- *   worker-threads: 200
+ * server:
+ *   undertow:
+ *     io-threads: 11
+ *     worker-threads: 200
+ *     buffer-size: 16KB
+ *   tomcat:
+ *     max-threads: 200
+ *     min-spare-threads: 4
+ *     connection-timeout: 20000
+ *     keep-alive-timeout: 30000
+ *     processor-cache: 500
  * web:
  *   multipart:
  *     enabled: true
@@ -75,12 +87,29 @@ public final class ConfigLoader {
 
     private static final Log LOG = LogFactory.getLog(ConfigLoader.class);
     private static final String KEY_APP = "app";
+    private static final String KEY_SERVER_SECTION = "server";
+    private static final String KEY_UNDERTOW = "undertow";
+    private static final String KEY_TOMCAT = "tomcat";
+    private static final String KEY_IO_THREADS = "io-threads";
+    private static final String KEY_IO_THREADS_ALIAS = "ioThreads";
+    private static final String KEY_BUFFER_SIZE = "buffer-size";
+    private static final String KEY_BUFFER_SIZE_ALIAS = "bufferSize";
+    private static final String KEY_MAX_THREADS = "max-threads";
+    private static final String KEY_MAX_THREADS_ALIAS = "maxThreads";
+    private static final String KEY_MIN_SPARE_THREADS = "min-spare-threads";
+    private static final String KEY_MIN_SPARE_THREADS_ALIAS = "minSpareThreads";
+    private static final String KEY_CONNECTION_TIMEOUT = "connection-timeout";
+    private static final String KEY_CONNECTION_TIMEOUT_ALIAS = "connectionTimeout";
+    private static final String KEY_KEEP_ALIVE_TIMEOUT = "keep-alive-timeout";
+    private static final String KEY_KEEP_ALIVE_TIMEOUT_ALIAS = "keepAliveTimeout";
+    private static final String KEY_PROCESSOR_CACHE = "processor-cache";
+    private static final String KEY_PROCESSOR_CACHE_ALIAS = "processorCache";
     private static final String KEY_WEB = "web";
     private static final String KEY_NAME = "name";
-    private static final String KEY_SERVER = "server";
     private static final String KEY_PORT = "port";
     private static final String KEY_ENV = "env";
-    private static final String KEY_WORKER_THREADS = "worker-threads";
+    private static final String KEY_UNDERTOW_WORKER_THREADS = "worker-threads";
+    private static final String KEY_UNDERTOW_WORKER_THREADS_ALIAS = "workerThreads";
     private static final String KEY_MULTIPART = "multipart";
     private static final String KEY_SERIALIZATION = "serialization";
     private static final String KEY_DATE_FORMAT = "dateFormat";
@@ -182,16 +211,12 @@ public final class ConfigLoader {
         Object appValue = root.get(KEY_APP);
         Map<?, ?> section = appValue instanceof Map ? (Map<?, ?>) appValue : root;
         config.setName(readString(section, KEY_NAME));
-        config.setServer(readString(section, KEY_SERVER));
         config.setPort(readInt(section, KEY_PORT));
         config.setEnv(readString(section, KEY_ENV));
-        int workerThreads = readInt(section, KEY_WORKER_THREADS);
-        if (workerThreads > 0) {
-            config.setWorkerThreads(workerThreads);
-        }
         if (!sectionOf(section, KEY_MULTIPART).isEmpty()) {
             LOG.warn("Legacy 'app.multipart' section is ignored; use 'web.multipart' instead");
         }
+        applyServer(config.getServerConfig(), sectionOf(root, KEY_SERVER_SECTION));
         applyMultipart(config.getWeb().getMultipart(),
                 sectionOf(sectionOf(root, KEY_WEB), KEY_MULTIPART));
         applySerialization(config.getWeb().getSerialization(),
@@ -233,6 +258,40 @@ public final class ConfigLoader {
                 KEY_NULL_AS_WRITEABLE, KEY_NULL_AS_WRITEABLE_ALIAS));
         config.setEnumAsName(readBoolean(section, config.isEnumAsName(),
                 KEY_ENUM_AS_NAME, KEY_ENUM_AS_NAME_ALIAS));
+    }
+
+    /**
+     * Applies the {@code server.undertow} and {@code server.tomcat} sections of the parsed root map.
+     * @param config the target server configuration
+     * @param section the parsed server section
+     */
+    private static void applyServer(ServerConfig config, Map<?, ?> section) {
+        if (section.isEmpty()) {
+            return;
+        }
+        Map<?, ?> undertow = sectionOf(section, KEY_UNDERTOW);
+        if (!undertow.isEmpty()) {
+            UndertowConfig target = config.getUndertow();
+            target.setIoThreads(readInt(undertow, 0, KEY_IO_THREADS, KEY_IO_THREADS_ALIAS));
+            target.setWorkerThreads(readInt(undertow, 0,
+                    KEY_UNDERTOW_WORKER_THREADS, KEY_UNDERTOW_WORKER_THREADS_ALIAS));
+            long bufferSize = readSize(undertow, 0L, KEY_BUFFER_SIZE, KEY_BUFFER_SIZE_ALIAS);
+            target.setBufferSize(bufferSize > Integer.MAX_VALUE
+                    ? Integer.MAX_VALUE : (int) bufferSize);
+        }
+        Map<?, ?> tomcat = sectionOf(section, KEY_TOMCAT);
+        if (!tomcat.isEmpty()) {
+            TomcatConfig target = config.getTomcat();
+            target.setMaxThreads(readInt(tomcat, 0, KEY_MAX_THREADS, KEY_MAX_THREADS_ALIAS));
+            target.setMinSpareThreads(readInt(tomcat, 0, KEY_MIN_SPARE_THREADS,
+                    KEY_MIN_SPARE_THREADS_ALIAS));
+            target.setConnectionTimeout(readInt(tomcat, 0, KEY_CONNECTION_TIMEOUT,
+                    KEY_CONNECTION_TIMEOUT_ALIAS));
+            target.setKeepAliveTimeout(readInt(tomcat, 0, KEY_KEEP_ALIVE_TIMEOUT,
+                    KEY_KEEP_ALIVE_TIMEOUT_ALIAS));
+            target.setProcessorCache(readInt(tomcat, 0, KEY_PROCESSOR_CACHE,
+                    KEY_PROCESSOR_CACHE_ALIAS));
+        }
     }
 
     /**
@@ -389,19 +448,33 @@ public final class ConfigLoader {
      * @return the parsed size in bytes
      */
     private static long readSize(Map<?, ?> map, String key, long defaultValue) {
-        Object value = map.get(key);
-        if (value == null) {
-            return defaultValue;
-        }
-        try {
-            if (value instanceof Number) {
-                return ((Number) value).longValue();
+        return readSize(map, defaultValue, key);
+    }
+
+    /**
+     * Reads a byte size from a map, checking the given keys in order.
+     * @param map the source map
+     * @param defaultValue the value used when absent or invalid
+     * @param keys the candidate keys
+     * @return the parsed size in bytes
+     */
+    private static long readSize(Map<?, ?> map, long defaultValue, String... keys) {
+        for (String key : keys) {
+            Object value = map.get(key);
+            if (value == null) {
+                continue;
             }
-            return SizeUtils.parseSize(String.valueOf(value));
-        } catch (IllegalArgumentException e) {
-            LOG.warn("Invalid size for '" + key + "': " + value + ", using " + defaultValue);
-            return defaultValue;
+            try {
+                if (value instanceof Number) {
+                    return ((Number) value).longValue();
+                }
+                return SizeUtils.parseSize(String.valueOf(value));
+            } catch (IllegalArgumentException e) {
+                LOG.warn("Invalid size for '" + key + "': " + value + ", using " + defaultValue);
+                return defaultValue;
+            }
         }
+        return defaultValue;
     }
 
     /**

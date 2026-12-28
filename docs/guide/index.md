@@ -20,7 +20,7 @@ Tenon is a lightweight Java application framework built on **Guice 7**, **Undert
 | Compile baseline | Java 17 (`--release 17`), Maven 3.8+ |
 | Recommended runtime | Java 25 |
 | Compatible runtimes | Java 17 / 21 / 25 |
-| HTTP worker threads | `app.worker-threads` maps to Undertow XNIO workers / Tomcat `maxThreads` |
+| HTTP worker threads | `server.undertow.worker-threads` / `server.tomcat.max-threads` |
 | Core dependencies | Guice 7.0.0, Undertow 2.3.3.Final, Tomcat 11.0.30, Jackson 2.17.2, Jakarta RESTful Web Services 4.0 |
 
 ## Life of a request

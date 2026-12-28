@@ -2,7 +2,10 @@ app:
   name: example-mvc-bench
   port: 18080
   env: bench
-  worker-threads: 22
+
+server:
+  undertow:
+    worker-threads: 22
 logging:
   logger:
     "root":

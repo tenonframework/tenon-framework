@@ -1,5 +1,6 @@
 package org.tenonframework.app;
 
+import org.tenonframework.server.config.ServerConfig;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.WebConfig;
 
@@ -11,10 +12,9 @@ import org.tenonframework.web.config.WebConfig;
 public final class AppConfig {
 
     private String name = "tenon-app";
-    private String server;
     private int port = 8080;
     private String env = "dev";
-    private int workerThreads = Math.max(2, Runtime.getRuntime().availableProcessors() * 2);
+    private final ServerConfig serverConfig = new ServerConfig();
     private final WebConfig web = new WebConfig();
 
     /**
@@ -33,23 +33,6 @@ public final class AppConfig {
         if (name != null && !name.trim().isEmpty()) {
             this.name = name.trim();
         }
-    }
-
-    /**
-     * Returns the explicitly selected server provider name, or {@code null} for automatic
-     * single-provider discovery.
-     * @return the provider name, or {@code null}
-     */
-    public String getServer() {
-        return server;
-    }
-
-    /**
-     * Selects the HTTP server provider, for example {@code undertow} or {@code tomcat}.
-     * @param server the provider name
-     */
-    public void setServer(String server) {
-        this.server = server == null || server.trim().isEmpty() ? null : server.trim();
     }
 
     /**
@@ -89,21 +72,12 @@ public final class AppConfig {
     }
 
     /**
-     * Returns the maximum number of container worker threads.
-     * @return the worker thread count
+     * Returns the container-specific server configuration from {@code server.undertow} and
+     * {@code server.tomcat}.
+     * @return the server configuration, never {@code null}
      */
-    public int getWorkerThreads() {
-        return workerThreads;
-    }
-
-    /**
-     * Sets the maximum number of container worker threads.
-     * @param workerThreads the worker thread count
-     */
-    public void setWorkerThreads(int workerThreads) {
-        if (workerThreads > 0) {
-            this.workerThreads = workerThreads;
-        }
+    public ServerConfig getServerConfig() {
+        return serverConfig;
     }
 
     /**
@@ -130,7 +104,7 @@ public final class AppConfig {
      */
     @Override
     public String toString() {
-        return "AppConfig{name='" + name + "', server=" + server + ", port=" + port + ", env='" + env
-                + "', workerThreads=" + workerThreads + ", web=" + web + "}";
+        return "AppConfig{name='" + name + "', port=" + port + ", env='" + env
+                + "', serverConfig=" + serverConfig + ", web=" + web + "}";
     }
 }

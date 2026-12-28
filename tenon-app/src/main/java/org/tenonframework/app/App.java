@@ -99,9 +99,8 @@ public final class App {
             ServerOptions options = ServerOptions.builder()
                     .port(config.getPort())
                     .appContext(context)
-                    .workerThreads(config.getWorkerThreads())
                     .webConfig(config.getWeb())
-                    .serverName(config.getServer())
+                    .serverConfig(config.getServerConfig())
                     .build();
             ServerFactory.create(options).start();
         } catch (InterruptedException e) {
@@ -157,7 +156,6 @@ public final class App {
         environment.setProperty("app.name", config.getName());
         environment.setProperty("app.port", String.valueOf(config.getPort()));
         environment.setProperty("app.env", config.getEnv());
-        environment.setProperty("app.worker-threads", String.valueOf(config.getWorkerThreads()));
         return environment;
     }
 }

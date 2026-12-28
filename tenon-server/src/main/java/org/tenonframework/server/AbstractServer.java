@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.tenonframework.context.ConfigurableAppContext;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
+import org.tenonframework.server.config.ServerConfig;
 import org.tenonframework.web.adapt.ArgumentResolver;
 import org.tenonframework.web.adapt.CompiledRoute;
 import org.tenonframework.web.codec.JacksonObjectMapperFactory;
@@ -39,9 +40,9 @@ public abstract class AbstractServer implements Server {
     private static final Log LOG = LogFactory.getLog(AbstractServer.class);
 
     protected final ServerOptions options;
-    protected final int workerThreads;
     protected final MultipartConfig multipartConfig;
     protected final SerializationConfig serializationConfig;
+    protected final ServerConfig serverConfig;
     protected volatile RequestDispatcher dispatcher;
 
     private final AtomicBoolean stopped = new AtomicBoolean();
@@ -55,9 +56,9 @@ public abstract class AbstractServer implements Server {
      */
     protected AbstractServer(ServerOptions options) {
         this.options = options == null ? ServerOptions.builder().build() : options;
-        this.workerThreads = this.options.workerThreads();
         this.multipartConfig = this.options.multipartConfig();
         this.serializationConfig = this.options.serializationConfig();
+        this.serverConfig = this.options.serverConfig();
     }
 
     /**
@@ -119,7 +120,6 @@ public abstract class AbstractServer implements Server {
         }
         dispatcher = new RequestDispatcher(routes, compiled, mapper, resolver, interceptors,
                 requestFilters, multipartConfig);
-        LOG.info("Container worker threads: " + workerThreads);
         LOG.info("Multipart settings: " + multipartConfig);
         LOG.info("Server provider: " + name());
         try {

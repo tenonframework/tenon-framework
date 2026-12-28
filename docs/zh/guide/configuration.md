@@ -50,8 +50,18 @@ app:
   name: example-mvc
   port: 8080
   env: dev
-  server: undertow           # undertow | tomcat（见「可插拔服务端 SPI」）
-  worker-threads: 200
+
+server:
+  undertow:
+    io-threads: 11
+    worker-threads: 200
+    buffer-size: 16KB
+  tomcat:
+    max-threads: 200
+    min-spare-threads: 4
+    connection-timeout: 20000
+    keep-alive-timeout: 30000
+    processor-cache: 500
 
 web:
   multipart:
@@ -156,7 +166,8 @@ datasource:
 
 | 节点 | 消费方 | 说明 |
 | --- | --- | --- |
-| `app` | `ConfigLoader` → `AppConfig` | 应用名、服务端、端口、环境、容器工作线程数 |
+| `app` | `ConfigLoader` → `AppConfig` | 应用名、端口、环境 |
+| `server.undertow` / `server.tomcat` | `ConfigLoader` → `ServerConfig` | 容器专属线程、缓冲区与超时设置 |
 | `web.multipart` | `MultipartConfig` | 上传开关、大小限制、落盘阈值与目录 |
 | `web.serialization` | `SerializationConfig` | Jackson 序列化行为 |
 | `web.cors` | `tenon-web-cors` | 跨域白名单与路径 |
