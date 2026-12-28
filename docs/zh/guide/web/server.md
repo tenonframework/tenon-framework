@@ -6,7 +6,7 @@ Tenon 将容器无关的 MVC 核心与 HTTP 传输层分离。`tenon-web` 负责
 
 | 模块 | provider 名称 | 容器 | 说明 |
 | --- | --- | --- | --- |
-| `tenon-server-undertow` | `undertow` | Undertow 2.3（XNIO） | 示例默认；BlockingHandler + XNIO worker 线程 |
+| `tenon-server-undertow` | `undertow` | Undertow 2.4 core / 2.3 servlet（XNIO） | 示例默认；BlockingHandler + XNIO worker 线程 |
 | `tenon-server-tomcat` | `tomcat` | 内嵌 Tomcat 11（Jakarta Servlet） | 同步 Servlet 桥接到共享 dispatcher |
 
 ## 切换服务器

@@ -1,6 +1,6 @@
 # JSON 序列化
 
-框架使用 **Jackson 2.17.2**（含 `jackson-datatype-jsr310`），由 `JacksonObjectMapperFactory` 按 `web.serialization` 构建 `ObjectMapper`。同一份配置同时作用于**请求体绑定**与**控制器响应**。
+框架使用 **Jackson 2.23.1**（含 `jackson-datatype-jsr310`），由 `JacksonObjectMapperFactory` 按 `web.serialization` 构建 `ObjectMapper`。同一份配置同时作用于**请求体绑定**与**控制器响应**。
 
 ## 配置
 

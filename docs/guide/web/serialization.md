@@ -1,6 +1,6 @@
 # JSON serialization
 
-The framework uses **Jackson 2.17.2** (including `jackson-datatype-jsr310`); `JacksonObjectMapperFactory` builds the `ObjectMapper` from `web.serialization`. The same configuration applies to both **request body binding** and **controller responses**.
+The framework uses **Jackson 2.23.1** (including `jackson-datatype-jsr310`); `JacksonObjectMapperFactory` builds the `ObjectMapper` from `web.serialization`. The same configuration applies to both **request body binding** and **controller responses**.
 
 ## Configuration
 

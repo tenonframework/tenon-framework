@@ -20,7 +20,7 @@ The project contains 31 Maven modules: 21 framework modules (including `tenon-ap
 | `tenon-rpc-registry-etcd` | `org.tenonframework.rpc.registry.etcd` | etcd v3 service registry with lease keep-alive, watch and cache |
 | `tenon-web` | `org.tenonframework.web` | Container-neutral JAX-RS style MVC: routing, Request/Response/Context, serialization, validation |
 | `tenon-server` | `org.tenonframework.server` | Server SPI (`Server`, `ServerProvider`, `ServerFactory`, `HttpExchange`), shared `AbstractServer` lifecycle and `RequestDispatcher` |
-| `tenon-server-undertow` | `org.tenonframework.server.undertow` | Undertow 2.3 provider (XNIO blocking handler) |
+| `tenon-server-undertow` | `org.tenonframework.server.undertow` | Undertow 2.4 core / 2.3 servlet provider (XNIO blocking handler) |
 | `tenon-server-tomcat` | `org.tenonframework.server.tomcat` | Embedded Tomcat 11 provider (Jakarta Servlet async bridge) |
 | `tenon-web-cors` | `org.tenonframework.web.cors` | CORS preflight and response header injection (leading `RequestFilter`) |
 | `tenon-web-i18n` | `org.tenonframework.web.i18n` | YAML message bundles and per-request Locale resolution |

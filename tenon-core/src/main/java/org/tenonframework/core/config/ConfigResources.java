@@ -3,6 +3,7 @@ package org.tenonframework.core.config;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.core.tool.PlaceholderResolver;
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
@@ -314,7 +315,7 @@ public final class ConfigResources {
     @SuppressWarnings("unchecked")
     private static Map<?, ?> parse(Source source) {
         try (InputStream in = open(source)) {
-            Object loaded = new Yaml(new SafeConstructor()).load(in);
+            Object loaded = new Yaml(new SafeConstructor(new LoaderOptions())).load(in);
             if (loaded == null) {
                 return Collections.emptyMap();
             }

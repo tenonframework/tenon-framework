@@ -20,7 +20,7 @@
 | `tenon-rpc-registry-etcd` | `org.tenonframework.rpc.registry.etcd` | etcd v3 服务注册中心：租约保活、Watch 与本地缓存 |
 | `tenon-web` | `org.tenonframework.web` | 容器无关的 JAX-RS 风格 MVC：路由、Request/Response/Context、序列化、校验 |
 | `tenon-server` | `org.tenonframework.server` | 服务端 SPI（`Server`、`ServerProvider`、`ServerFactory`、`HttpExchange`）、共享 `AbstractServer` 生命周期与 `RequestDispatcher` |
-| `tenon-server-undertow` | `org.tenonframework.server.undertow` | Undertow 2.3 provider（XNIO blocking handler） |
+| `tenon-server-undertow` | `org.tenonframework.server.undertow` | Undertow 2.4 core / 2.3 servlet provider（XNIO blocking handler） |
 | `tenon-server-tomcat` | `org.tenonframework.server.tomcat` | 内嵌 Tomcat 11 provider（Jakarta Servlet 异步桥接） |
 | `tenon-web-cors` | `org.tenonframework.web.cors` | CORS 预检与响应头注入（前置 `RequestFilter`） |
 | `tenon-web-i18n` | `org.tenonframework.web.i18n` | YAML 消息包与按请求解析 Locale |

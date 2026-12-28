@@ -69,18 +69,21 @@
 
         <!-- Dependency version baseline -->
         <guice.version>7.0.0</guice.version>
+        <guava.version>33.8.0-jre</guava.version>
         <netty.version>4.2.22.Final</netty.version>
-        <undertow.version>2.3.3.Final</undertow.version>
+        <!-- 2.4.x publishes undertow-core only; servlet / JSR-356 WebSocket stay on 2.3.27.Final. -->
+        <undertow.version>2.4.4.Final</undertow.version>
+        <undertow-servlet.version>2.3.27.Final</undertow-servlet.version>
         <tomcat.version>11.0.30</tomcat.version>
         <jakarta-websocket.version>2.2.0</jakarta-websocket.version>
-        <jackson.version>2.17.2</jackson.version>
+        <jackson.version>2.23.1</jackson.version>
         <jaxrs.version>4.0.0</jaxrs.version>
-        <slf4j.version>2.0.13</slf4j.version>
-        <logback.version>1.4.11</logback.version>
+        <slf4j.version>2.0.19</slf4j.version>
+        <logback.version>1.6.10</logback.version>
         <junit.version>5.10.2</junit.version>
         <testng.version>7.8.0</testng.version>
         <mockito.version>5.11.0</mockito.version>
-        <snakeyaml.version>1.33</snakeyaml.version>
+        <snakeyaml.version>2.7</snakeyaml.version>
         <mybatis.version>3.5.20</mybatis.version>
         <hikaricp.version>6.3.3</hikaricp.version>
         <h2.version>2.6.260</h2.version>
@@ -238,10 +241,24 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- Align jackson-core / jackson-annotations / datatype modules with jackson-databind. -->
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>com.google.inject</groupId>
                 <artifactId>guice</artifactId>
                 <version>${guice.version}</version>
+            </dependency>
+            <!-- Override Guice's older transitive Guava (CVE-2026-102554). -->
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.undertow</groupId>
@@ -251,12 +268,12 @@
             <dependency>
                 <groupId>io.undertow</groupId>
                 <artifactId>undertow-servlet</artifactId>
-                <version>${undertow.version}</version>
+                <version>${undertow-servlet.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.undertow</groupId>
                 <artifactId>undertow-websockets-jsr</artifactId>
-                <version>${undertow.version}</version>
+                <version>${undertow-servlet.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.tomcat.embed</groupId>

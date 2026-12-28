@@ -4,6 +4,7 @@ import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.core.tool.PlaceholderResolver;
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
@@ -145,7 +146,7 @@ public final class I18nConfigLoader {
             return;
         }
         try (InputStream stream = in) {
-            Object loaded = new Yaml(new SafeConstructor()).load(stream);
+            Object loaded = new Yaml(new SafeConstructor(new LoaderOptions())).load(stream);
             if (loaded instanceof Map) {
                 applyMessages(config, PlaceholderResolver.resolveConfig(asMap(loaded)));
             }

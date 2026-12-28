@@ -6,7 +6,7 @@ Tenon separates its container-neutral MVC core from the HTTP transport. `tenon-w
 
 | Module | Provider name | Container | Notes |
 | --- | --- | --- | --- |
-| `tenon-server-undertow` | `undertow` | Undertow 2.3 (XNIO) | Default in the examples; blocking handler + XNIO worker threads |
+| `tenon-server-undertow` | `undertow` | Undertow 2.4 core / 2.3 servlet (XNIO) | Default in the examples; blocking handler + XNIO worker threads |
 | `tenon-server-tomcat` | `tomcat` | Embedded Tomcat 11 (Jakarta Servlet) | Synchronous servlet bridging to the shared dispatcher |
 
 ## Switching servers
