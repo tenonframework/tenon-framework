@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reproducible Tenon MVC / Spring Boot 4 load test runner.
-# Usage: ./run.sh [default|fixed|virtual|overload|springboot4|springboot4-virtual|compare] [port] [duration_seconds] [warmup_seconds] [gradient|endpoints]
+# Usage: ./run.sh [default|fixed|tomcat|virtual|overload|springboot4|springboot4-virtual|compare] [port] [duration_seconds] [warmup_seconds] [gradient|endpoints]
 set -euo pipefail
 
 BENCH_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -60,15 +60,24 @@ else
     exit 1
   fi
   if [ ! -f "$BENCH_DIR/configs/$MODE/config.yml" ]; then
-    echo "Unknown mode '$MODE' (expected default|fixed|virtual|overload|springboot4|springboot4-virtual|compare)" >&2
+    echo "Unknown mode '$MODE' (expected default|fixed|tomcat|virtual|overload|springboot4|springboot4-virtual|compare)" >&2
     exit 1
+  fi
+  if [ "$MODE" = "tomcat" ]; then
+    TENON_JAR="$BENCH_DIR/target/tenon-tomcat-bench.jar"
+    if [ ! -f "$TENON_JAR" ]; then
+      python3 "$BENCH_DIR/build-tomcat-jar.py"
+    fi
   fi
 fi
 
 TMP="$(mktemp -d)"
 PID=""
 cleanup() {
-  [ -n "$PID" ] && kill "$PID" 2>/dev/null || true
+  if [ -n "$PID" ]; then
+    kill -9 "$PID" 2>/dev/null || true
+    wait "$PID" 2>/dev/null || true
+  fi
   rm -rf "$TMP"
 }
 trap cleanup EXIT

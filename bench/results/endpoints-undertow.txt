@@ -1,8 +1,8 @@
 === tenon-mvc bench | mode=fixed port=18080 ===
 JVM: java version "25.0.4" 2026-07-21 LTS
 === endpoints comparison (c=64) ===
-RESULT c=64 dur=6.00s reqs=270624 qps=45090.1 errors=0 bad_status=0 bytes=4329984 throughput=0.69MB/s avg=1.37ms p50=0.55ms p90=2.83ms p95=5.10ms p99=11.25ms max=153.28ms status_503=0
-RESULT c=64 dur=6.02s reqs=407544 qps=67731.5 errors=0 bad_status=0 bytes=47275104 throughput=7.49MB/s avg=0.90ms p50=0.50ms p90=1.66ms p95=2.72ms p99=7.10ms max=80.97ms status_503=0
-RESULT c=64 dur=6.00s reqs=380257 qps=63336.2 errors=0 bad_status=0 bytes=87839367 throughput=13.95MB/s avg=0.96ms p50=0.54ms p90=1.92ms p95=3.22ms p99=8.29ms max=67.01ms status_503=0
-RESULT c=64 dur=6.00s reqs=300742 qps=50088.5 errors=0 bad_status=0 bytes=9022260 throughput=1.43MB/s avg=1.20ms p50=0.63ms p90=2.59ms p95=4.24ms p99=10.15ms max=89.34ms status_503=0
-RESULT c=64 dur=6.01s reqs=276650 qps=46067.0 errors=0 bad_status=0 bytes=14662450 throughput=2.33MB/s avg=1.32ms p50=0.65ms p90=3.06ms p95=5.12ms p99=10.96ms max=49.99ms status_503=0
+RESULT c=64 dur=6.00s reqs=306451 qps=51055.4 errors=0 bad_status=0 bytes=4903216 throughput=0.78MB/s avg=1.19ms p50=0.59ms p90=2.06ms p95=3.69ms p99=9.13ms max=197.48ms status_503=0
+RESULT c=64 dur=6.00s reqs=397940 qps=66286.3 errors=0 bad_status=0 bytes=46161040 throughput=7.33MB/s avg=0.91ms p50=0.49ms p90=1.73ms p95=3.10ms p99=8.14ms max=69.67ms status_503=0
+RESULT c=64 dur=6.00s reqs=433396 qps=72200.8 errors=0 bad_status=0 bytes=100114476 throughput=15.91MB/s avg=0.84ms p50=0.44ms p90=1.67ms p95=2.80ms p99=8.10ms max=50.03ms status_503=0
+RESULT c=64 dur=6.00s reqs=435283 qps=72517.4 errors=0 bad_status=0 bytes=13058490 throughput=2.07MB/s avg=0.82ms p50=0.45ms p90=1.66ms p95=2.90ms p99=7.27ms max=43.13ms status_503=0
+RESULT c=64 dur=6.00s reqs=381428 qps=63542.0 errors=0 bad_status=0 bytes=20215684 throughput=3.21MB/s avg=0.94ms p50=0.54ms p90=2.02ms p95=3.36ms p99=7.45ms max=35.17ms status_503=0

@@ -1,0 +1,20 @@
+app:
+  name: example-mvc-bench
+  port: 18080
+  env: bench
+
+server:
+  tomcat:
+    max-threads: 22
+    min-spare-threads: 22
+
+logging:
+  logger:
+    "root":
+      level: WARN
+  appender:
+    console:
+      enable: true
+      level: WARN
+    file:
+      enable: false

@@ -1,0 +1,7 @@
+=== tenon-mvc bench | mode=tomcat port=18080 ===
+JVM: java version "25.0.4" 2026-07-21 LTS
+RESULT c=1 dur=6.00s reqs=76462 qps=12743.5 errors=0 bad_status=0 bytes=8869592 throughput=1.41MB/s avg=0.08ms p50=0.04ms p90=0.07ms p95=0.13ms p99=0.65ms max=146.31ms status_503=0
+RESULT c=8 dur=6.00s reqs=415592 qps=69240.3 errors=0 bad_status=0 bytes=48208672 throughput=7.66MB/s avg=0.11ms p50=0.09ms p90=0.17ms p95=0.23ms p99=0.41ms max=107.73ms status_503=0
+RESULT c=22 dur=6.00s reqs=433727 qps=72267.5 errors=0 bad_status=0 bytes=50312332 throughput=7.99MB/s avg=0.30ms p50=0.22ms p90=0.49ms p95=0.67ms p99=1.33ms max=41.66ms status_503=0
+RESULT c=64 dur=6.94s reqs=319848 qps=46116.0 errors=0 bad_status=0 bytes=37102368 throughput=5.10MB/s avg=1.36ms p50=0.55ms p90=1.19ms p95=1.50ms p99=2.57ms max=1841.24ms status_503=0
+RESULT c=128 dur=6.00s reqs=178775 qps=29781.8 errors=5 bad_status=0 bytes=20737900 throughput=3.29MB/s avg=4.24ms p50=1.26ms p90=2.98ms p95=4.24ms p99=8.89ms max=1874.68ms status_503=0

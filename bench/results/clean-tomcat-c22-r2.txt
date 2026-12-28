@@ -1,0 +1,1 @@
+RESULT c=22 dur=6.00s reqs=435335 qps=72511.2 errors=0 bad_status=0 bytes=50498860 throughput=8.02MB/s avg=0.29ms p50=0.21ms p90=0.46ms p95=0.60ms p99=1.02ms max=147.36ms status_503=0
