@@ -13,7 +13,7 @@
 
     <groupId>com.example.bench</groupId>
     <artifactId>realworld-springboot4-app</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>realworld-springboot4-app</name>
 
     <properties>
@@ -44,7 +44,7 @@
         <dependency>
             <groupId>com.example.bench</groupId>
             <artifactId>realworld-proto-api</artifactId>
-            <version>1.0.0-SNAPSHOT</version>
+            <version>1.0.0</version>
         </dependency>
         <dependency>
             <groupId>io.grpc</groupId>

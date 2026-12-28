@@ -26,7 +26,7 @@ From the repository root:
 
 ```bash
 mvn clean package
-java -jar examples/example-proto-server/target/example-proto-server-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-proto-server/target/example-proto-server-1.0.0-all.jar
 ```
 
 Inspect the registered protobuf service in etcd:

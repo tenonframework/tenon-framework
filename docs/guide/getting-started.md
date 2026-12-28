@@ -2,7 +2,7 @@
 
 ## 1. Add dependencies
 
-Tenon is currently distributed as a multi-module Maven project. Add modules as needed (version `1.0.0-SNAPSHOT`):
+Tenon is currently distributed as a multi-module Maven project. Add modules as needed (version `1.0.0`):
 
 ```xml
 <dependencies>
@@ -10,14 +10,14 @@ Tenon is currently distributed as a multi-module Maven project. Add modules as n
   <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-app</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
   </dependency>
 
   <!-- Add only the extensions you need; SPI wires them automatically -->
   <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-web-cors</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
   </dependency>
 </dependencies>
 ```
@@ -117,7 +117,7 @@ public class UserController {
 
 ```bash
 mvn clean package
-java -jar target/hello-tenon-1.0.0-SNAPSHOT-all.jar
+java -jar target/hello-tenon-1.0.0-all.jar
 
 curl -i http://localhost:8080/users/1
 ```

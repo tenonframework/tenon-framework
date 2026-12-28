@@ -29,16 +29,16 @@ src/main/resources/
 
 ```bash
 mvn clean package
-java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-websocket/target/example-websocket-1.0.0-all.jar
 # 可选：命令行覆盖端口
-java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar --app.port=9090
+java -jar examples/example-websocket/target/example-websocket-1.0.0-all.jar --app.port=9090
 ```
 
 通过 Maven profile 切换到 Tomcat（仅引入 Tomcat provider 及其 WebSocket 扩展）：
 
 ```bash
 mvn -Ptomcat clean package
-java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-websocket/target/example-websocket-1.0.0-all.jar
 ```
 
 也可在 IDE 中直接运行 `com.example.websocket.Main`，按需要选择 provider 依赖。`*-all.jar`

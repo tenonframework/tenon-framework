@@ -2,7 +2,7 @@
 
 ## 1. 准备依赖
 
-Tenon 目前以多模块 Maven 工程形式提供。在应用工程里按需引入模块（版本 `1.0.0-SNAPSHOT`）：
+Tenon 目前以多模块 Maven 工程形式提供。在应用工程里按需引入模块（版本 `1.0.0`）：
 
 ```xml
 <dependencies>
@@ -10,14 +10,14 @@ Tenon 目前以多模块 Maven 工程形式提供。在应用工程里按需引�
   <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-app</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
   </dependency>
 
   <!-- 需要哪个扩展就加哪个，SPI 自动装配 -->
   <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-web-cors</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
   </dependency>
 </dependencies>
 ```
@@ -117,7 +117,7 @@ public class UserController {
 
 ```bash
 mvn clean package
-java -jar target/hello-tenon-1.0.0-SNAPSHOT-all.jar
+java -jar target/hello-tenon-1.0.0-all.jar
 
 curl -i http://localhost:8080/users/1
 ```

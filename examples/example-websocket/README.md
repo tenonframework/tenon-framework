@@ -30,9 +30,9 @@ From the repository root (default provider: Undertow):
 
 ```bash
 mvn clean package
-java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-websocket/target/example-websocket-1.0.0-all.jar
 # Optional: override the port
-java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar --app.port=9090
+java -jar examples/example-websocket/target/example-websocket-1.0.0-all.jar --app.port=9090
 ```
 
 Switch to Tomcat with a Maven profile — only the Tomcat provider and its WebSocket extension
@@ -40,7 +40,7 @@ are placed on the classpath:
 
 ```bash
 mvn -Ptomcat clean package
-java -jar examples/example-websocket/target/example-websocket-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-websocket/target/example-websocket-1.0.0-all.jar
 ```
 
 Or run `com.example.websocket.Main` directly from an IDE with the desired provider dependency.

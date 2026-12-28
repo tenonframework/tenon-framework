@@ -44,7 +44,7 @@ Add one dependency (the rest is transitive):
 <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-app</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
 </dependency>
 ```
 
@@ -95,7 +95,7 @@ public class HelloController {
 # From an IDE, run HelloApplication.main directly.
 # For a fat jar, copy the maven-shade-plugin block from examples/example-mvc/pom.xml:
 mvn clean package
-java -jar target/hello-1.0.0-SNAPSHOT-all.jar
+java -jar target/hello-1.0.0-all.jar
 curl http://localhost:8080/hello
 ```
 
@@ -127,8 +127,8 @@ mvn clean install
 Modules are built in dependency order. `mvn package` also attaches a self-contained `*-all.jar` for each runnable example via the Maven Shade Plugin; the primary artifact stays a thin jar, and `META-INF/services` descriptors are merged so SPI module providers remain active inside the fat jar.
 
 ```bash
-java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-mvc/target/example-mvc-1.0.0-all.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-all.jar
 ```
 
 Documentation site (VitePress 1.6.4):

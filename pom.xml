@@ -6,7 +6,7 @@
 
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-parent</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>pom</packaging>
 
     <name>Tenon Framework Parent</name>
@@ -485,7 +485,7 @@
                     <encoding>UTF-8</encoding>
                     <docencoding>UTF-8</docencoding>
                     <!-- 3.x replaced additionalparam with the dedicated doclint parameter. -->
-                    <doclint>none</doclint>
+                    <doclint>all</doclint>
                 </configuration>
                 <executions>
                     <execution>

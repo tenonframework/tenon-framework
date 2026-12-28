@@ -78,14 +78,14 @@ POST   /users                 JSON 请求体绑定
 
 ```bash
 mvn clean package
-java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-mvc/target/example-mvc-1.0.0-all.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-all.jar
 # 本机启动 etcd（127.0.0.1:2379）后：
-java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-SNAPSHOT-all.jar
-java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-all.jar
+java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-all.jar
 curl 'http://localhost:8082/greeter?name=Tenon' -H 'X-Trace-Id: demo-trace-01'
-java -jar examples/example-proto-server/target/example-proto-server-1.0.0-SNAPSHOT-all.jar
-java -jar examples/example-proto-client/target/example-proto-client-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-proto-server/target/example-proto-server-1.0.0-all.jar
+java -jar examples/example-proto-client/target/example-proto-client-1.0.0-all.jar
 curl 'http://localhost:8084/proto-greeter?name=Tenon' -H 'X-Trace-Id: proto-trace-01'
 ```
 

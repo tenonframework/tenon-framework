@@ -10,7 +10,7 @@ Start etcd and `example-proto-server` first, then from the repository root:
 
 ```bash
 mvn clean package
-java -jar examples/example-proto-client/target/example-proto-client-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-proto-client/target/example-proto-client-1.0.0-all.jar
 ```
 
 Call the HTTP endpoint:

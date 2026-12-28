@@ -44,7 +44,7 @@ Tenon 是基于 **Guice 7**、**Undertow / Tomcat** 与 **Jakarta RESTful Web Se
 <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-app</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
 </dependency>
 ```
 
@@ -95,7 +95,7 @@ public class HelloController {
 # 在 IDE 中直接运行 HelloApplication.main
 # 打 fat jar：参照 examples/example-mvc/pom.xml 配置 maven-shade-plugin
 mvn clean package
-java -jar target/hello-1.0.0-SNAPSHOT-all.jar
+java -jar target/hello-1.0.0-all.jar
 curl http://localhost:8080/hello
 ```
 
@@ -127,8 +127,8 @@ mvn clean install
 模块按依赖顺序构建。`mvn package` 通过 Maven Shade Plugin 为可运行示例额外附加自包含的 `*-all.jar`，主构件仍为瘦 jar；`META-INF/services` 描述文件会合并，因此 fat jar 中 SPI 模块提供者仍然生效。
 
 ```bash
-java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-mvc/target/example-mvc-1.0.0-all.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-all.jar
 ```
 
 文档站（VitePress 1.6.4）：

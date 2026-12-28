@@ -24,7 +24,7 @@ for round in 1 2; do
           PID=$! ;;
         undertow)
           "$JAVA" -Xms1g -Xmx1g -Dconfig.path="$BENCH/configs/fixed/config.yml" \
-            -jar "$ROOT/examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar" > "$TMP/server.log" 2>&1 &
+            -jar "$ROOT/examples/example-mvc/target/example-mvc-1.0.0-all.jar" > "$TMP/server.log" 2>&1 &
           PID=$! ;;
         sb4)
           BENCH_PORT="$PORT" BENCH_VIRTUAL=false BENCH_TOMCAT_MAX=22 BENCH_TOMCAT_MIN=22 \

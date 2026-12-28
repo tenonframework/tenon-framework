@@ -9,7 +9,7 @@ Three-way comparison of the current Tenon container-thread server model on both 
 | Machine | macOS darwin/arm64, 11 cores, 36 GB RAM |
 | JVM | Java 25.0.4 LTS, `-Xms1g -Xmx1g`, G1 GC (identical for all three stacks) |
 | Tenon/Tomcat | `examples/example-mvc` application classes + `tenon-server-tomcat`, Embedded Tomcat 11.0.30, `server.tomcat.max-threads=22`, `min-spare-threads=22`, WARN logging |
-| Tenon/Undertow | `examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar`, `tenon-server-undertow`, `server.undertow.worker-threads=22`, `io-threads=11`, `buffer-size=16KB`, WARN logging |
+| Tenon/Undertow | `examples/example-mvc/target/example-mvc-1.0.0-all.jar`, `tenon-server-undertow`, `server.undertow.worker-threads=22`, `io-threads=11`, `buffer-size=16KB`, WARN logging |
 | SB4 | `bench/springboot4/target/springboot4-bench.jar`, Spring Boot 4.2.1 / Tomcat 11.0.30 / Jackson 3.1.9, `maxThreads=22`, `minSpareThreads=22`, WARN logging |
 | Endpoint | `GET /users/1` (path param + `Context` injection + 3 interceptors + User JSON) |
 | Load generator | `bench/loadtest.go`, Go HTTP/1.1 keep-alive pool, 2 s warmup + 6 s measurement per concurrency point |

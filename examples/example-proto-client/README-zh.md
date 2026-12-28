@@ -10,7 +10,7 @@
 
 ```bash
 mvn clean package
-java -jar examples/example-proto-client/target/example-proto-client-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-proto-client/target/example-proto-client-1.0.0-all.jar
 ```
 
 调用 HTTP 接口：

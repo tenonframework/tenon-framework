@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.tenonframework</groupId>
         <artifactId>tenon-parent</artifactId>
-        <version>1.0.0-SNAPSHOT</version>
+        <version>1.0.0</version>
     </parent>
     <artifactId>tenon-aop</artifactId>
     <name>Tenon AOP</name>

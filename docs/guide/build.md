@@ -37,8 +37,8 @@ JAVA_HOME=/path/to/jdk25 mvn clean package
 `mvn package` uses the **Maven Shade Plugin** to additionally produce a self-contained fat jar `*-all.jar` for runnable examples. The primary artifact remains a thin jar, so inter-module dependencies are unaffected:
 
 ```bash
-java -jar examples/example-mvc/target/example-mvc-1.0.0-SNAPSHOT-all.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-SNAPSHOT-all.jar
+java -jar examples/example-mvc/target/example-mvc-1.0.0-all.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-all.jar
 ```
 
 Shade merges `META-INF/services` descriptors, so Guice AOP and the MyBatis `TenonModuleProvider` still work inside the fat jar. The server binds `app.port` from `config.yml`.
