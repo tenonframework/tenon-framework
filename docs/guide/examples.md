@@ -74,6 +74,28 @@ See [RPC](/guide/rpc#protobuf-proto-services) and each example's README for comm
 
 Centralized regression tests sharing `src/test/resources/config.yml` (all config sections of the example applications merged). See [Testing](/guide/testing) for the coverage list.
 
+## tenon-admin (full-stack application)
+
+A separate full-stack administration console built on Tenon Framework: [github.com/tenonframework/tenon-admin](https://github.com/tenonframework/tenon-admin). It migrates a legacy Shiro project onto Tenon + Vue 3 and serves as an end-to-end reference for combining the web, CORS, i18n, Shiro and MyBatis extensions in a real application.
+
+| Side | Stack |
+| --- | --- |
+| `backend/` | Tenon Framework, Apache Shiro 3, MyBatis, HikariCP, MySQL / H2 |
+| `frontend/` | Vue 3, TypeScript, Vite, Pinia, vue-router, shadcn-vue, vue-i18n |
+
+Highlights: database-driven RBAC, dynamic Shiro URL filter chains generated from `sys_resources`, method-level `PermissionGuard` plus frontend button-level permission checks, tree-based role authorization, bilingual i18n (English by default), and dual MySQL / H2 profiles (`-Dapp.env=h2` for zero-setup startup).
+
+Quick start (after installing Tenon artifacts locally via `mvn clean install` in this repo):
+
+```bash
+git clone https://github.com/tenonframework/tenon-admin.git && cd tenon-admin
+cd backend && mvn clean package -DskipTests
+java -Dapp.env=h2 -jar target/tenon-admin-*-all.jar   # or load schema-mysql.sql and omit -Dapp.env=h2
+cd ../frontend && pnpm install && pnpm dev
+```
+
+Default accounts: `root / 123456` (all permissions) and `admin / 123456`. See the [tenon-admin README](https://github.com/tenonframework/tenon-admin) for database setup, configuration and the full API list.
+
 ## Running
 
 ```bash

@@ -103,6 +103,15 @@ The response is the JSON string `"hello tenon"` — every return value other tha
 
 Runnable examples live in `examples/`: `example-mvc` (controller / service / interceptors), `example-data-mybatis` (multi-datasource), `example-test-case` (regression tests). Configuration keys, annotations and API details are in the [reference docs](docs/reference/config.md).
 
+## Full-stack example: tenon-admin
+
+[tenon-admin](https://github.com/tenonframework/tenon-admin) is a separate full-stack administration console built on Tenon Framework — a practical end-to-end reference for composing the framework's modules in a real application.
+
+- **Backend** (`backend/`): Tenon Framework, Apache Shiro 3, MyBatis, HikariCP, MySQL (default) or zero-setup in-memory H2 (`-Dapp.env=h2`)
+- **Frontend** (`frontend/`): Vue 3, TypeScript, Vite, Pinia, vue-router, shadcn-vue, vue-i18n
+- **Features**: database-driven RBAC (users / roles / resources), dynamic Shiro URL filter chains generated from `sys_resources`, method-level `PermissionGuard` checks plus frontend button-level permission control, tree-based role authorization, bilingual i18n (English by default)
+
+
 ## Testing
 
 All regression tests are centralized in `examples/example-test-case`, using a shared `src/test/resources/config.yml` merged from the example applications.

@@ -74,6 +74,28 @@ POST   /users                 JSON 请求体绑定
 
 集中式回归测试，共享 `src/test/resources/config.yml`（合并各示例应用的全部配置节）。覆盖清单见 [测试](/zh/guide/testing)。
 
+## tenon-admin（前后端实战项目）
+
+基于 Tenon Framework 构建的独立前后端后台管理项目：[github.com/tenonframework/tenon-admin](https://github.com/tenonframework/tenon-admin)。它将原有 Shiro 项目迁移到 Tenon + Vue 3，适合作为 Web、CORS、i18n、Shiro 与 MyBatis 等扩展在真实应用中组合使用的端到端参考。
+
+| 部分 | 技术栈 |
+| --- | --- |
+| `backend/` | Tenon Framework、Apache Shiro 3、MyBatis、HikariCP、MySQL / H2 |
+| `frontend/` | Vue 3、TypeScript、Vite、Pinia、vue-router、shadcn-vue、vue-i18n |
+
+亮点：基于数据库的 RBAC、由 `sys_resources` 动态生成 Shiro URL 过滤链、方法级 `PermissionGuard` 与前端按钮级权限控制、树形角色授权、中英双语（默认英文），以及 MySQL / H2 双数据库配置（`-Dapp.env=h2` 可零配置启动）。
+
+快速启动（先在本仓库执行 `mvn clean install` 安装 Tenon 构件到本地仓库）：
+
+```bash
+git clone https://github.com/tenonframework/tenon-admin.git && cd tenon-admin
+cd backend && mvn clean package -DskipTests
+java -Dapp.env=h2 -jar target/tenon-admin-*-all.jar   # 或导入 schema-mysql.sql 后去掉 -Dapp.env=h2
+cd ../frontend && pnpm install && pnpm dev
+```
+
+默认账号：`root / 123456`（全部权限）与 `admin / 123456`。数据库初始化、配置项与完整 API 清单见 [tenon-admin README](https://github.com/tenonframework/tenon-admin)。
+
 ## 运行方式
 
 ```bash

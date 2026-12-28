@@ -103,6 +103,14 @@ curl http://localhost:8080/hello
 
 可运行示例位于 `examples/`：`example-mvc`（Controller / Service / 拦截器）、`example-data-mybatis`（多数据源）、`example-test-case`（集中回归测试）。配置项、注解与 API 明细见[参考手册](docs/zh/reference/config.md)。
 
+## 前后端实战项目：tenon-admin
+
+[tenon-admin](https://github.com/tenonframework/tenon-admin) 是基于 Tenon Framework 构建的独立前后端后台管理实战项目，可作为在真实应用中组合框架各模块的完整参考。
+
+- **后端**（`backend/`）：Tenon Framework、Apache Shiro 3、MyBatis、HikariCP，默认 MySQL，也支持免配置的内存 H2（`-Dapp.env=h2`）
+- **前端**（`frontend/`）：Vue 3、TypeScript、Vite、Pinia、vue-router、shadcn-vue、vue-i18n
+- **核心能力**：基于数据库的 RBAC（用户 / 角色 / 资源）、由 `sys_resources` 动态生成 Shiro URL 过滤链、方法级 `PermissionGuard` 与前端按钮级权限控制、树形角色授权、中英双语（默认英文）
+
 ## 测试
 
 所有回归测试集中在 `examples/example-test-case`，使用共享的 `src/test/resources/config.yml` 合并各示例应用的配置。
