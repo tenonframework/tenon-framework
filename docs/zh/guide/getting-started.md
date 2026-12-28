@@ -2,28 +2,48 @@
 
 ## 1. 准备依赖
 
-Tenon 目前以多模块 Maven 工程形式提供。在应用工程里按需引入模块（版本 `1.0.0`）：
+Tenon 以多模块 Maven 工程形式提供。先以 BOM 方式导入 `tenon-parent` 统一管理版本，再按需引入模块：
 
 ```xml
+<properties>
+  <tenon.version>1.0.0</tenon.version>
+</properties>
+
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>org.tenonframework</groupId>
+      <artifactId>tenon-parent</artifactId>
+      <version>${tenon.version}</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+
 <dependencies>
   <!-- 启动入口 + Web 层，app 会传递引入 core/ioc/context/aop/web -->
   <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-app</artifactId>
-    <version>1.0.0</version>
+  </dependency>
+
+  <!-- 显式选择一个 HTTP 容器 provider（也可换成 tenon-server-tomcat） -->
+  <dependency>
+    <groupId>org.tenonframework</groupId>
+    <artifactId>tenon-server-undertow</artifactId>
   </dependency>
 
   <!-- 需要哪个扩展就加哪个，SPI 自动装配 -->
   <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-web-cors</artifactId>
-    <version>1.0.0</version>
   </dependency>
 </dependencies>
 ```
 
 ::: tip 依赖方向
-`tenon-web` 已经传递依赖了 `tenon-core` 与 `tenon-ioc`，扩展模块只需声明 `tenon-web`（或按各模块 POM 的实际声明），不要把 core/ioc 重复写进业务 POM。
+导入 BOM 后，Tenon 依赖无需逐个写 `<version>`，只需通过 `${tenon.version}` 统一升级。`tenon-app` **不会**传递引入 HTTP 容器，必须显式声明且只保留一个 provider（`tenon-server-undertow` 或 `tenon-server-tomcat`）。`tenon-web` 已经传递依赖了 `tenon-core` 与 `tenon-ioc`，不要把 core/ioc 重复写进业务 POM。
 :::
 
 ## 2. 写 `config.yml`
@@ -42,7 +62,7 @@ logging:
       level: INFO
 ```
 
-最小配置只有 `app` 节点；`port` 默认 8080，`worker-threads` 默认 `CPU 核数 × 2`。
+最小配置只有 `app` 节点；`port` 默认 8080，容器工作线程默认 `max(4, CPU 核数 × 2)`（`server.undertow.worker-threads` / `server.tomcat.max-threads`）。
 
 ## 3. 写入口类
 

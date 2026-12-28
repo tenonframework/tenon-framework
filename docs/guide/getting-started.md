@@ -2,28 +2,48 @@
 
 ## 1. Add dependencies
 
-Tenon is currently distributed as a multi-module Maven project. Add modules as needed (version `1.0.0`):
+Tenon is distributed as a multi-module Maven project. Import `tenon-parent` as a BOM so all Tenon modules share one version, then add only the modules you need:
 
 ```xml
+<properties>
+  <tenon.version>1.0.0</tenon.version>
+</properties>
+
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>org.tenonframework</groupId>
+      <artifactId>tenon-parent</artifactId>
+      <version>${tenon.version}</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+
 <dependencies>
   <!-- Bootstrap entry point + web layer; app transitively brings core/ioc/context/aop/web -->
   <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-app</artifactId>
-    <version>1.0.0</version>
+  </dependency>
+
+  <!-- Explicitly select one HTTP container provider (or use tenon-server-tomcat instead) -->
+  <dependency>
+    <groupId>org.tenonframework</groupId>
+    <artifactId>tenon-server-undertow</artifactId>
   </dependency>
 
   <!-- Add only the extensions you need; SPI wires them automatically -->
   <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-web-cors</artifactId>
-    <version>1.0.0</version>
   </dependency>
 </dependencies>
 ```
 
 ::: tip Dependency direction
-`tenon-web` already depends transitively on `tenon-core` and `tenon-ioc`, so extension modules only need to declare `tenon-web` (or whatever their own POM declares). Do not repeat core/ioc in your application POM.
+With the BOM imported, omit `<version>` on Tenon dependencies and upgrade them all via `${tenon.version}`. `tenon-app` does **not** pull in an HTTP container: declare exactly one provider (`tenon-server-undertow` or `tenon-server-tomcat`). `tenon-web` already depends transitively on `tenon-core` and `tenon-ioc`, so do not repeat core/ioc in your application POM.
 :::
 
 ## 2. Write `config.yml`
@@ -42,7 +62,7 @@ logging:
       level: INFO
 ```
 
-The minimal configuration is just the `app` node; `port` defaults to 8080 and `worker-threads` defaults to `CPU cores × 2`.
+The minimal configuration is just the `app` node; `port` defaults to 8080 and container worker threads default to `max(4, CPU cores × 2)` (`server.undertow.worker-threads` / `server.tomcat.max-threads`).
 
 ## 3. Write the entry point
 
