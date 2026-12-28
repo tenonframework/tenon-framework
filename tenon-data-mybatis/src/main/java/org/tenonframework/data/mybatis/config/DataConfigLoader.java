@@ -64,8 +64,16 @@ public final class DataConfigLoader {
      * @return the resolved configuration
      */
     public static DataConfig load() {
+        return load(ConfigResources.activeRoot());
+    }
+
+    /**
+     * Builds data configuration from an already loaded raw configuration map.
+     * @param loaded the raw merged root map
+     * @return the resolved configuration
+     */
+    public static DataConfig load(Map<String, Object> loaded) {
         DataConfig config = new DataConfig();
-        Map<String, Object> loaded = ConfigResources.load();
         if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; MyBatis integration will remain inactive");
             return config;

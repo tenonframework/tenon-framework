@@ -60,8 +60,16 @@ public final class ShiroConfigLoader {
      * @return the resolved configuration
      */
     public static ShiroConfiguration load() {
+        return load(ConfigResources.activeRoot());
+    }
+
+    /**
+     * Builds Shiro configuration from an already loaded raw configuration map.
+     * @param loaded the raw merged root map
+     * @return the resolved configuration
+     */
+    public static ShiroConfiguration load(Map<String, Object> loaded) {
         ShiroConfiguration config = new ShiroConfiguration();
-        Map<String, Object> loaded = ConfigResources.load();
         if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; Shiro will use default settings");
             return config;

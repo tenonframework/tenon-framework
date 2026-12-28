@@ -51,8 +51,16 @@ public final class CorsConfigLoader {
      * @return the resolved configuration
      */
     public static CorsConfiguration load() {
+        return load(ConfigResources.activeRoot());
+    }
+
+    /**
+     * Builds CORS configuration from an already loaded raw configuration map.
+     * @param loaded the raw merged root map
+     * @return the resolved configuration
+     */
+    public static CorsConfiguration load(Map<String, Object> loaded) {
         CorsConfiguration config = new CorsConfiguration();
-        Map<String, Object> loaded = ConfigResources.load();
         if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; CORS will use default settings");
             return config;

@@ -44,7 +44,15 @@ public final class EtcdConfigLoader {
      * @return the resolved configuration
      */
     public static EtcdConfiguration load() {
-        Map<String, Object> loaded = ConfigResources.load();
+        return load(ConfigResources.activeRoot());
+    }
+
+    /**
+     * Builds etcd registry configuration from an already loaded raw configuration map.
+     * @param loaded the raw merged root map
+     * @return the resolved configuration
+     */
+    public static EtcdConfiguration load(Map<String, Object> loaded) {
         if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; etcd registry will use default settings");
             return new EtcdConfiguration();

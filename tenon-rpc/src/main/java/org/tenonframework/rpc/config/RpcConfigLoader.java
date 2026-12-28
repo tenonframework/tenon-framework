@@ -45,7 +45,15 @@ public final class RpcConfigLoader {
      * @return the resolved configuration
      */
     public static RpcConfiguration load() {
-        Map<String, Object> loaded = ConfigResources.load();
+        return load(ConfigResources.activeRoot());
+    }
+
+    /**
+     * Builds RPC configuration from an already loaded raw configuration map.
+     * @param loaded the raw merged root map
+     * @return the resolved configuration
+     */
+    public static RpcConfiguration load(Map<String, Object> loaded) {
         if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; RPC will use default settings");
             return new RpcConfiguration();

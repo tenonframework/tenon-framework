@@ -11,6 +11,7 @@ import org.tenonframework.context.ConfigurableAppContext;
 import org.tenonframework.context.DefaultAppContext;
 import org.tenonframework.context.env.StandardEnvironment;
 import org.tenonframework.context.event.ApplicationEventMulticaster;
+import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.tool.PlaceholderResolver;
 import org.tenonframework.ioc.bind.GuiceBeanFactory;
 import org.tenonframework.ioc.bind.TenonModule;
@@ -67,8 +68,15 @@ public final class TenonTestContext {
      */
     public static Injector createInjector(Class<?> testClass, String... packages) {
         String[] basePackages = resolvePackages(testClass, packages);
-        AppConfig config = ConfigLoader.load();
-        Map<String, Object> properties = ConfigLoader.loadProperties();
+        Map<String, Object> root = ConfigResources.load();
+        return ConfigResources.withRoot(root,
+                () -> createInjector(testClass, root, basePackages));
+    }
+
+    private static Injector createInjector(Class<?> testClass, Map<String, Object> root,
+                                           String[] basePackages) {
+        AppConfig config = ConfigLoader.load(root);
+        Map<String, Object> properties = ConfigLoader.loadProperties(root);
         Module configModule = new AbstractModule() {
             /**
              * Configures Guice bindings for the test module.

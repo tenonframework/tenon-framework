@@ -14,6 +14,7 @@ import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Resolves and merges the YAML configuration sources of a Tenon application.
@@ -56,6 +57,13 @@ public final class ConfigResources {
     private static final Log LOG = LogFactory.getLog(ConfigResources.class);
 
     /**
+     * The configuration root resolved once by the running application. Unlike a cache, this is an
+     * explicit application-scoped installation: {@link #load()} always re-reads the sources, so
+     * external overrides and tests that change {@code config.path} remain effective.
+     */
+    private static volatile Map<String, Object> activeRoot;
+
+    /**
      * Prevents instantiation of this utility class.
      */
     private ConfigResources() {
@@ -96,6 +104,64 @@ public final class ConfigResources {
         merged = merge(merged, profileMap);
         LOG.info("Loaded configuration sources: " + base.description + ", " + profile.description);
         return merged;
+    }
+
+    /**
+     * Returns the application's shared configuration root, loading from the active sources only
+     * when no root has been installed by {@link #install(Map)}. This lets optional modules and
+     * lazily created components reuse the single root parsed at startup instead of re-reading and
+     * re-parsing the YAML files on every lookup.
+     * @return the shared root map, never {@code null}
+     */
+    public static Map<String, Object> activeRoot() {
+        Map<String, Object> root = activeRoot;
+        return root != null ? root : load();
+    }
+
+    /**
+     * Installs an immutable snapshot of the resolved root as the application's shared
+     * configuration root and returns the previous value for later {@link #restore(Map)}.
+     * @param root the resolved root map, may be {@code null} to install an empty map
+     * @return the previously installed root, or {@code null} when none was installed
+     */
+    public static Map<String, Object> install(Map<String, Object> root) {
+        Map<String, Object> previous = activeRoot;
+        activeRoot = root == null ? Collections.emptyMap()
+                : Collections.unmodifiableMap(new LinkedHashMap<>(root));
+        return previous;
+    }
+
+    /**
+     * Restores a previously installed root returned by {@link #install(Map)}. Passing
+     * {@code null} clears the shared root.
+     * @param previous the root to restore
+     */
+    public static void restore(Map<String, Object> previous) {
+        activeRoot = previous;
+    }
+
+    /**
+     * Clears the application's shared configuration root.
+     */
+    public static void clear() {
+        activeRoot = null;
+    }
+
+    /**
+     * Runs an action with a temporary shared configuration root, restoring the previous root
+     * afterwards. Useful for tests and isolated configuration contexts.
+     * @param root the root map to use within the action
+     * @param action the action to run
+     * @param <T> the result type
+     * @return the action result
+     */
+    public static <T> T withRoot(Map<String, Object> root, Supplier<T> action) {
+        Map<String, Object> previous = install(root);
+        try {
+            return action.get();
+        } finally {
+            restore(previous);
+        }
     }
 
     /**

@@ -57,8 +57,16 @@ public final class I18nConfigLoader {
      * @return the resolved configuration
      */
     public static I18nConfiguration load() {
+        return load(ConfigResources.activeRoot());
+    }
+
+    /**
+     * Builds i18n configuration from an already loaded raw configuration map.
+     * @param loaded the raw merged root map
+     * @return the resolved configuration
+     */
+    public static I18nConfiguration load(Map<String, Object> loaded) {
         I18nConfiguration config = new I18nConfiguration();
-        Map<String, Object> loaded = ConfigResources.load();
         if (loaded.isEmpty()) {
             LOG.warn("config.yml not found; i18n will use default settings");
             return config;

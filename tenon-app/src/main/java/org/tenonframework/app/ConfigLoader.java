@@ -162,7 +162,15 @@ public final class ConfigLoader {
      * @return the resolved configuration
      */
     public static AppConfig load() {
-        Map<String, Object> root = ConfigResources.load();
+        return load(ConfigResources.activeRoot());
+    }
+
+    /**
+     * Builds the application configuration from an already loaded raw configuration map.
+     * @param root the raw merged configuration sources
+     * @return the resolved configuration
+     */
+    public static AppConfig load(Map<String, Object> root) {
         if (root.isEmpty()) {
             LOG.warn("config.yml not found on classpath; using defaults");
             return new AppConfig();
@@ -178,7 +186,15 @@ public final class ConfigLoader {
      * @return the resolved configuration map, never {@code null}
      */
     public static Map<String, Object> loadProperties() {
-        Map<String, Object> root = ConfigResources.load();
+        return loadProperties(ConfigResources.activeRoot());
+    }
+
+    /**
+     * Resolves the property map from an already loaded raw configuration map.
+     * @param root the raw merged configuration sources
+     * @return the resolved configuration map, never {@code null}
+     */
+    public static Map<String, Object> loadProperties(Map<String, Object> root) {
         if (root.isEmpty()) {
             LOG.warn("config.yml not found on classpath; using empty properties");
             return Collections.emptyMap();
@@ -191,7 +207,15 @@ public final class ConfigLoader {
      * @return the resolved logging configuration, never {@code null}
      */
     public static LoggingConfig loadLogging() {
-        Map<String, Object> root = ConfigResources.load();
+        return loadLogging(ConfigResources.activeRoot());
+    }
+
+    /**
+     * Builds the logging configuration from an already loaded raw configuration map.
+     * @param root the raw merged configuration sources
+     * @return the resolved logging configuration, never {@code null}
+     */
+    public static LoggingConfig loadLogging(Map<String, Object> root) {
         if (root.isEmpty()) {
             LOG.warn("config.yml not found on classpath; using default logging settings");
             return new LoggingConfig();

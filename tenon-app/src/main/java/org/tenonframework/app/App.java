@@ -4,6 +4,7 @@ import org.tenonframework.context.AppContext;
 import org.tenonframework.context.DefaultAppContext;
 import org.tenonframework.context.env.StandardEnvironment;
 import org.tenonframework.context.event.ApplicationEventMulticaster;
+import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.core.tool.PlaceholderResolver;
@@ -71,43 +72,73 @@ public final class App {
             throw new IllegalArgumentException("mainClass must not be null");
         }
         PlaceholderResolver.setCommandLineArguments(args);
-        AppConfig config = ConfigLoader.load();
-        Map<String, Object> properties = ConfigLoader.loadProperties();
-        LoggingConfig loggingConfig = ConfigLoader.loadLogging();
-        configureLogging(loggingConfig, config.getName());
-        String basePackage = resolveBasePackage(mainClass);
-
-        LOG.info("Starting Tenon app '" + config.getName() + "' in [" + config.getEnv()
-                + "] mode, scanning package '" + basePackage + "'");
-
-        Set<BeanDefinition> definitions = new ClassPathScanner().scan(basePackage);
-        List<com.google.inject.Module> modules = new ArrayList<>();
-        modules.add(new TenonModule(properties, basePackage));
-        List<TenonModuleProvider> providers = discoverModuleProviders();
-        for (TenonModuleProvider provider : providers) {
-            modules.add(provider.getModule(new String[]{basePackage}));
-        }
-        GuiceBeanFactory beanFactory = new GuiceBeanFactory(
-                definitions, modules.toArray(new com.google.inject.Module[0]));
-
-        StandardEnvironment environment = createEnvironment(config);
-        DefaultAppContext context = new DefaultAppContext(
-                beanFactory, environment, new ApplicationEventMulticaster(), null);
-        context.refresh();
-
+        Map<String, Object> root = ConfigResources.load();
+        Map<String, Object> previousRoot = ConfigResources.install(root);
         try {
-            ServerOptions options = ServerOptions.builder()
-                    .port(config.getPort())
-                    .appContext(context)
-                    .webConfig(config.getWeb())
-                    .serverConfig(config.getServerConfig())
-                    .build();
-            ServerFactory.create(options).start();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Tenon server interrupted", e);
+            StartupConfig startup = new StartupConfig(ConfigLoader.load(root),
+                    ConfigLoader.loadProperties(root), ConfigLoader.loadLogging(root));
+            AppConfig config = startup.config();
+            Map<String, Object> properties = startup.properties();
+            configureLogging(startup.loggingConfig(), config.getName());
+            String basePackage = resolveBasePackage(mainClass);
+
+            LOG.info("Starting Tenon app '" + config.getName() + "' in [" + config.getEnv()
+                    + "] mode, scanning package '" + basePackage + "'");
+
+            Set<BeanDefinition> definitions = new ClassPathScanner().scan(basePackage);
+            List<com.google.inject.Module> modules = new ArrayList<>();
+            modules.add(new TenonModule(properties, basePackage));
+            List<TenonModuleProvider> providers = discoverModuleProviders();
+            for (TenonModuleProvider provider : providers) {
+                modules.add(provider.getModule(new String[]{basePackage}));
+            }
+            GuiceBeanFactory beanFactory = new GuiceBeanFactory(
+                    definitions, modules.toArray(new com.google.inject.Module[0]));
+
+            StandardEnvironment environment = createEnvironment(config);
+            DefaultAppContext context = new DefaultAppContext(
+                    beanFactory, environment, new ApplicationEventMulticaster(), null);
+            context.refresh();
+
+            try {
+                ServerOptions options = ServerOptions.builder()
+                        .port(config.getPort())
+                        .appContext(context)
+                        .webConfig(config.getWeb())
+                        .serverConfig(config.getServerConfig())
+                        .build();
+                ServerFactory.create(options).start();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Tenon server interrupted", e);
+            }
+            return context;
+        } catch (RuntimeException | Error e) {
+            ConfigResources.restore(previousRoot);
+            throw e;
         }
-        return context;
+    }
+
+    /**
+     * Resolves the application, property and logging configuration from a single load of the
+     * active configuration sources, avoiding repeated YAML parsing and duplicate load logs.
+     * @return the resolved startup configuration, never {@code null}
+     */
+    public static StartupConfig resolveStartupConfig() {
+        Map<String, Object> root = ConfigResources.load();
+        return new StartupConfig(ConfigLoader.load(root), ConfigLoader.loadProperties(root),
+                ConfigLoader.loadLogging(root));
+    }
+
+    /**
+     * Configuration resolved once at application startup.
+     * @param config the application configuration
+     * @param properties the resolved property map for conditional bean expressions
+     * @param loggingConfig the logging configuration
+     * @author Tang
+     */
+    public record StartupConfig(AppConfig config, Map<String, Object> properties,
+                                LoggingConfig loggingConfig) {
     }
 
     /**
