@@ -46,8 +46,11 @@
         <module>tenon-rpc-registry-etcd</module>
         <module>tenon-web</module>
         <module>tenon-server</module>
+        <module>tenon-server-websocket</module>
         <module>tenon-server-undertow</module>
         <module>tenon-server-tomcat</module>
+        <module>tenon-server-undertow-websocket</module>
+        <module>tenon-server-tomcat-websocket</module>
         <module>tenon-web-cors</module>
         <module>tenon-web-i18n</module>
         <module>tenon-web-validator</module>
@@ -69,6 +72,7 @@
         <netty.version>4.2.22.Final</netty.version>
         <undertow.version>2.3.3.Final</undertow.version>
         <tomcat.version>11.0.30</tomcat.version>
+        <jakarta-websocket.version>2.2.0</jakarta-websocket.version>
         <jackson.version>2.17.2</jackson.version>
         <jaxrs.version>4.0.0</jaxrs.version>
         <slf4j.version>2.0.13</slf4j.version>
@@ -168,6 +172,21 @@
             </dependency>
             <dependency>
                 <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-server-websocket</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-server-undertow-websocket</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-server-tomcat-websocket</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-web-cors</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -230,9 +249,34 @@
                 <version>${undertow.version}</version>
             </dependency>
             <dependency>
+                <groupId>io.undertow</groupId>
+                <artifactId>undertow-servlet</artifactId>
+                <version>${undertow.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.undertow</groupId>
+                <artifactId>undertow-websockets-jsr</artifactId>
+                <version>${undertow.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>org.apache.tomcat.embed</groupId>
                 <artifactId>tomcat-embed-core</artifactId>
                 <version>${tomcat.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-websocket</artifactId>
+                <version>${tomcat.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>jakarta.websocket</groupId>
+                <artifactId>jakarta.websocket-api</artifactId>
+                <version>${jakarta-websocket.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>jakarta.websocket</groupId>
+                <artifactId>jakarta.websocket-client-api</artifactId>
+                <version>${jakarta-websocket.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>

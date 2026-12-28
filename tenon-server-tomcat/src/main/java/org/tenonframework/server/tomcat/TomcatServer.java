@@ -1,5 +1,6 @@
 package org.tenonframework.server.tomcat;
 
+import jakarta.servlet.ServletContainerInitializer;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.Context;
 import org.apache.catalina.LifecycleException;
@@ -10,17 +11,20 @@ import org.apache.coyote.ProtocolHandler;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.server.AbstractServer;
+import org.tenonframework.server.ServerExtension;
 import org.tenonframework.server.ServerOptions;
 import org.tenonframework.server.config.TomcatConfig;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 
 /**
  * Embedded Tomcat 11 provider for the Tenon server SPI.
  *
  * <p>Requests execute directly on Tomcat's servlet worker threads; connection limits, accept
- * backlog and timeouts are managed by the connector.</p>
+ * backlog and timeouts are managed by the connector. Optional features such as WebSocket
+ * are attached through {@link ServerExtension} instances discovered on the classpath.</p>
  *
  * @author Tang
  */
@@ -30,6 +34,7 @@ public final class TomcatServer extends AbstractServer {
 
     private volatile Tomcat tomcat;
     private volatile Connector connector;
+    private volatile ExtensionHandle extensionHandle;
 
     /**
      * Creates a Tomcat server from resolved provider options.
@@ -88,6 +93,12 @@ public final class TomcatServer extends AbstractServer {
                     + ", keepAliveTimeout=" + keepAliveTimeout + ", processorCache=" + processorCache);
         }
         Context context = instance.addContext("", baseDir);
+        ExtensionHandle handle = new ExtensionHandle(instance, context, options);
+        extensionHandle = handle;
+        List<ServerExtension<TomcatExtensionHandle>> active = extensions();
+        for (ServerExtension<TomcatExtensionHandle> extension : active) {
+            extension.beforeStart(handle, options);
+        }
         int maxRequestSize = (int) Math.min(multipartConfig.getMaxRequestSize(), Integer.MAX_VALUE);
         Wrapper servlet = Tomcat.addServlet(context, "tenon",
                 new TenonServlet(dispatcher, maxRequestSize));
@@ -98,12 +109,23 @@ public final class TomcatServer extends AbstractServer {
         } catch (LifecycleException e) {
             throw new IllegalStateException("Failed to start embedded Tomcat", e);
         }
+        for (ServerExtension<TomcatExtensionHandle> extension : active) {
+            extension.afterStart(handle, options);
+        }
         connector = current;
         tomcat = instance;
     }
 
     @Override
     protected void doStop() {
+        ExtensionHandle handle = extensionHandle;
+        extensionHandle = null;
+        List<ServerExtension<TomcatExtensionHandle>> active = extensions();
+        if (handle != null) {
+            for (ServerExtension<TomcatExtensionHandle> extension : active) {
+                extension.beforeStop(handle, options);
+            }
+        }
         Tomcat instance = tomcat;
         if (instance != null) {
             tomcat = null;
@@ -114,6 +136,44 @@ public final class TomcatServer extends AbstractServer {
             } catch (LifecycleException e) {
                 throw new IllegalStateException("Failed to stop embedded Tomcat", e);
             }
+        }
+        if (handle != null) {
+            for (ServerExtension<TomcatExtensionHandle> extension : active) {
+                extension.afterStop(handle, options);
+            }
+        }
+    }
+
+    private static final class ExtensionHandle implements TomcatExtensionHandle {
+
+        private final Tomcat tomcat;
+        private final Context context;
+        private final ServerOptions options;
+
+        private ExtensionHandle(Tomcat tomcat, Context context, ServerOptions options) {
+            this.tomcat = tomcat;
+            this.context = context;
+            this.options = options;
+        }
+
+        @Override
+        public Tomcat tomcat() {
+            return tomcat;
+        }
+
+        @Override
+        public Context context() {
+            return context;
+        }
+
+        @Override
+        public void addServletContainerInitializer(ServletContainerInitializer initializer) {
+            context.addServletContainerInitializer(initializer, null);
+        }
+
+        @Override
+        public ServerOptions options() {
+            return options;
         }
     }
 }

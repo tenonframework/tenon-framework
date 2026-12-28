@@ -18,6 +18,7 @@ import org.tenonframework.log.logback.LogbackConfigurator;
 import org.tenonframework.server.ServerFactory;
 import org.tenonframework.server.ServerOptions;
 
+import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -85,7 +86,8 @@ public final class App {
             LOG.info("Starting Tenon app '" + config.getName() + "' in [" + config.getEnv()
                     + "] mode, scanning package '" + basePackage + "'");
 
-            Set<BeanDefinition> definitions = new ClassPathScanner().scan(basePackage);
+            ClassPathScanner scanner = new ClassPathScanner();
+            Set<BeanDefinition> definitions = scanner.scan(basePackage);
             List<com.google.inject.Module> modules = new ArrayList<>();
             modules.add(new TenonModule(properties, basePackage));
             List<TenonModuleProvider> providers = discoverModuleProviders();
@@ -106,6 +108,8 @@ public final class App {
                         .appContext(context)
                         .webConfig(config.getWeb())
                         .serverConfig(config.getServerConfig())
+                        .websocketEndpoints(scanWebSocketEndpoints(
+                                scanner.scanClasses(basePackage)))
                         .build();
                 ServerFactory.create(options).start();
             } catch (InterruptedException e) {
@@ -175,6 +179,26 @@ public final class App {
     private static String resolveBasePackage(Class<?> mainClass) {
         Package pkg = mainClass.getPackage();
         return pkg == null || pkg.getName().isEmpty() ? "" : pkg.getName();
+    }
+
+    /**
+     * Finds JSR-356 {@code @ServerEndpoint} classes reflectively so that {@code tenon-app} does
+     * not need a compile-time dependency on the Jakarta WebSocket API.
+     * @param classes the discovered classes in the application base package
+     * @return the annotated endpoint classes
+     */
+    private static List<Class<?>> scanWebSocketEndpoints(List<Class<?>> classes) {
+        List<Class<?>> endpoints = new ArrayList<>();
+        for (Class<?> clazz : classes) {
+            for (Annotation annotation : clazz.getAnnotations()) {
+                if ("jakarta.websocket.server.ServerEndpoint".equals(
+                        annotation.annotationType().getName())) {
+                    endpoints.add(clazz);
+                    break;
+                }
+            }
+        }
+        return endpoints;
     }
 
     /**

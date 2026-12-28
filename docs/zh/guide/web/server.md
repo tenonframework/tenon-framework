@@ -70,3 +70,48 @@ server:
 * 优雅停机：停止接入 → 等待在途请求写回响应 → 释放容器资源并关闭 `AppContext`。
 
 嵌入式或测试场景可直接调用 `ServerFactory.create(ServerOptions).start()`，返回提供 `name()`、`boundPort()`、`startAsync()`、`stop()` 的 `Server` 句柄。`examples/example-test-case` 中的 `ServerProviderSwitchTest` 对两个 provider 逐一验证了同一套 MVC 契约。
+
+## WebSocket
+
+`tenon-server-websocket` 基于标准 Jakarta WebSocket 2.2（`jakarta.websocket.*`）构建，在 Tenon 内部仅依赖 `tenon-core`。WebSocket 通过 `ServerExtension` SPI 按需加载：只需额外引入与当前 provider 对应的扩展模块，`tenon-server-undertow` 与 `tenon-server-tomcat` 本身不引入任何 WebSocket 实现依赖。
+
+| Provider | 需额外引入的依赖 | JSR-356 运行时 |
+| --- | --- | --- |
+| Undertow | `org.tenonframework:tenon-server-undertow-websocket` | `undertow-websockets-jsr` |
+| Tomcat | `org.tenonframework:tenon-server-tomcat-websocket` | `tomcat-embed-websocket` |
+
+应用扫描包下的 `@ServerEndpoint` 类会自动注册，同一份端点代码可在两个容器间无缝切换。
+
+```java
+@ServerEndpoint("/ws/echo")
+public class EchoEndpoint {
+    @OnOpen
+    public void onOpen(Session session) {
+        WebSocketSessionRegistry.global().register(session);
+    }
+
+    @OnMessage
+    public void onMessage(Session session, String text) {
+        session.getAsyncRemote().sendText("echo:" + text);
+    }
+
+    @OnClose
+    public void onClose(Session session, CloseReason reason) {
+        WebSocketSessionRegistry.global().unregister(session.getId());
+    }
+}
+```
+
+```yaml
+web:
+  websocket:
+    enabled: true
+    max-text-message-buffer-size: 8192
+    max-binary-message-buffer-size: 8192
+    max-session-idle-timeout: 60000
+    async-send-timeout: 5000
+```
+
+`WebSocketSessionRegistry.global()` 提供 `broadcastText` / `broadcastBinary`，服务停机时会自动关闭所有已注册会话。HTTP Upgrade 请求在进入 `RequestDispatcher` 之前被拦截，普通 HTTP 路由不受影响。`RequestFilter` 与 `Interceptor` 链仅作用于 HTTP 请求，握手鉴权请在 `@OnOpen` 或 `ServerEndpointConfig.Configurator` 中完成。
+
+`examples/example-test-case` 中的 `JakartaWebSocketTest` 对 Undertow 与 Tomcat 逐一验证了同一套 echo 端点。

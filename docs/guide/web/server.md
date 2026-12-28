@@ -70,3 +70,48 @@ All providers run the same `RequestDispatcher`, so the MVC contract is identical
 * graceful shutdown: stop admitting requests, wait for in-flight exchanges, then release container resources and close `AppContext`.
 
 For embedded or test usage, `ServerFactory.create(ServerOptions).start()` returns a `Server` handle exposing `name()`, `boundPort()`, `startAsync()` and `stop()`. `examples/example-test-case` contains `ServerProviderSwitchTest`, which verifies the same MVC contract against both providers.
+
+## WebSocket
+
+`tenon-server-websocket` is built on standard Jakarta WebSocket 2.2 (`jakarta.websocket.*`) and depends only on `tenon-core` inside Tenon. WebSocket support is loaded on demand via the `ServerExtension` SPI: add **only** the extension matching your provider to enable it, leaving `tenon-server-undertow` and `tenon-server-tomcat` free of any WebSocket implementation dependency.
+
+| Provider | Additional dependency | JSR-356 runtime |
+| --- | --- | --- |
+| Undertow | `org.tenonframework:tenon-server-undertow-websocket` | `undertow-websockets-jsr` |
+| Tomcat | `org.tenonframework:tenon-server-tomcat-websocket` | `tomcat-embed-websocket` |
+
+`@ServerEndpoint` classes discovered in the application scan package are registered automatically, and the same endpoint works on both providers.
+
+```java
+@ServerEndpoint("/ws/echo")
+public class EchoEndpoint {
+    @OnOpen
+    public void onOpen(Session session) {
+        WebSocketSessionRegistry.global().register(session);
+    }
+
+    @OnMessage
+    public void onMessage(Session session, String text) {
+        session.getAsyncRemote().sendText("echo:" + text);
+    }
+
+    @OnClose
+    public void onClose(Session session, CloseReason reason) {
+        WebSocketSessionRegistry.global().unregister(session.getId());
+    }
+}
+```
+
+```yaml
+web:
+  websocket:
+    enabled: true
+    max-text-message-buffer-size: 8192
+    max-binary-message-buffer-size: 8192
+    max-session-idle-timeout: 60000
+    async-send-timeout: 5000
+```
+
+`WebSocketSessionRegistry.global()` provides `broadcastText` / `broadcastBinary` and closes all registered sessions on server shutdown. HTTP upgrade requests are intercepted before `RequestDispatcher`, so ordinary HTTP routes are untouched. `RequestFilter` and `Interceptor` chains apply to HTTP only; perform handshake authentication in `@OnOpen` or a `ServerEndpointConfig.Configurator`.
+
+`examples/example-test-case` contains `JakartaWebSocketTest`, which verifies the same echo endpoint against both Undertow and Tomcat.

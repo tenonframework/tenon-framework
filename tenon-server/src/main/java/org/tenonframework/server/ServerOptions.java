@@ -6,6 +6,11 @@ import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
 import org.tenonframework.web.config.WebConfig;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Container-neutral options passed to a {@link ServerProvider} when creating a {@link Server}.
  *
@@ -19,6 +24,7 @@ public final class ServerOptions {
     private final SerializationConfig serializationConfig;
     private final ServerConfig serverConfig;
     private final String serverName;
+    private final List<Class<?>> websocketEndpoints;
 
     private ServerOptions(Builder builder) {
         this.port = builder.port;
@@ -30,6 +36,9 @@ public final class ServerOptions {
         this.serverConfig = builder.serverConfig == null
                 ? new ServerConfig() : builder.serverConfig;
         this.serverName = builder.serverName;
+        this.websocketEndpoints = builder.websocketEndpoints.isEmpty()
+                ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(builder.websocketEndpoints));
     }
 
     /** @return a new builder with default port and configuration */
@@ -67,6 +76,11 @@ public final class ServerOptions {
         return serverName;
     }
 
+    /** @return the discovered JSR-356 {@code @ServerEndpoint} classes, never {@code null} */
+    public List<Class<?>> websocketEndpoints() {
+        return websocketEndpoints;
+    }
+
     /** Fluent builder for {@link ServerOptions}. */
     public static final class Builder {
 
@@ -76,6 +90,7 @@ public final class ServerOptions {
         private SerializationConfig serializationConfig;
         private ServerConfig serverConfig;
         private String serverName;
+        private List<Class<?>> websocketEndpoints = new ArrayList<>();
 
         private Builder() {
         }
@@ -122,6 +137,17 @@ public final class ServerOptions {
         /** @param serverName optional explicit provider name for programmatic selection; @return this builder */
         public Builder serverName(String serverName) {
             this.serverName = serverName;
+            return this;
+        }
+
+        /**
+         * Sets the JSR-356 endpoint classes to register with the container.
+         * @param endpoints the annotated endpoint classes
+         * @return this builder
+         */
+        public Builder websocketEndpoints(Collection<Class<?>> endpoints) {
+            this.websocketEndpoints = endpoints == null
+                    ? new ArrayList<>() : new ArrayList<>(endpoints);
             return this;
         }
 

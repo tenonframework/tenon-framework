@@ -45,6 +45,7 @@ public abstract class AbstractServer implements Server {
     protected final ServerConfig serverConfig;
     protected volatile RequestDispatcher dispatcher;
 
+    private volatile List<ServerExtension<?>> extensions = Collections.emptyList();
     private final AtomicBoolean stopped = new AtomicBoolean();
     private final AtomicBoolean contextClosed = new AtomicBoolean();
     private final AtomicBoolean shutdownHookRegistered = new AtomicBoolean();
@@ -70,6 +71,16 @@ public abstract class AbstractServer implements Server {
      * Stops the container and waits for in-flight requests to complete.
      */
     protected abstract void doStop();
+
+    /**
+     * Returns the optional extensions discovered for this provider. The same extension instances
+     * are shared between {@link #doStart()} and {@link #doStop()}.
+     * @param <T> the container-specific handle type
+     * @return the extensions, never {@code null}
+     */
+    protected final <T> List<ServerExtension<T>> extensions() {
+        return ServerExtensions.cast(extensions);
+    }
 
     /** @return the provider name for startup diagnostics */
     @Override
@@ -122,6 +133,7 @@ public abstract class AbstractServer implements Server {
                 requestFilters, multipartConfig);
         LOG.info("Multipart settings: " + multipartConfig);
         LOG.info("Server provider: " + name());
+        extensions = ServerExtensions.load(name());
         try {
             doStart();
         } catch (RuntimeException e) {

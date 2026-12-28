@@ -72,5 +72,15 @@
             <artifactId>tenon-server-tomcat</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-server-undertow-websocket</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-server-tomcat-websocket</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

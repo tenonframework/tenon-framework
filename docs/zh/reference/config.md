@@ -58,6 +58,16 @@
 | `nullNumberAsZero` | `false` | null 数字 → `0` |
 | `nullArrayAsEmpty` | `false` | null 集合 → `[]` |
 
+## web.websocket
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 是否注册扫描到的 `@ServerEndpoint` 端点（需引入对应 `tenon-server-*-websocket` 扩展模块） |
+| `max-text-message-buffer-size` | `8192` | 默认文本消息缓冲区大小（字节） |
+| `max-binary-message-buffer-size` | `8192` | 默认二进制消息缓冲区大小（字节） |
+| `max-session-idle-timeout` | `0` | 默认会话空闲超时（毫秒，`0` 表示容器默认） |
+| `async-send-timeout` | `0` | 默认异步发送超时（毫秒，`0` 表示容器默认） |
+
 ## web.cors
 
 | 键 | 默认值 | 说明 |

@@ -58,6 +58,16 @@ Applied only when the `tomcat` provider is active.
 | `nullNumberAsZero` | `false` | null number → `0` |
 | `nullArrayAsEmpty` | `false` | null collection → `[]` |
 
+## web.websocket
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Register discovered `@ServerEndpoint` classes (requires the matching `tenon-server-*-websocket` extension) |
+| `max-text-message-buffer-size` | `8192` | Default text message buffer size in bytes |
+| `max-binary-message-buffer-size` | `8192` | Default binary message buffer size in bytes |
+| `max-session-idle-timeout` | `0` | Default session idle timeout in milliseconds (`0` = container default) |
+| `async-send-timeout` | `0` | Default async send timeout in milliseconds (`0` = container default) |
+
 ## web.cors
 
 | Key | Default | Description |

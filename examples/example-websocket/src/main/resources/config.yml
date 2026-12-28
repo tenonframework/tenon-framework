@@ -1,0 +1,46 @@
+app:
+  name: example-websocket
+  port: 8085
+  env: dev
+
+# Container-specific tuning (only the active provider's section is applied).
+# server:
+#   undertow:
+#     io-threads: 11        # default: max(2, CPU cores)
+#     worker-threads: 200   # default: max(4, CPU cores * 2)
+#     buffer-size: 16KB
+#   tomcat:
+#     max-threads: 200      # default: max(4, CPU cores * 2)
+#     min-spare-threads: 4
+
+web:
+  # Serves the browser client in src/main/resources/static/index.html.
+  static:
+    enabled: true
+    path-pattern: /**
+    cache-seconds: 0
+    locations:
+      - classpath:/static/**
+  # Applied by the active tenon-server-*-websocket extension via ServerContainer.
+  websocket:
+    enabled: true
+    max-text-message-buffer-size: 8192
+    max-binary-message-buffer-size: 8192
+    max-session-idle-timeout: 300000
+    async-send-timeout: 5000
+
+logging:
+  logger:
+    "root":
+      level: INFO
+  appender:
+    console:
+      enable: true
+      level: INFO
+    file:
+      enable: false
+      name: "logs/${app.name}"
+      level: INFO
+      extension: ".log"
+      maxFileSize: "10MB"
+      maxHistory: "7"

@@ -4,6 +4,7 @@ import org.tenonframework.app.AppConfig;
 import org.tenonframework.app.ConfigLoader;
 import org.tenonframework.context.AppContext;
 import org.tenonframework.context.ConfigurableAppContext;
+import org.tenonframework.ioc.bind.ClassPathScanner;
 import org.tenonframework.test.context.TenonTestContext;
 import org.tenonframework.server.Server;
 import org.tenonframework.server.ServerFactory;
@@ -13,7 +14,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.lang.annotation.Annotation;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -71,7 +75,8 @@ public final class TenonHttpServer implements AutoCloseable {
                     .port(0)
                     .appContext(context)
                     .webConfig(config.getWeb())
-                    .serverConfig(config.getServerConfig());
+                    .serverConfig(config.getServerConfig())
+                    .websocketEndpoints(scanWebSocketEndpoints(packages));
             if (provider != null) {
                 options.serverName(provider);
             }
@@ -84,6 +89,20 @@ public final class TenonHttpServer implements AutoCloseable {
             }
             throw e;
         }
+    }
+
+    private static List<Class<?>> scanWebSocketEndpoints(String... packages) {
+        List<Class<?>> endpoints = new ArrayList<>();
+        for (Class<?> clazz : new ClassPathScanner().scanClasses(packages)) {
+            for (Annotation annotation : clazz.getAnnotations()) {
+                if ("jakarta.websocket.server.ServerEndpoint".equals(
+                        annotation.annotationType().getName())) {
+                    endpoints.add(clazz);
+                    break;
+                }
+            }
+        }
+        return endpoints;
     }
 
     /**
