@@ -153,12 +153,13 @@ datasource:
       # Mixed style: findByUser is XML, the other methods keep annotation SQL.
       mapper-locations:
         - classpath:mapper/db2/*.xml
+  # H2 in MySQL compatibility mode so regression tests need no external database service.
   db3:
-    driver: com.mysql.cj.jdbc.Driver
-    url: "jdbc:mysql://127.0.0.1:3306/tenon?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
-    username: root
-    password: "12345678"
-    pool-name: tenon-db3-mysql-pool
+    driver: org.h2.Driver
+    url: "jdbc:h2:mem:tenon_db3;MODE=MySQL;DB_CLOSE_DELAY=-1;INIT=CREATE TABLE IF NOT EXISTS products(id BIGINT PRIMARY KEY, name VARCHAR(100), category VARCHAR(50), price DECIMAL(10,2), stock INT)"
+    username: sa
+    password: ""
+    pool-name: tenon-db3-h2-pool
     maximum-pool-size: 5
     minimum-idle: 1
     mybatis:
