@@ -1,5 +1,22 @@
 # Quick start
 
+## 0. Generate a template project (optional)
+
+From a local checkout of `tenon-framework`, run the scaffolding script:
+
+```bash
+./tools/generate-template-project.sh
+```
+
+It prompts for `groupId`, `artifactId`, `version` (default `1.0.0-SNAPSHOT`) and `package`, then displays a summary for confirmation. After you confirm, an empty Maven project is created under `~/Downloads/<artifactId>` with:
+
+- `pom.xml` — imports `tenon-parent` as a BOM and declares `tenon-app` plus `tenon-server-undertow` (Java 17, shade fat jar)
+- `src/main/resources/config.yml` — minimal `app` and console logging settings
+- `src/main/java/<package>/Main.java` — `App.start(Main.class, args)` entry point
+- `.gitignore`
+
+If the target directory already exists and is not empty, the script aborts without overwriting anything. Skip to step 1 if you prefer to create the project manually.
+
 ## 1. Add dependencies
 
 Tenon is distributed as a multi-module Maven project. Import `tenon-parent` as a BOM so all Tenon modules share one version, then add only the modules you need:

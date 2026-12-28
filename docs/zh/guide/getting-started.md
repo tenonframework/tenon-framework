@@ -1,5 +1,22 @@
 # 快速开始
 
+## 0. 生成模板工程（可选）
+
+在本地 `tenon-framework` 仓库目录下运行脚手架脚本：
+
+```bash
+./tools/generate-template-project.sh
+```
+
+脚本会依次提示输入 `groupId`、`artifactId`、`version`（默认 `1.0.0-SNAPSHOT`）和 `package`，随后展示汇总信息等待确认。确认后会在 `~/Downloads/<artifactId>` 下创建一个空的 Maven 工程，包含：
+
+- `pom.xml`：以 BOM 方式导入 `tenon-parent`，声明 `tenon-app` 与 `tenon-server-undertow`（Java 17，Shade 打 fat jar）
+- `src/main/resources/config.yml`：最小 `app` 与 console 日志配置
+- `src/main/java/<package>/Main.java`：`App.start(Main.class, args)` 入口类
+- `.gitignore`
+
+若目标目录已存在且非空，脚本会中止且不会覆盖任何文件。如需手动创建工程，请直接从第 1 节开始。
+
 ## 1. 准备依赖
 
 Tenon 以多模块 Maven 工程形式提供。先以 BOM 方式导入 `tenon-parent` 统一管理版本，再按需引入模块：
