@@ -167,21 +167,21 @@ LOADED → RUNNING → STOPPING → STOPPED → UNLOADED
 
 ## 可运行示例
 
-`examples/example-maven-plugin` 是完整演示：宿主通过 `PluginManager` 提供 `/api/plugins` 管理接口，示例插件 `plugins/` 实现 `TenonPlugin` 与宿主接口 `GreeterApi`，并在 `start` 中注册动态控制器 `/api/plugin/greeter/greet`：
+`examples/example-plugin` 是完整演示：宿主通过 `PluginManager` 提供 `/api/plugins` 管理接口，示例插件 `plugins/` 实现 `TenonPlugin` 与宿主接口 `GreeterApi`，并在 `start` 中注册动态控制器 `/api/plugin/greeter/greet`：
 
 ```bash
-mvn clean package -pl examples/example-maven-plugin -am -DskipTests
-./examples/example-maven-plugin/plugins/build.sh          # 生成 target/greeter-plugin.jar
-java -jar examples/example-maven-plugin/target/tenon-external/example-maven-plugin-1.0.0.jar
+mvn clean package -pl examples/example-plugin -am -DskipTests
+./examples/example-plugin/plugins/build.sh          # 生成 target/greeter-plugin.jar
+java -jar examples/example-plugin/target/tenon-external/example-plugin-1.0.0.jar
 
-curl -X POST "http://localhost:8087/api/plugins/load?jar=$PWD/examples/example-maven-plugin/target/greeter-plugin.jar"
-curl "http://localhost:8087/api/plugins/greeter/greet?name=Tenon"  # 通过宿主接口调用
-curl "http://localhost:8087/api/plugin/greeter/greet?name=Tenon"   # 插件注册的动态路由
-curl -X POST "http://localhost:8087/api/plugins/greeter/unload"    # 返回泄漏报告
-curl -i "http://localhost:8087/api/plugin/greeter/greet"           # 卸载后 404
+curl -X POST "http://localhost:8088/api/plugins/load?jar=$PWD/examples/example-plugin/target/greeter-plugin.jar"
+curl "http://localhost:8088/api/plugins/greeter/greet?name=Tenon"  # 通过宿主接口调用
+curl "http://localhost:8088/api/plugin/greeter/greet?name=Tenon"   # 插件注册的动态路由
+curl -X POST "http://localhost:8088/api/plugins/greeter/unload"    # 返回泄漏报告
+curl -i "http://localhost:8088/api/plugin/greeter/greet"           # 卸载后 404
 ```
 
-`./plugins/build.sh 1.1.0` 可以构建新版本插件；覆盖原 jar 后调用 `POST /api/plugins/greeter/reload`（或先 `load` 再 `reload`）即可加载新版本。
+`./examples/example-plugin/plugins/build.sh 1.1.0` 可以构建新版本插件；覆盖原 jar 后调用 `POST /api/plugins/greeter/reload`（或先 `load` 再 `reload`）即可加载新版本。
 
 ## 与 `tenon-loader` 的关系
 

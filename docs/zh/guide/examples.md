@@ -73,20 +73,35 @@ POST   /users                 JSON 请求体绑定
 ## example-maven-plugin
 
 `tenon-maven-plugin` 打包插件的可运行示例：默认 external 布局（可执行 jar 与同级 `lib/` 目录），
-同时作为运行期插件宿主；`-Dtenon.layout=layered` 可切换为 layered 布局并生成
-`target/tenon-layers/` Docker 缓存分层。
+`-Dtenon.layout=layered` 可切换为 layered 布局并生成 `target/tenon-layers/` Docker 缓存分层。
 
 | 路径 | 演示内容 |
 | --- | --- |
 | `pom.xml` | `repackage` 配置及带注释的可选参数 |
 | `Main.java` / `controller/BuildInfoController.java` | `GET /api/hello` 与 `GET /api/build-info`，返回当前布局、`Start-Class`、类加载器与可执行归档中的依赖列表 |
-| `index.html` | 由 `tenon-web-static` 在 `/index.html` 提供的静态打包信息页（页面内也可加载/卸载/重载插件） |
-| `plugin/GreeterApi.java` | 宿主 API 接口；插件通过 parent-first 共享同一份接口类型 |
-| `controller/PluginController.java` | 基于 `PluginManager` 的管理接口：列表、`POST /api/plugins/load`、`POST /api/plugins/{id}/unload`（返回泄漏报告）、`POST /api/plugins/{id}/reload`、`GET /api/plugins/{id}/greet` |
-| `plugins/` | 独立示例插件：`GreeterPlugin` 实现 `TenonPlugin` 与 `GreeterApi`，并注册动态控制器 `/api/plugin/greeter/greet`；`build.sh` 用 `javac` + `jar` 打包并写入插件 manifest |
-| `README.md` / `README-zh.md` | 两种布局的构建、运行、Docker 与运行期插件命令 |
+| `index.html` | 由 `tenon-web-static` 在 `/index.html` 提供的静态打包信息页 |
+| `README.md` / `README-zh.md` | 两种布局的构建、运行与 Docker 命令 |
 
-完整参数说明见[构建与运行](/zh/guide/build)，插件机制见[运行时插件](/zh/guide/plugins)，运行期操作步骤见示例 README。
+完整参数说明见[构建与运行](/zh/guide/build)，运行期插件见 [example-plugin](#example-plugin)
+与[运行时插件](/zh/guide/plugins)，操作步骤见示例 README。
+
+## example-plugin
+
+`tenon-plugin` 的可运行示例：宿主通过 `PluginManager` 管理独立插件 jar，每个 jar 由独立的
+`PluginClassLoader` 加载，示例插件把 JAX-RS 控制器注册为动态路由。监听 `8088` 端口，并在
+`/index.html` 提供插件控制台。
+
+| 路径 | 演示内容 |
+| --- | --- |
+| `pom.xml` | 依赖 `tenon-app` + `tenon-plugin`；external 布局的 `lib/` 为独立插件编译提供 classpath |
+| `src/main/java/com/example/pluginhost/GreeterApi.java` | 宿主 API 接口；插件通过 parent-first 共享同一份接口类型 |
+| `src/main/java/com/example/pluginhost/controller/PluginController.java` | 基于 `PluginManager` 的管理接口：列表、`POST /api/plugins/load`、`POST /api/plugins/{id}/unload`（返回泄漏报告）、`POST /api/plugins/{id}/reload`、`GET /api/plugins/{id}/greet` |
+| `src/main/resources/config.yml` | 顶格 `plugin` 段（`dir`、`auto-start`、`unload-timeout`） |
+| `src/main/resources/static/index.html` | 由 `tenon-web-static` 在 `/index.html` 提供的插件控制台 |
+| `plugins/` | 独立示例插件：`GreeterPlugin` 实现 `TenonPlugin` 与 `GreeterApi`，并注册动态控制器 `/api/plugin/greeter/greet`；`build.sh` 用 `javac` + `jar` 打包并写入插件 manifest |
+| `README.md` / `README-zh.md` | 构建、运行与加载/调用/卸载/重载命令 |
+
+框架细节见[运行时插件](/zh/guide/plugins)，操作步骤见示例 README。
 
 ## example-swagger
 

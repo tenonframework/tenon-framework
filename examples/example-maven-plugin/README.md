@@ -22,13 +22,6 @@ pom.xml                                      tenon-maven-plugin repackage config
 src/main/java/com/example/mavenplugin/
   Main.java                                  App.start(Main.class, args)
   controller/BuildInfoController.java        GET /api/hello and GET /api/build-info
-  controller/PluginController.java           PluginManager endpoints (load / unload / reload / greet)
-  plugin/GreeterApi.java                     host API interface shared with plugins
-plugins/
-  build.sh                                   javac + jar build script with plugin manifest
-  src/com/example/plugin/GreeterPlugin.java  sample TenonPlugin + GreeterApi implementation
-  src/com/example/plugin/controller/GreeterController.java  dynamic controller from the plugin
-  META-INF/services/org.tenonframework.plugin.TenonPlugin    plugin SPI descriptor
 src/main/resources/
   config.yml                                 app.port 8087 and web.static
   static/index.html                          packaging inspector page served by tenon-web-static
@@ -65,7 +58,7 @@ You can also regenerate only the layers from an existing jar with `mvn tenon:lay
 
 ## External layout (default)
 
-The POM sets `<tenon.layout>external</tenon.layout>` so the plugin demo below works out of the box:
+The POM sets `<tenon.layout>external</tenon.layout>` so dependencies live in a sibling `lib/` directory by default:
 
 ```bash
 mvn clean package -pl examples/example-maven-plugin -am -DskipTests \
@@ -116,84 +109,6 @@ renders the result of `/api/build-info` (layout, archive path, class loader and 
 `libraryDirectory: lib`; in the layered layout it returns `layout: layered` and
 `libraryDirectory: BOOT-INF/lib`. Running `Main` directly from an IDE reports `packaged: false`.
 
-## Runtime plugins (tenon-plugin)
-
-The example also shows the `external` layout acting as a plugin host through `tenon-plugin`'s
-`PluginManager`. Every plugin jar is loaded by its own `PluginClassLoader` (parent-first by
-default, so `TenonPlugin`, `GreeterApi` and JAX-RS annotations are shared with the host) and can
-be loaded, invoked, unloaded, replaced and reloaded. The plugin registers the controller
-`/api/plugin/greeter/greet` in `start`; after unload that route returns 404. The sample plugin
-lives under `plugins/` and is built with `javac` + `jar` only. Top-level `plugin` configuration in `config.yml`:
-
-```yaml
-plugin:
-  enabled: true
-  dir: plugins          # relative to the working directory; override with -Dplugin.dir=... or PLUGIN_DIR
-  auto-start: true      # load every *.jar in dir at startup
-  unload-timeout: 10000 # milliseconds to wait for in-flight calls while unloading
-```
-
-```bash
-# 1) Package the example with the external layout (default)
-mvn clean package -pl examples/example-maven-plugin -am -DskipTests
-
-# 2) Build the standalone plugin jar against target/classes and target/tenon-external/lib
-./examples/example-maven-plugin/plugins/build.sh          # version 1.0.0
-./examples/example-maven-plugin/plugins/build.sh 1.1.0    # new version for the reload demo
-
-# 3) Start the application (the default plugins directory is empty from the repo root)
-java -jar examples/example-maven-plugin/target/tenon-external/example-maven-plugin-1.0.0.jar
-```
-
-In another terminal, load, invoke, unload and reload **while the server is running**:
-
-```bash
-JAR="$(pwd)/examples/example-maven-plugin/target/greeter-plugin.jar"
-
-# Load and start (returns PluginInfo: version, state, class, class loader, controller count)
-curl -X POST "http://localhost:8087/api/plugins/load?jar=$JAR"
-
-# Invoke through the host API (withPlugin counts in-flight calls and switches TCCL)
-curl "http://localhost:8087/api/plugins/greeter/greet?name=Tenon"
-
-# The dynamic controller contributed by the plugin
-curl "http://localhost:8087/api/plugin/greeter/greet?name=Tenon"
-
-# Unload: drains in-flight calls, runs cleanups, routes/drivers/threads, returns a leak report
-curl -X POST "http://localhost:8087/api/plugins/greeter/unload"
-# {"id":"greeter","clean":true,"threads":[],"failedCleanups":[],"deregisteredDrivers":[]}
-
-# Dynamic route is gone after unload
-curl -i "http://localhost:8087/api/plugin/greeter/greet"
-
-# Load again, replace the jar (e.g. ./plugins/build.sh 1.1.0) and reload to pick up the new version
-curl -X POST "http://localhost:8087/api/plugins/load?jar=$JAR"
-curl -X POST "http://localhost:8087/api/plugins/greeter/reload"
-```
-
-To auto-load at startup, put the jar in `plugins/` or point the runtime at a directory:
-
-```bash
-mkdir -p /tmp/tenon-plugins && cp examples/example-maven-plugin/target/greeter-plugin.jar /tmp/tenon-plugins/
-java -Dplugin.dir=/tmp/tenon-plugins \
-  -jar examples/example-maven-plugin/target/tenon-external/example-maven-plugin-1.0.0.jar
-curl http://localhost:8087/api/plugins      # greeter is already running
-```
-
-The page at <http://localhost:8087/index.html> also exposes load, list, invoke, unload and reload
-buttons.
-
-> **Warning — local demonstration only:** `POST /api/plugins/load` loads arbitrary jars and is
-> equivalent to executing code from them; never expose it beyond a trusted local environment.
-
-Unlike the earlier `TenonLauncher.loadLibrary` approach, `PluginManager` plugins own an isolated
-class loader: unloading closes the `PluginClassLoader` and drops manager references so it can be
-garbage collected; controllers, managed executors, cleanup callbacks, shutdown hooks and JDBC
-drivers registered by the plugin are released on unload, and leftovers are reported in
-`PluginLeakReport`. Reload loads the replacement jar in a fresh class loader, so old classes do
-not linger. Already loaded classes are still never replaced in place: unload (`unload` or
-`reload`) first.
-
 ## Packaging plugin options
 
 All parameters are optional. The POM sets `mainClass` and pins `layout` to `${tenon.layout}`
@@ -218,3 +133,4 @@ All parameters are optional. The POM sets `mainClass` and pins `layout` to `${te
 
 - [Build and run](../../docs/guide/build.md)
 - [Example projects](../../docs/guide/examples.md)
+- [Runtime plugin example](../example-plugin/README.md)

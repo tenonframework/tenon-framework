@@ -1,6 +1,6 @@
 package com.example.plugin.controller;
 
-import com.example.mavenplugin.plugin.GreeterApi;
+import com.example.pluginhost.GreeterApi;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;

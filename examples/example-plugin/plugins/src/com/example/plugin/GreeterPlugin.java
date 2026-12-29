@@ -1,6 +1,6 @@
 package com.example.plugin;
 
-import com.example.mavenplugin.plugin.GreeterApi;
+import com.example.pluginhost.GreeterApi;
 import com.example.plugin.controller.GreeterController;
 import org.tenonframework.plugin.PluginContext;
 import org.tenonframework.plugin.TenonPlugin;

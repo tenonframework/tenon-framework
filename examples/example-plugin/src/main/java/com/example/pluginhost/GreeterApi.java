@@ -1,4 +1,4 @@
-package com.example.mavenplugin.plugin;
+package com.example.pluginhost;
 
 /**
  * Host API implemented by the sample plugin.

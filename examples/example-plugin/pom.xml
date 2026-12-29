@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.tenonframework</groupId>
+        <artifactId>tenon-examples</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <artifactId>example-plugin</artifactId>
+    <name>Tenon Example Plugin</name>
+    <description>Runtime plugin example: PluginManager lifecycle, isolated PluginClassLoader, dynamic controllers and unload leak reports</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-app</artifactId>
+        </dependency>
+        <!-- The host uses the PluginManager API directly and binds it into Guice through App. -->
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-plugin</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-server-undertow</artifactId>
+        </dependency>
+        <!-- Serves src/main/resources/static/index.html at /index.html. -->
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-web-static</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                The external layout keeps every dependency jar in target/tenon-external/lib, which
+                plugins/build.sh uses as the compile classpath for the standalone plugin jar.
+                Plugin jars themselves are never copied into lib/: they live in the dedicated
+                plugins/ directory managed by PluginManager.
+            -->
+            <plugin>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                        <configuration>
+                            <layout>external</layout>
+                            <mainClass>com.example.pluginhost.Main</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -73,22 +73,38 @@ See [RPC](/guide/rpc#protobuf-proto-services) and each example's README for comm
 ## example-maven-plugin
 
 A runnable demonstration of `tenon-maven-plugin` packaging: the external layout (default in this
-example) that writes the executable jar plus a sibling `lib/` directory and serves as a runtime
-plugin host, and the layered layout (`-Dtenon.layout=layered`) with `target/tenon-layers/` Docker
-cache layers.
+example) that writes the executable jar plus a sibling `lib/` directory, and the layered layout
+(`-Dtenon.layout=layered`) with `target/tenon-layers/` Docker cache layers.
 
 | Path | Demonstrates |
 | --- | --- |
 | `pom.xml` | `repackage` configuration with documented optional parameters |
 | `Main.java` / `controller/BuildInfoController.java` | `GET /api/hello` and `GET /api/build-info`, reporting the active layout, `Start-Class`, class loader and dependency list from the executable archive |
-| `resources/static/index.html` | Static packaging inspector page served by `tenon-web-static` at `/index.html` (also loads, unloads and reloads plugins) |
-| `plugin/GreeterApi.java` | Host API interface shared with plugins through parent-first loading |
-| `controller/PluginController.java` | `PluginManager` endpoints: list, `POST /api/plugins/load`, `POST /api/plugins/{id}/unload` (leak report), `POST /api/plugins/{id}/reload`, `GET /api/plugins/{id}/greet` |
-| `plugins/` | Standalone sample plugin: `GreeterPlugin` implements `TenonPlugin` and `GreeterApi` and registers the dynamic controller `/api/plugin/greeter/greet`; `build.sh` packages it with `javac` + `jar` and plugin manifest attributes |
-| `README.md` / `README-zh.md` | Build, run, Docker and runtime plugin commands for both layouts |
+| `resources/static/index.html` | Static packaging inspector page served by `tenon-web-static` at `/index.html` |
+| `README.md` / `README-zh.md` | Build, run and Docker commands for both layouts |
 
-See [Build and run](/guide/build#external-dependency-layout) for the full option reference,
-[Runtime plugins](/guide/plugins) for the plugin framework and the example README for the
+See [Build and run](/guide/build#external-dependency-layout) for the full option reference and
+the example README for the walkthrough. For runtime plugins, see [example-plugin](#example-plugin)
+and the [Runtime plugins](/guide/plugins) guide.
+
+## example-plugin
+
+A runnable demonstration of `tenon-plugin`: the host manages standalone plugin jars through
+`PluginManager`, each loaded in its own `PluginClassLoader`, and the sample plugin contributes a
+JAX-RS controller as a dynamic route. Listens on port `8088` and serves a plugin console at
+`/index.html`.
+
+| Path | Demonstrates |
+| --- | --- |
+| `pom.xml` | `tenon-app` + `tenon-plugin` dependencies; external layout supplies `lib/` for the standalone plugin build |
+| `src/main/java/com/example/pluginhost/GreeterApi.java` | Host API interface shared with plugins through parent-first loading |
+| `src/main/java/com/example/pluginhost/controller/PluginController.java` | `PluginManager` endpoints: list, `POST /api/plugins/load`, `POST /api/plugins/{id}/unload` (leak report), `POST /api/plugins/{id}/reload`, `GET /api/plugins/{id}/greet` |
+| `src/main/resources/config.yml` | Top-level `plugin` section (`dir`, `auto-start`, `unload-timeout`) |
+| `src/main/resources/static/index.html` | Plugin console served by `tenon-web-static` at `/index.html` |
+| `plugins/` | Standalone sample plugin: `GreeterPlugin` implements `TenonPlugin` and `GreeterApi` and registers the dynamic controller `/api/plugin/greeter/greet`; `build.sh` packages it with `javac` + `jar` and plugin manifest attributes |
+| `README.md` / `README-zh.md` | Build, run, load / invoke / unload / reload commands |
+
+See [Runtime plugins](/guide/plugins) for the framework details and the example README for the
 walkthrough.
 
 ## example-swagger

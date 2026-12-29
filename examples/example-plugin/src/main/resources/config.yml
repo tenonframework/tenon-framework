@@ -1,0 +1,32 @@
+app:
+  name: example-plugin
+  port: 8088
+
+# Serves src/main/resources/static/index.html from the packaged classpath (BOOT-INF/classes).
+web:
+  static:
+    enabled: true
+    path-pattern: /**
+    cache-seconds: 0
+    locations:
+      - classpath:/static/**
+
+# Plugin runtime: jars in `dir` (relative to the working directory) are loaded into isolated
+# PluginClassLoaders at startup, and more jars can be loaded/unloaded at runtime over HTTP.
+# `dir` can be overridden with -Dplugin.dir=... or PLUGIN_DIR.
+plugin:
+  enabled: true
+  dir: plugins
+  auto-start: true
+  unload-timeout: 10000
+
+logging:
+  logger:
+    "root":
+      level: INFO
+  appender:
+    console:
+      enable: true
+      level: INFO
+    file:
+      enable: false

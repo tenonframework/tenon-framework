@@ -19,7 +19,7 @@ Tenon 是基于 **Guice 7**、**Undertow / Tomcat** 与 **Jakarta RESTful Web Se
 
 **按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、OpenAPI 3.1 接口文档生成（`tenon-doc-swagger`，配置位于 `doc.swagger.*`，自动合并运行期动态路由）与内嵌 Swagger UI 在线调试（`tenon-doc-swagger-ui`，`doc.swagger-ui.*`）、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存），RPC（`tenon-rpc` + `tenon-rpc-grpc` + `tenon-rpc-registry-etcd`）：客户端代理、超时、重试、`ThreadValue` 元数据传播、内嵌 gRPC Netty 服务端与基于 etcd 的服务注册发现，以及运行时插件（`tenon-plugin`，配置位于 `plugin.*`）。
 
-**运行时插件** — `tenon-plugin` 从独立的 `plugins/` 目录（或运行期指定路径）把 jar 加载进每个插件独立的 `PluginClassLoader`（默认 parent-first，可按包前缀开启 child-first），提供完整生命周期（`load` / `unload` / `reload`）、在途调用排空、受管线程与线程池、JDBC 驱动注销与 `PluginLeakReport` 泄漏报告。插件可把 JAX-RS 控制器注册为以插件 id 归属的动态路由，卸载时自动注销并刷新 `/v3/api-docs`。参见[运行时插件文档](docs/zh/guide/plugins.md)与 `examples/example-maven-plugin`。
+**运行时插件** — `tenon-plugin` 从独立的 `plugins/` 目录（或运行期指定路径）把 jar 加载进每个插件独立的 `PluginClassLoader`（默认 parent-first，可按包前缀开启 child-first），提供完整生命周期（`load` / `unload` / `reload`）、在途调用排空、受管线程与线程池、JDBC 驱动注销与 `PluginLeakReport` 泄漏报告。插件可把 JAX-RS 控制器注册为以插件 id 归属的动态路由，卸载时自动注销并刷新 `/v3/api-docs`。参见[运行时插件文档](docs/zh/guide/plugins.md)与 `examples/example-plugin`。
 
 **数据对象** — `tenon-data` 提供不可变的 `PageRequest`、`Page<T>`、`QueryResult<T>`、`Sort` / `Order` 与无状态的 `Paging` 算法；`tenon-data-mybatis` 另提供 `PageQuery` 分页助手与基于白名单的 `OrderBy` 片段生成。
 
@@ -103,7 +103,7 @@ curl http://localhost:8080/hello
 
 响应为 JSON 字符串 `"hello tenon"` —— 除 `RawBody` / `StreamBody` 外，返回值统一按 JSON 序列化。
 
-可运行示例位于 `examples/`：`example-mvc`（Controller / Service / 拦截器）、`example-data-mybatis`（多数据源）、`example-maven-plugin`（打包插件：layered 与 external 布局，以及运行时插件）、`example-swagger`（OpenAPI 3.1 + Swagger UI）、`example-websocket`、`example-test-case`（集中回归测试）。配置项、注解与 API 明细见[参考手册](docs/zh/reference/config.md)。
+可运行示例位于 `examples/`：`example-mvc`（Controller / Service / 拦截器）、`example-data-mybatis`（多数据源）、`example-maven-plugin`（打包插件：layered 与 external 布局）、`example-plugin`（运行时插件：独立类加载器、动态路由与卸载泄漏报告）、`example-swagger`（OpenAPI 3.1 + Swagger UI）、`example-websocket`、`example-test-case`（集中回归测试）。配置项、注解与 API 明细见[参考手册](docs/zh/reference/config.md)。
 
 ## 前后端实战项目：tenon-admin
 

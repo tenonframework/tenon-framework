@@ -2,7 +2,7 @@
 # Builds the sample plugin jar against the compiled host classes and packaged dependencies.
 #
 # Usage:
-#   mvn package -pl examples/example-maven-plugin -am -DskipTests   # build the host first
+#   mvn package -pl examples/example-plugin -am -DskipTests   # build the host first
 #   ./plugins/build.sh [version]                                    # default version 1.0.0
 #
 # The jar contains only the plugin classes, META-INF/services descriptor and a manifest with
@@ -18,7 +18,7 @@ version="${1:-1.0.0}"
 output="$module/target/greeter-plugin.jar"
 
 if [[ ! -d "$classes" ]]; then
-    echo "Host classes not found at $classes; run 'mvn package' on example-maven-plugin first." >&2
+    echo "Host classes not found at $classes; run 'mvn package' on example-plugin first." >&2
     exit 1
 fi
 if [[ ! -d "$lib" ]]; then

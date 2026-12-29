@@ -1,6 +1,6 @@
-package com.example.mavenplugin.controller;
+package com.example.pluginhost.controller;
 
-import com.example.mavenplugin.plugin.GreeterApi;
+import com.example.pluginhost.GreeterApi;
 import com.google.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;

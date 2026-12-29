@@ -52,7 +52,7 @@
                 what can be tuned:
 
                 - layout: this example defaults to external (see the tenon.layout property above)
-                  so the runtime plugin demo can add jars to lib/; build the layered layout with
+                  so dependencies live in a sibling lib/ directory; build the layered layout with
                   -Dtenon.layout=layered (embeds jars under BOOT-INF/lib and writes Docker layers).
                 - classifier: leave empty to replace the primary artifact; set e.g. "exec" to keep
                   the thin jar as the primary artifact and attach the executable jar instead.

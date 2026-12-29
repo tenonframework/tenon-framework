@@ -167,21 +167,21 @@ Route snapshots are published to `DynamicRouteRegistry` with a monotonically inc
 
 ## Runnable example
 
-`examples/example-maven-plugin` demonstrates the whole flow: the host exposes management endpoints under `/api/plugins` through `PluginManager`, and the sample plugin in `plugins/` implements `TenonPlugin` plus the host interface `GreeterApi`, registering the dynamic controller `/api/plugin/greeter/greet` in `start`:
+`examples/example-plugin` demonstrates the whole flow: the host exposes management endpoints under `/api/plugins` through `PluginManager`, and the sample plugin in `plugins/` implements `TenonPlugin` plus the host interface `GreeterApi`, registering the dynamic controller `/api/plugin/greeter/greet` in `start`:
 
 ```bash
-mvn clean package -pl examples/example-maven-plugin -am -DskipTests
-./examples/example-maven-plugin/plugins/build.sh          # builds target/greeter-plugin.jar
-java -jar examples/example-maven-plugin/target/tenon-external/example-maven-plugin-1.0.0.jar
+mvn clean package -pl examples/example-plugin -am -DskipTests
+./examples/example-plugin/plugins/build.sh          # builds target/greeter-plugin.jar
+java -jar examples/example-plugin/target/tenon-external/example-plugin-1.0.0.jar
 
-curl -X POST "http://localhost:8087/api/plugins/load?jar=$PWD/examples/example-maven-plugin/target/greeter-plugin.jar"
-curl "http://localhost:8087/api/plugins/greeter/greet?name=Tenon"  # invoked via host API
-curl "http://localhost:8087/api/plugin/greeter/greet?name=Tenon"   # plugin dynamic route
-curl -X POST "http://localhost:8087/api/plugins/greeter/unload"    # leak report
-curl -i "http://localhost:8087/api/plugin/greeter/greet"           # 404 after unload
+curl -X POST "http://localhost:8088/api/plugins/load?jar=$PWD/examples/example-plugin/target/greeter-plugin.jar"
+curl "http://localhost:8088/api/plugins/greeter/greet?name=Tenon"  # invoked via host API
+curl "http://localhost:8088/api/plugin/greeter/greet?name=Tenon"   # plugin dynamic route
+curl -X POST "http://localhost:8088/api/plugins/greeter/unload"    # leak report
+curl -i "http://localhost:8088/api/plugin/greeter/greet"           # 404 after unload
 ```
 
-`./plugins/build.sh 1.1.0` builds a new version; overwrite the jar and call `POST /api/plugins/greeter/reload` (or `load` then `reload`) to pick it up without restarting.
+`./examples/example-plugin/plugins/build.sh 1.1.0` builds a new version; overwrite the jar and call `POST /api/plugins/greeter/reload` (or `load` then `reload`) to pick it up without restarting.
 
 ## Relation to `tenon-loader`
 

@@ -21,11 +21,6 @@
               border-radius: 8px; padding: 1rem; overflow: auto; max-height: 24rem; }
         .badge { display: inline-block; padding: .1rem .55rem; border-radius: 999px;
                  background: rgba(37, 99, 235, .14); color: #2563eb; font-weight: 600; }
-        input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: .45rem .6rem;
-                min-width: 24rem; max-width: 100%; }
-        button { padding: .45rem .9rem; cursor: pointer; }
-        .row { display: flex; gap: .5rem; flex-wrap: wrap; margin: .75rem 0; }
-        .error { color: #b91c1c; }
     </style>
 </head>
 <body>
@@ -36,7 +31,6 @@
     <div class="links">
         <a href="/api/hello?name=Tenon">/api/hello</a>
         <a href="/api/build-info">/api/build-info</a>
-        <a href="/api/plugins">/api/plugins</a>
         <a href="/index.html">/index.html</a>
     </div>
 
@@ -44,25 +38,6 @@
     <table>
         <tbody id="summary"><tr><td colspan="2">Loading /api/build-info...</td></tr></tbody>
     </table>
-
-    <h2>Plugins (runtime pluggable)</h2>
-    <p class="subtitle">Each plugin runs in its own <code>PluginClassLoader</code>. Load a jar while the
-        application is running, call host APIs through the plugin, open the controller it registered
-        at <code>/api/plugin/greeter/greet</code>, then unload it (the route returns 404) or reload it
-        from a replaced jar. Unloading returns a leak report listing leftover threads.</p>
-    <div class="row">
-        <input id="plugin-jar" type="text" placeholder="absolute path to greeter-plugin.jar">
-        <button id="plugin-load" type="button">Load plugin</button>
-        <button id="plugin-refresh" type="button">Refresh</button>
-    </div>
-    <pre id="plugin-status">Loading /api/plugins...</pre>
-    <div class="row" id="plugin-actions">
-        <button type="button" data-action="greet">Greet via host API</button>
-        <button type="button" data-action="route">Open dynamic route</button>
-        <button type="button" data-action="reload">Reload (replaced jar)</button>
-        <button type="button" data-action="unload">Unload (leak report)</button>
-    </div>
-    <pre id="plugin-output"></pre>
 
     <h2>Dependencies</h2>
     <pre id="dependencies">Loading...</pre>
@@ -117,88 +92,6 @@ fetch('/api/build-info')
         document.getElementById('dependencies').textContent = message;
         document.getElementById('dependencies').className = 'error';
     });
-
-function refreshPlugins(prefix) {
-    return fetch('/api/plugins')
-        .then(function (response) { return response.json(); })
-        .then(function (info) {
-            var list = (info.plugins || []).map(function (plugin) {
-                return plugin.id + ' v' + plugin.version + ' [' + plugin.state + ']'
-                    + ' — ' + plugin.description
-                    + '\n    ' + plugin.class + ' via ' + plugin.classLoader
-                    + ' (controllers=' + plugin.controllers + ')'
-                    + '\n    jar: ' + plugin.source;
-            });
-            var text = list.length
-                ? 'Plugins in ' + info.directory + ' (' + info.count + '):\n' + list.join('\n')
-                : 'No plugins loaded from ' + info.directory
-                    + '. Build plugins/greeter-plugin.jar and load it above.';
-            document.getElementById('plugin-status').textContent = (prefix ? prefix + '\n' : '') + text;
-        })
-        .catch(function (error) {
-            document.getElementById('plugin-status').textContent = 'Unable to load /api/plugins: ' + error.message;
-        });
-}
-
-function showOutput(label, response) {
-    return response.text().then(function (text) {
-        var output = document.getElementById('plugin-output');
-        try {
-            output.textContent = label + ' (HTTP ' + response.status + '):\n'
-                + JSON.stringify(JSON.parse(text), null, 2);
-        } catch (e) {
-            output.textContent = label + ' (HTTP ' + response.status + '):\n' + text;
-        }
-    });
-}
-
-document.getElementById('plugin-refresh').addEventListener('click', function () {
-    refreshPlugins();
-});
-
-document.getElementById('plugin-actions').addEventListener('click', function (event) {
-    var action = event.target.getAttribute('data-action');
-    if (!action) {
-        return;
-    }
-    if (action === 'greet') {
-        fetch('/api/plugins/greeter/greet?name=Tenon')
-            .then(function (response) { return showOutput('Greet via host API', response); });
-        return;
-    }
-    if (action === 'route') {
-        fetch('/api/plugin/greeter/greet?name=Tenon')
-            .then(function (response) { return showOutput('Dynamic controller route', response); });
-        return;
-    }
-    var suffix = action === 'unload' ? 'unload' : 'reload';
-    fetch('/api/plugins/greeter/' + suffix, { method: 'POST' })
-        .then(function (response) { return showOutput('POST /api/plugins/greeter/' + suffix, response); })
-        .then(function () { return refreshPlugins(); });
-});
-
-document.getElementById('plugin-load').addEventListener('click', function () {
-    var jar = document.getElementById('plugin-jar').value.trim();
-    var status = document.getElementById('plugin-status');
-    if (!jar) {
-        status.textContent = 'Enter the absolute path of a plugin jar.';
-        return;
-    }
-    status.textContent = 'Loading ' + jar + '...';
-    fetch('/api/plugins/load?jar=' + encodeURIComponent(jar), { method: 'POST' })
-        .then(function (response) { return response.json(); })
-        .then(function (result) {
-            if (result.error) {
-                status.textContent = 'Load failed: ' + result.error;
-                status.className = 'error';
-                return;
-            }
-            return refreshPlugins(result.message);
-        })
-        .catch(function (error) { status.textContent = 'Load failed: ' + error.message; });
-});
-
-refreshPlugins();
 </script>
 </body>
 </html>
