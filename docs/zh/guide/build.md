@@ -34,7 +34,7 @@ JAVA_HOME=/path/to/jdk25 mvn clean package
 
 ## 打包产物
 
-`mvn package` 通过 **tenon-maven-plugin**（`repackage` goal）把可运行示例的主产物替换为自包含可执行 jar；原始瘦 jar 保留为 `target/*.jar.original` 并以 `original` classifier 附加，供需要其类的下游模块依赖：
+`mvn package` 通过 **tenon-maven-plugin**（`repackage` goal）把可运行示例的主产物替换为可执行 jar；原始瘦 jar 保留为 `target/*.jar.original` 并以 `original` classifier 附加，供需要其类的下游模块依赖。下方全部参数的可运行示例见 [`examples/example-maven-plugin`](https://github.com/tenonframework/tenon-framework/blob/main/examples/example-maven-plugin/README-zh.md)。默认 `<layout>layered</layout>` 将依赖嵌套在 jar 内；`<layout>external</layout>` 则把依赖放到同级 `lib/` 目录：
 
 ```bash
 java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
@@ -68,7 +68,7 @@ java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0.jar
 
 ## Docker 分层构建
 
-`repackage` 同时生成 `target/tenon-layers/` 分层目录与 `Dockerfile`。层按变更频率从低到高排列，业务代码改动时 Docker 可复用前面所有层：
+默认 `layered` 布局下，`repackage` 同时生成 `target/tenon-layers/` 分层目录与 `Dockerfile`。层按变更频率从低到高排列，业务代码改动时 Docker 可复用前面所有层：
 
 | 层 | 内容 | 失效条件 |
 | --- | --- | --- |
@@ -93,14 +93,58 @@ ENTRYPOINT ["java", "-cp", "/app", "org.tenonframework.loader.TenonLauncher"]
 
 `TenonLauncher` 从 `/app/META-INF/MANIFEST.MF` 读取 `Start-Class`，装配 `BOOT-INF/classes` 与 `BOOT-INF/lib` 的上下文类加载器并调用应用 `main`，镜像内无需解压，也不存在重复的 jar。`EXPOSE` 默认取 `config.yml` 的 `app.port`（无配置时为 8080），可用 `-Dtenon.dockerfile.port=9090` 或 `<dockerfilePort>` 覆盖。
 
-也可以执行 `mvn tenon:layers`，仅从已有可执行 jar 重新生成分层目录与 Dockerfile。
+也可以执行 `mvn tenon:layers`，仅从已有可执行 jar 重新生成分层目录与 Dockerfile；该 goal 仅支持 `layered` 布局。
+
+## 外置依赖布局
+
+通过 `<layout>external</layout>`（或 `-Dtenon.layout=external`）把所有依赖 jar 放到可执行 jar 外部：
+
+```xml
+<plugin>
+    <groupId>org.tenonframework</groupId>
+    <artifactId>tenon-maven-plugin</artifactId>
+    <executions>
+        <execution>
+            <goals><goal>repackage</goal></goals>
+            <configuration>
+                <layout>external</layout>
+                <mainClass>com.example.Main</mainClass> <!-- 可选，自动探测 -->
+                <!-- 可选，以下为默认值 -->
+                <outputDirectory>${project.build.directory}/tenon-external</outputDirectory>
+                <libDirectory>lib</libDirectory>
+                <generateDockerfile>true</generateDockerfile>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+可执行 jar 使用 `${project.build.finalName}.jar`；若希望文件名就是 `run.jar`，在 POM 中设置 `<build><finalName>run</finalName></build>` 即可。默认产物结构：
+
+```text
+target/tenon-external/
+├── example-swagger-1.0.0.jar
+└── lib/
+    ├── a.jar
+    └── b.jar
+```
+
+启动方式不变：`java -jar target/tenon-external/example-swagger-1.0.0.jar`。manifest 中声明 `Tenon-Layout: external` 与 `Tenon-Lib: lib`；`TenonLauncher` 根据可执行 jar 所在目录（而非当前工作目录）解析 `lib/`，先按 `BOOT-INF/classpath.idx` 顺序加载，再按文件名排序追加 `lib/` 中的额外 jar。因此替换或新增依赖都无需重新打包 jar。可通过 `-Dtenon.lib=/opt/app/lib` 或 `TENON_LIB` 覆盖目录位置；每次构建会先清空 `lib/` 再复制，避免已移除的依赖残留。
+
+运行期可通过 `TenonLauncher.loadLibrary(Path)` 追加 jar，但仅对尚未加载的类与资源生效；已加载的类、Guice 绑定与启动期 SPI 模块不会重载，真实升级依赖仍需重启。设置 `<generateDockerfile>true</generateDockerfile>` 会生成先拷贝 `lib/`、后拷贝 jar 的 Dockerfile，利于分层缓存：
+
+```dockerfile
+COPY lib/ /app/lib/
+COPY example-swagger-1.0.0.jar /app/example-swagger-1.0.0.jar
+ENTRYPOINT ["java", "-jar", "/app/example-swagger-1.0.0.jar"]
+```
 
 ## 打包方式对比
 
 | 方式 | 产物 | 优点 | 缺点 |
 | --- | --- | --- | --- |
-| 可执行分层 jar（当前） | 可执行 `*.jar` + `target/tenon-layers/` | 本地一条 `java -jar` 即可运行，Docker layer 缓存友好，SPI 描述符天然隔离 | 需要 `tenon-maven-plugin` |
-| thin jar + `lib/` | 主 jar + 依赖目录 | 依赖不变时 Docker 可复用 layer | 需要维护 classpath 与分发目录 |
+| 可执行分层 jar（默认） | 可执行 `*.jar` + `target/tenon-layers/` | 本地一条 `java -jar` 即可运行，Docker layer 缓存友好，SPI 描述符天然隔离 | 需要 `tenon-maven-plugin` |
+| 外置依赖布局（`layout=external`） | 主 jar + 同级 `lib/` 目录 | 替换或新增依赖无需重打 jar；Docker 可复用 `lib/` 层 | jar 与目录必须一起分发 |
 | `jlink` / 原生镜像 | 裁剪运行时 | 体积小、启动快 | 反射、SPI、动态代理需额外配置 |
 
 ## 运行时版本矩阵

@@ -5,6 +5,7 @@ import org.tenonframework.server.config.ServerConfig;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
 import org.tenonframework.web.config.WebConfig;
+import org.tenonframework.web.route.DynamicRouteRegistry;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -25,6 +26,8 @@ public final class ServerOptions {
     private final ServerConfig serverConfig;
     private final String serverName;
     private final List<Class<?>> websocketEndpoints;
+    private final DynamicRouteRegistry dynamicRouteRegistry;
+    private final List<Runnable> shutdownCallbacks;
 
     private ServerOptions(Builder builder) {
         this.port = builder.port;
@@ -39,6 +42,10 @@ public final class ServerOptions {
         this.websocketEndpoints = builder.websocketEndpoints.isEmpty()
                 ? Collections.emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(builder.websocketEndpoints));
+        this.dynamicRouteRegistry = builder.dynamicRouteRegistry;
+        this.shutdownCallbacks = builder.shutdownCallbacks.isEmpty()
+                ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(builder.shutdownCallbacks));
     }
 
     /** @return a new builder with default port and configuration */
@@ -81,6 +88,16 @@ public final class ServerOptions {
         return websocketEndpoints;
     }
 
+    /** @return the optional shared dynamic route registry, or {@code null} */
+    public DynamicRouteRegistry dynamicRouteRegistry() {
+        return dynamicRouteRegistry;
+    }
+
+    /** @return callbacks invoked after the container stops and before the context closes */
+    public List<Runnable> shutdownCallbacks() {
+        return shutdownCallbacks;
+    }
+
     /** Fluent builder for {@link ServerOptions}. */
     public static final class Builder {
 
@@ -91,6 +108,8 @@ public final class ServerOptions {
         private ServerConfig serverConfig;
         private String serverName;
         private List<Class<?>> websocketEndpoints = new ArrayList<>();
+        private DynamicRouteRegistry dynamicRouteRegistry;
+        private List<Runnable> shutdownCallbacks = new ArrayList<>();
 
         private Builder() {
         }
@@ -148,6 +167,30 @@ public final class ServerOptions {
         public Builder websocketEndpoints(Collection<Class<?>> endpoints) {
             this.websocketEndpoints = endpoints == null
                     ? new ArrayList<>() : new ArrayList<>(endpoints);
+            return this;
+        }
+
+        /**
+         * Sets a shared registry that receives runtime-contributed routes so other components
+         * such as OpenAPI generation can observe them.
+         * @param dynamicRouteRegistry the registry
+         * @return this builder
+         */
+        public Builder dynamicRouteRegistry(DynamicRouteRegistry dynamicRouteRegistry) {
+            this.dynamicRouteRegistry = dynamicRouteRegistry;
+            return this;
+        }
+
+        /**
+         * Adds a callback invoked after the container stops and before the application context
+         * closes, for example to unload runtime plugins while host beans are still available.
+         * @param callback the callback
+         * @return this builder
+         */
+        public Builder onShutdown(Runnable callback) {
+            if (callback != null) {
+                this.shutdownCallbacks.add(callback);
+            }
             return this;
         }
 

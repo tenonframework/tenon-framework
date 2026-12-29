@@ -110,6 +110,15 @@ public final class LayerLayout {
         if (!application.contains(TenonArchive.CLASSES_PREFIX)) {
             return 8080;
         }
+        return detectPort(archive);
+    }
+
+    /**
+     * Detects the HTTP port from {@code BOOT-INF/classes/config.yml} inside the archive.
+     * @param archive the executable jar
+     * @return the configured port, or {@code 8080} when unavailable
+     */
+    static int detectPort(Path archive) {
         try (ZipFile zip = new ZipFile(archive.toFile())) {
             ZipEntry config = zip.getEntry(TenonArchive.CLASSES_PREFIX + "config.yml");
             if (config == null) {

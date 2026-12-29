@@ -55,6 +55,7 @@ public final class RequestDispatcher {
     private final List<Interceptor> interceptors;
     private final List<RequestFilter> requestFilters;
     private final MultipartConfig multipartConfig;
+    private final DynamicRoutes dynamicRoutes;
 
     /**
      * Creates a dispatcher bound to the compiled route table and shared MVC runtime.
@@ -70,6 +71,14 @@ public final class RequestDispatcher {
                              ObjectMapper serializationMapper, ArgumentResolver argumentResolver,
                              List<Interceptor> interceptors, List<RequestFilter> requestFilters,
                              MultipartConfig multipartConfig) {
+        this(routes, compiledRoutes, serializationMapper, argumentResolver, interceptors,
+                requestFilters, multipartConfig, null);
+    }
+
+    RequestDispatcher(RouteTrie routes, Map<Route, CompiledRoute> compiledRoutes,
+                      ObjectMapper serializationMapper, ArgumentResolver argumentResolver,
+                      List<Interceptor> interceptors, List<RequestFilter> requestFilters,
+                      MultipartConfig multipartConfig, DynamicRoutes dynamicRoutes) {
         this.routes = routes;
         this.compiledRoutes = compiledRoutes == null ? Collections.emptyMap() : compiledRoutes;
         this.serializationMapper = serializationMapper;
@@ -77,6 +86,7 @@ public final class RequestDispatcher {
         this.interceptors = interceptors == null ? Collections.emptyList() : interceptors;
         this.requestFilters = requestFilters == null ? Collections.emptyList() : requestFilters;
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
+        this.dynamicRoutes = dynamicRoutes;
     }
 
     /**
@@ -126,9 +136,17 @@ public final class RequestDispatcher {
                 }
             }
 
-            RouteMatch match = routes.match(request.getMethod(), request.getPath());
-            if (match == null && "HEAD".equalsIgnoreCase(request.getMethod())) {
-                match = routes.match("GET", request.getPath());
+            String method = request.getMethod();
+            String path = request.getPath();
+            RouteMatch match = routes.match(method, path);
+            if (match == null && dynamicRoutes != null) {
+                match = dynamicRoutes.match(method, path);
+            }
+            if (match == null && "HEAD".equalsIgnoreCase(method)) {
+                match = routes.match("GET", path);
+                if (match == null && dynamicRoutes != null) {
+                    match = dynamicRoutes.match("GET", path);
+                }
             }
             if (match == null) {
                 writeJson(exchange, HTTP_NOT_FOUND,
@@ -165,7 +183,10 @@ public final class RequestDispatcher {
             WebContextHolder.set(context);
 
             Route route = match.getRoute();
-            CompiledRoute compiled = compiledRoutes.get(route);
+            boolean dynamic = !compiledRoutes.containsKey(route);
+            CompiledRoute compiled = dynamic
+                    ? (dynamicRoutes == null ? null : dynamicRoutes.compiled(route))
+                    : compiledRoutes.get(route);
             InterceptorChain chain = compiled == null
                     ? new InterceptorChain(interceptors, context, route)
                     : new InterceptorChain(compiled.staticInterceptors(),
@@ -174,11 +195,26 @@ public final class RequestDispatcher {
             Throwable failure = null;
             try {
                 if (chain.beforeHandle()) {
-                    result = compiled == null
-                            ? route.getMethod().invoke(route.getController(),
-                                    argumentResolver.resolve(route.getMethod(), request,
-                                            match.getPathParams(), context, route.getController()))
-                            : compiled.invoke(request, match.getPathParams(), context);
+                    ClassLoader controllerLoader = route.getController().getClass().getClassLoader();
+                    Thread thread = Thread.currentThread();
+                    boolean switchLoader = dynamic && controllerLoader != null
+                            && controllerLoader != thread.getContextClassLoader();
+                    ClassLoader previousLoader = switchLoader
+                            ? thread.getContextClassLoader() : null;
+                    if (switchLoader) {
+                        thread.setContextClassLoader(controllerLoader);
+                    }
+                    try {
+                        result = compiled == null
+                                ? route.getMethod().invoke(route.getController(),
+                                        argumentResolver.resolve(route.getMethod(), request,
+                                                match.getPathParams(), context, route.getController()))
+                                : compiled.invoke(request, match.getPathParams(), context);
+                    } finally {
+                        if (switchLoader) {
+                            thread.setContextClassLoader(previousLoader);
+                        }
+                    }
                     chain.afterHandle(result);
                 }
             } catch (Throwable t) {

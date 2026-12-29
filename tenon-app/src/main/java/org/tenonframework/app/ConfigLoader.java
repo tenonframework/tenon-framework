@@ -14,7 +14,9 @@ import org.tenonframework.server.config.TomcatConfig;
 import org.tenonframework.server.config.UndertowConfig;
 import org.tenonframework.web.config.MultipartConfig;
 import org.tenonframework.web.config.SerializationConfig;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -58,6 +60,18 @@ import java.util.Map;
  *     boolAsInt: false
  *     nullAsWriteable: false
  *     enumAsName: false
+ * </pre>
+ *
+ * <p>The optional {@code tenon.plugin} section configures the runtime plugin framework:</p>
+ * <pre>
+ * tenon:
+ *   plugin:
+ *     enabled: true
+ *     dir: plugins
+ *     auto-start: true
+ *     unload-timeout: 10000
+ *     child-first-packages:
+ *       - com.acme.thirdparty
  * </pre>
  *
  * <p>The optional {@code logging} section configures logger levels and appenders:</p>
@@ -150,6 +164,17 @@ public final class ConfigLoader {
     private static final String KEY_EXTENSION = "extension";
     private static final String KEY_MAX_FILE_SIZE = "maxFileSize";
     private static final String KEY_MAX_HISTORY = "maxHistory";
+    private static final String KEY_TENON = "tenon";
+    private static final String KEY_PLUGIN = "plugin";
+    private static final String KEY_DIR = "dir";
+    private static final String KEY_AUTO_START = "auto-start";
+    private static final String KEY_AUTO_START_ALIAS = "autoStart";
+    private static final String KEY_CHILD_FIRST_PACKAGES = "child-first-packages";
+    private static final String KEY_CHILD_FIRST_PACKAGES_ALIAS = "childFirstPackages";
+    private static final String KEY_UNLOAD_TIMEOUT = "unload-timeout";
+    private static final String KEY_UNLOAD_TIMEOUT_ALIAS = "unloadTimeout";
+    private static final String KEY_UNLOAD_TIMEOUT_MILLIS = "unload-timeout-millis";
+    private static final String KEY_UNLOAD_TIMEOUT_MILLIS_ALIAS = "unloadTimeoutMillis";
 
     /**
      * Prevents instantiation of this utility class.
@@ -245,6 +270,31 @@ public final class ConfigLoader {
                 sectionOf(sectionOf(root, KEY_WEB), KEY_MULTIPART));
         applySerialization(config.getWeb().getSerialization(),
                 sectionOf(sectionOf(root, KEY_WEB), KEY_SERIALIZATION));
+        applyPlugin(config.getPlugin(),
+                sectionOf(sectionOf(root, KEY_TENON), KEY_PLUGIN));
+    }
+
+    /**
+     * Applies the {@code tenon.plugin} section of the parsed root map.
+     * @param config the target plugin configuration
+     * @param section the parsed plugin section
+     */
+    private static void applyPlugin(PluginConfig config, Map<?, ?> section) {
+        if (section.isEmpty()) {
+            return;
+        }
+        config.setEnabled(readBoolean(section, KEY_ENABLED, config.isEnabled()));
+        String dir = readString(section, KEY_DIR);
+        if (dir != null) {
+            config.setDirectory(dir);
+        }
+        config.setAutoStart(readBoolean(section, config.isAutoStart(),
+                KEY_AUTO_START, KEY_AUTO_START_ALIAS));
+        config.setUnloadTimeoutMillis(readLong(section, config.getUnloadTimeoutMillis(),
+                KEY_UNLOAD_TIMEOUT, KEY_UNLOAD_TIMEOUT_ALIAS,
+                KEY_UNLOAD_TIMEOUT_MILLIS, KEY_UNLOAD_TIMEOUT_MILLIS_ALIAS));
+        config.setChildFirstPackages(readStringList(section,
+                KEY_CHILD_FIRST_PACKAGES, KEY_CHILD_FIRST_PACKAGES_ALIAS));
     }
 
     /**
@@ -461,6 +511,66 @@ public final class ConfigLoader {
             }
         }
         return defaultValue;
+    }
+
+    /**
+     * Reads a long value from a map, checking the given keys in order.
+     * @param map the source map
+     * @param defaultValue the value used when absent or invalid
+     * @param keys the candidate keys
+     * @return the parsed value
+     */
+    private static long readLong(Map<?, ?> map, long defaultValue, String... keys) {
+        for (String key : keys) {
+            Object value = map.get(key);
+            if (value == null) {
+                continue;
+            }
+            if (value instanceof Number) {
+                return ((Number) value).longValue();
+            }
+            try {
+                return Long.parseLong(String.valueOf(value).trim());
+            } catch (NumberFormatException ignored) {
+                LOG.warn("Invalid integer for '" + key + "': " + value);
+            }
+        }
+        return defaultValue;
+    }
+
+    /**
+     * Reads a string list from a map. Values may be YAML lists or comma-separated strings.
+     * @param map the source map
+     * @param keys the candidate keys
+     * @return the string list, or {@code null} when absent
+     */
+    private static List<String> readStringList(Map<?, ?> map, String... keys) {
+        for (String key : keys) {
+            Object value = map.get(key);
+            if (value == null) {
+                continue;
+            }
+            List<String> items = new ArrayList<>();
+            if (value instanceof Iterable<?> iterable) {
+                for (Object item : iterable) {
+                    if (item != null && !String.valueOf(item).trim().isEmpty()) {
+                        items.add(String.valueOf(item).trim());
+                    }
+                }
+                return items;
+            }
+            String text = String.valueOf(value).trim();
+            if (text.isEmpty()) {
+                return items;
+            }
+            for (String part : text.split(",")) {
+                if (!part.trim().isEmpty()) {
+                    items.add(part.trim());
+                }
+            }
+            return items;
+        }
+        return null;
     }
 
     /**

@@ -34,7 +34,7 @@ JAVA_HOME=/path/to/jdk25 mvn clean package
 
 ## Packaging output
 
-`mvn package` uses **tenon-maven-plugin** (`repackage` goal) to replace the primary artifact of runnable examples with a self-contained executable jar. The original thin jar is kept as `target/*.jar.original` and attached under the `original` classifier for downstream modules that need its classes:
+`mvn package` uses **tenon-maven-plugin** (`repackage` goal) to replace the primary artifact of runnable examples with a self-contained executable jar. See [`examples/example-maven-plugin`](https://github.com/tenonframework/tenon-framework/blob/main/examples/example-maven-plugin/README.md) for a runnable demonstration of every option below. The original thin jar is kept as `target/*.jar.original` and attached under the `original` classifier for downstream modules that need its classes. The default `<layout>layered</layout>` embeds dependencies; `<layout>external</layout>` keeps them in a sibling `lib/` directory instead:
 
 ```bash
 java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
@@ -68,7 +68,7 @@ If startup reports `MissingImplementation` or a module does not activate, check 
 
 ## Docker layered build
 
-`repackage` also writes `target/tenon-layers/` containing one directory per layer plus a generated `Dockerfile`. Layers are ordered from least to most volatile so Docker reuses unchanged layers when only application code changes:
+In the default layered layout, `repackage` also writes `target/tenon-layers/` containing one directory per layer plus a generated `Dockerfile`. Layers are ordered from least to most volatile so Docker reuses unchanged layers when only application code changes:
 
 | Layer | Content | Invalidated when |
 | --- | --- | --- |
@@ -93,14 +93,58 @@ ENTRYPOINT ["java", "-cp", "/app", "org.tenonframework.loader.TenonLauncher"]
 
 `TenonLauncher` reads `Start-Class` from `/app/META-INF/MANIFEST.MF`, installs a context class loader over `BOOT-INF/classes` and `BOOT-INF/lib`, and invokes the application's `main`. No extraction or duplicated jar is needed inside the image. `EXPOSE` defaults to `app.port` from `config.yml` (8080 if absent); override with `-Dtenon.dockerfile.port=9090` or `<dockerfilePort>`.
 
-You can also run `mvn tenon:layers` to regenerate only the layered directory and Dockerfile from an existing executable jar.
+You can also run `mvn tenon:layers` to regenerate only the layered directory and Dockerfile from an existing executable jar. The goal only supports the layered layout.
+
+## External dependency layout
+
+Set `<layout>external</layout>` (or `-Dtenon.layout=external`) to keep all dependency jars outside the executable jar:
+
+```xml
+<plugin>
+    <groupId>org.tenonframework</groupId>
+    <artifactId>tenon-maven-plugin</artifactId>
+    <executions>
+        <execution>
+            <goals><goal>repackage</goal></goals>
+            <configuration>
+                <layout>external</layout>
+                <mainClass>com.example.Main</mainClass> <!-- optional, auto-detected -->
+                <!-- optional, defaults shown -->
+                <outputDirectory>${project.build.directory}/tenon-external</outputDirectory>
+                <libDirectory>lib</libDirectory>
+                <generateDockerfile>true</generateDockerfile>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+The executable jar uses `${project.build.finalName}.jar`; set `<build><finalName>run</finalName></build>` when you want the file to be literally `run.jar`. The default output is:
+
+```text
+target/tenon-external/
+├── example-swagger-1.0.0.jar
+└── lib/
+    ├── a.jar
+    └── b.jar
+```
+
+Startup is unchanged: `java -jar target/tenon-external/example-swagger-1.0.0.jar`. The manifest declares `Tenon-Layout: external` and `Tenon-Lib: lib`. `TenonLauncher` resolves the library directory relative to the jar location rather than the working directory, loads jars listed in `BOOT-INF/classpath.idx` in order, and then appends any additional jars found in `lib/` sorted by file name. Dependencies can therefore be replaced or added without repackaging the jar. Override the location with `-Dtenon.lib=/opt/app/lib` or `TENON_LIB`; the build cleans `lib/` before copying so removed dependencies do not linger.
+
+At runtime, application code can add a jar with `TenonLauncher.loadLibrary(Path)`. Only classes and resources not loaded before become visible; already loaded classes, Guice bindings and startup SPI modules are not reloaded, so restart after real dependency upgrades. With `<generateDockerfile>true</generateDockerfile>` the plugin writes a Dockerfile that copies `lib/` before the jar for better layer caching:
+
+```dockerfile
+COPY lib/ /app/lib/
+COPY example-swagger-1.0.0.jar /app/example-swagger-1.0.0.jar
+ENTRYPOINT ["java", "-jar", "/app/example-swagger-1.0.0.jar"]
+```
 
 ## Packaging options compared
 
 | Option | Output | Pros | Cons |
 | --- | --- | --- | --- |
-| executable layered jar (current) | executable `*.jar` + `target/tenon-layers/` | One `java -jar` locally, Docker layer cache-friendly, SPI descriptors stay intact | Requires `tenon-maven-plugin` |
-| thin jar + `lib/` | Main jar + dependency directory | Docker reuses the layer when dependencies are unchanged | Classpath and distribution directory must be maintained |
+| executable layered jar (default) | executable `*.jar` + `target/tenon-layers/` | One `java -jar` locally, Docker layer cache-friendly, SPI descriptors stay intact | Requires `tenon-maven-plugin` |
+| external layout (`layout=external`) | final jar + `lib/` directory | Replace or add dependencies without rebuilding the jar; Docker reuses the `lib/` layer | Directory and jar must be deployed together |
 | `jlink` / native image | Trimmed runtime | Small size, fast startup | Reflection, SPI and dynamic proxies need extra configuration |
 
 ## Runtime version matrix

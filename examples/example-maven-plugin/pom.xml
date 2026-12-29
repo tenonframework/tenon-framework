@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.tenonframework</groupId>
+        <artifactId>tenon-examples</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <artifactId>example-maven-plugin</artifactId>
+    <name>Tenon Example Maven Plugin</name>
+    <description>Packaging example: tenon-maven-plugin layered and external layouts, Docker layers and executable jars</description>
+
+    <properties>
+        <!-- Default layout for this example; override with -Dtenon.layout=layered on the command line. -->
+        <tenon.layout>external</tenon.layout>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-app</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-server-undertow</artifactId>
+        </dependency>
+        <!-- Serves src/main/resources/static/index.html at /index.html. -->
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-web-static</artifactId>
+        </dependency>
+        <!--
+            Compile-time only: TenonLauncher is supplied by the executable archive itself at runtime.
+            The example uses it to expose the packaging layout and archive path via /api/build-info.
+        -->
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-loader</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                tenon-maven-plugin replaces the primary artifact with an executable jar during the
+                package phase and writes target/tenon-layers/ (one directory per Docker layer plus
+                a Dockerfile). All parameters below are optional; they are spelled out to document
+                what can be tuned:
+
+                - layout: this example defaults to external (see the tenon.layout property above)
+                  so the runtime plugin demo can add jars to lib/; build the layered layout with
+                  -Dtenon.layout=layered (embeds jars under BOOT-INF/lib and writes Docker layers).
+                - classifier: leave empty to replace the primary artifact; set e.g. "exec" to keep
+                  the thin jar as the primary artifact and attach the executable jar instead.
+                - attachOriginal: true (default) attaches the thin jar with classifier "original".
+                - skip: skips repackaging.
+                - mainClass: detected automatically from the single main method when omitted.
+                - generateLayers / layersDirectory: control the Docker layer output (layered only).
+                - generateDockerfile / dockerfilePort / baseImage: Dockerfile options for external.
+
+                Both layouts are exercised from the command line in README.md.
+            -->
+            <plugin>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                        <configuration>
+                            <layout>${tenon.layout}</layout>
+                            <mainClass>com.example.mavenplugin.Main</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

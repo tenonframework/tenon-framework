@@ -31,6 +31,7 @@ The project contains 31 Maven modules: 21 framework modules (including `tenon-ap
 | `tenon-doc-swagger-ui` | `org.tenonframework.doc.swagger.ui` | Embedded Swagger UI (WebJar) for interactive API debugging |
 | `tenon-test` | `org.tenonframework.test` | JUnit 5 / TestNG integration, `@Stub`, HTTP test server |
 | `tenon-app` | `org.tenonframework.app` | Bootstrap facade: read `config.yml` and start the server |
+| `tenon-plugin` | `org.tenonframework.plugin` | Runtime plugin framework: isolated `PluginClassLoader`, lifecycle, unload cleanups and leak reports |
 
 ### Example modules
 

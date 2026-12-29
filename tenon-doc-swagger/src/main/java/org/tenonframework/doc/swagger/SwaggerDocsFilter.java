@@ -11,15 +11,18 @@ import org.tenonframework.web.Context;
 import org.tenonframework.web.Request;
 import org.tenonframework.web.adapt.RawBody;
 import org.tenonframework.web.filter.RequestFilter;
+import org.tenonframework.web.route.DynamicRouteRegistry;
 import org.tenonframework.web.route.Route;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Request filter that serves the generated OpenAPI 3.1 document at {@code doc.swagger.path}
- * (default {@code /v3/api-docs}). The document is built once on first request from the
- * container's registered routes and cached for subsequent requests.
+ * (default {@code /v3/api-docs}). The document is built from the container's registered
+ * routes, including runtime-contributed routes from {@link DynamicRouteRegistry}, and cached
+ * until the dynamic route revision changes.
  *
  * @author Tang
  */
@@ -38,6 +41,7 @@ public final class SwaggerDocsFilter implements RequestFilter {
     private final SwaggerConfiguration config;
     private final String[] basePackages;
     private volatile byte[] cachedDocument;
+    private volatile long cachedRevision = -1L;
 
     /**
      * Creates the filter with configuration resolved from the container and {@code config.yml}.
@@ -78,16 +82,23 @@ public final class SwaggerDocsFilter implements RequestFilter {
      * @return the document bytes
      */
     public byte[] document() {
+        DynamicRouteRegistry registry = dynamicRouteRegistry();
+        long revision = registry == null ? 0L : registry.revision();
         byte[] cached = cachedDocument;
-        if (cached != null) {
+        if (cached != null && cachedRevision == revision) {
             return cached;
         }
         synchronized (this) {
-            if (cachedDocument == null) {
-                List<Route> routes = SwaggerRouteScanner.scan(injector);
+            revision = registry == null ? 0L : registry.revision();
+            if (cachedDocument == null || cachedRevision != revision) {
+                List<Route> routes = new ArrayList<>(SwaggerRouteScanner.scan(injector));
+                if (registry != null) {
+                    routes.addAll(registry.routes());
+                }
                 String text = new SwaggerOpenApiGenerator(config, basePackages)
                         .generateDocument(routes);
                 cachedDocument = text.getBytes(StandardCharsets.UTF_8);
+                cachedRevision = revision;
             }
             return cachedDocument;
         }
@@ -113,6 +124,15 @@ public final class SwaggerDocsFilter implements RequestFilter {
     public int order() {
         // After CORS and i18n filters, before route dispatch.
         return Integer.MIN_VALUE + 200;
+    }
+
+    private DynamicRouteRegistry dynamicRouteRegistry() {
+        if (injector == null) {
+            return null;
+        }
+        Binding<DynamicRouteRegistry> binding =
+                injector.getExistingBinding(Key.get(DynamicRouteRegistry.class));
+        return binding == null ? null : binding.getProvider().get();
     }
 
     private static SwaggerConfiguration resolveConfiguration(Injector injector) {

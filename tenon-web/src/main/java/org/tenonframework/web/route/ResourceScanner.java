@@ -11,6 +11,8 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Scans container-managed controllers and builds the route trie from JAX-RS annotations.
@@ -39,26 +41,44 @@ public final class ResourceScanner {
         RouteTrie trie = new RouteTrie();
         // Scan container-managed beans annotated with JAX-RS @Path.
         for (Object bean : appContext.getBeansOfType(Object.class)) {
-            Class<?> clazz = resolveResourceClass(bean.getClass());
-            if (clazz == null) {
+            if (resolveResourceClass(bean.getClass()) == null) {
                 continue;
             }
-            String root = clazz.getAnnotation(Path.class).value();
-            for (Method method : clazz.getDeclaredMethods()) {
-                String verb = resolveVerb(method);
-                if (verb == null) {
-                    continue;
-                }
-                String sub = method.isAnnotationPresent(Path.class)
-                        ? method.getAnnotation(Path.class).value() : "";
-                String fullPath = StringUtils.cleanPath(root + "/" + sub);
-                String[] segments = fullPath.substring(1).split("/");
-                Route route = new Route(verb, fullPath, bean, method, segments);
+            for (Route route : scanController(bean)) {
                 trie.insert(route);
-                LOG.debug("Route registered: " + verb + " " + fullPath);
+                LOG.debug("Route registered: " + route.getHttpMethod() + " " + route.getPath());
             }
         }
         return trie;
+    }
+
+    /**
+     * Scans a single controller instance for JAX-RS annotated methods and builds its routes.
+     * @param bean the controller instance
+     * @return the routes declared by the controller, empty when it has no {@code @Path}
+     */
+    public static List<Route> scanController(Object bean) {
+        List<Route> routes = new ArrayList<>();
+        if (bean == null) {
+            return routes;
+        }
+        Class<?> clazz = resolveResourceClass(bean.getClass());
+        if (clazz == null) {
+            return routes;
+        }
+        String root = clazz.getAnnotation(Path.class).value();
+        for (Method method : clazz.getDeclaredMethods()) {
+            String verb = resolveVerb(method);
+            if (verb == null) {
+                continue;
+            }
+            String sub = method.isAnnotationPresent(Path.class)
+                    ? method.getAnnotation(Path.class).value() : "";
+            String fullPath = StringUtils.cleanPath(root + "/" + sub);
+            String[] segments = fullPath.substring(1).split("/");
+            routes.add(new Route(verb, fullPath, bean, method, segments));
+        }
+        return routes;
     }
 
     /**
@@ -67,7 +87,7 @@ public final class ResourceScanner {
      * @param type the runtime bean class
      * @return the resource class, or {@code null} when no {@code @Path} is present
      */
-    private Class<?> resolveResourceClass(Class<?> type) {
+    private static Class<?> resolveResourceClass(Class<?> type) {
         for (Class<?> current = type;
              current != null && current != Object.class;
              current = current.getSuperclass()) {
@@ -83,7 +103,7 @@ public final class ResourceScanner {
      * @param method the method
      * @return the result
      */
-    private String resolveVerb(Method method) {
+    private static String resolveVerb(Method method) {
         if (method.isAnnotationPresent(GET.class)) {
             return "GET";
         }

@@ -31,6 +31,7 @@ public final class DemoMain {
         }
         String body = "args=" + String.join(",", args)
                 + "\nresource=" + (context.getResource("demo.txt") != null)
+                + "\nextra=" + (context.getResource("extra.txt") != null)
                 + "\nservices=" + services.size()
                 + "\nloader=" + context.getClass().getName();
         Files.writeString(Path.of(args[0]), body, StandardCharsets.UTF_8);

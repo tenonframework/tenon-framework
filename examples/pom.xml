@@ -25,6 +25,7 @@
         <module>example-proto-client</module>
         <module>example-websocket</module>
         <module>example-swagger</module>
+        <module>example-maven-plugin</module>
         <module>example-test-case</module>
     </modules>
 

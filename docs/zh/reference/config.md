@@ -203,6 +203,18 @@
 | `refresh-interval-seconds` | `5` | 本地缓存定期收敛间隔 |
 | `user` / `password` | `""` | 可选的 etcd 认证凭据 |
 
+## tenon.plugin（`tenon-plugin`）
+
+由 `App.start` 读取，详见[运行时插件](/zh/guide/plugins)。
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 是否创建 `PluginManager` 并允许加载插件 |
+| `dir` | `plugins` | 插件 jar 目录（相对工作目录或绝对路径） |
+| `auto-start` / `autoStart` | `true` | 启动时加载 `dir` 下全部 `*.jar` |
+| `unload-timeout` / `unloadTimeout` | `10000` | 卸载等待在途调用的超时毫秒数 |
+| `child-first-packages` / `childFirstPackages` | `[]` | 改为 child-first 加载的包前缀列表（YAML 列表或逗号分隔） |
+
 ## logging
 
 | 键 | 默认值 | 说明 |

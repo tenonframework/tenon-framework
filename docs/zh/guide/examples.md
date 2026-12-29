@@ -70,6 +70,24 @@ POST   /users                 JSON 请求体绑定
 
 命令与预期输出见 [RPC](/zh/guide/rpc#protobufproto-服务) 及各示例 README。
 
+## example-maven-plugin
+
+`tenon-maven-plugin` 打包插件的可运行示例：默认 external 布局（可执行 jar 与同级 `lib/` 目录），
+同时作为运行期插件宿主；`-Dtenon.layout=layered` 可切换为 layered 布局并生成
+`target/tenon-layers/` Docker 缓存分层。
+
+| 路径 | 演示内容 |
+| --- | --- |
+| `pom.xml` | `repackage` 配置及带注释的可选参数 |
+| `Main.java` / `controller/BuildInfoController.java` | `GET /api/hello` 与 `GET /api/build-info`，返回当前布局、`Start-Class`、类加载器与可执行归档中的依赖列表 |
+| `index.html` | 由 `tenon-web-static` 在 `/index.html` 提供的静态打包信息页（页面内也可加载/卸载/重载插件） |
+| `plugin/GreeterApi.java` | 宿主 API 接口；插件通过 parent-first 共享同一份接口类型 |
+| `controller/PluginController.java` | 基于 `PluginManager` 的管理接口：列表、`POST /api/plugins/load`、`POST /api/plugins/{id}/unload`（返回泄漏报告）、`POST /api/plugins/{id}/reload`、`GET /api/plugins/{id}/greet` |
+| `plugins/` | 独立示例插件：`GreeterPlugin` 实现 `TenonPlugin` 与 `GreeterApi`，并注册动态控制器 `/api/plugin/greeter/greet`；`build.sh` 用 `javac` + `jar` 打包并写入插件 manifest |
+| `README.md` / `README-zh.md` | 两种布局的构建、运行、Docker 与运行期插件命令 |
+
+完整参数说明见[构建与运行](/zh/guide/build)，插件机制见[运行时插件](/zh/guide/plugins)，运行期操作步骤见示例 README。
+
 ## example-swagger
 
 基于 `tenon-doc-swagger` 与[内嵌 Swagger UI](/zh/guide/extensions/swagger-ui) 的 [OpenAPI 3.1](/zh/guide/extensions/swagger) 示例，通过图书管理接口暴露 `GET /v3/api-docs`，在 `/swagger-ui/` 提供在线接口调试，并提供 `/index.html` 本地浏览页。

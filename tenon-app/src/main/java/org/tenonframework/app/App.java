@@ -15,10 +15,15 @@ import org.tenonframework.ioc.bind.TenonModule;
 import org.tenonframework.ioc.bind.TenonModuleProvider;
 import org.tenonframework.log.config.LoggingConfig;
 import org.tenonframework.log.logback.LogbackConfigurator;
+import org.tenonframework.plugin.PluginControllerRegistrar;
+import org.tenonframework.plugin.PluginManager;
+import org.tenonframework.server.Server;
 import org.tenonframework.server.ServerFactory;
 import org.tenonframework.server.ServerOptions;
+import org.tenonframework.web.route.DynamicRouteRegistry;
 
 import java.lang.annotation.Annotation;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -26,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Application bootstrap facade. Calling {@link #start(Class)} assembles the Tenon
@@ -88,8 +94,19 @@ public final class App {
 
             ClassPathScanner scanner = new ClassPathScanner();
             Set<BeanDefinition> definitions = scanner.scan(basePackage);
+            DynamicRouteRegistry routeRegistry = new DynamicRouteRegistry();
+            AtomicReference<AppContext> contextRef = new AtomicReference<>();
+            AtomicReference<Server> serverRef = new AtomicReference<>();
+            PluginManager pluginManager = createPluginManager(
+                    config.getPlugin(), contextRef, serverRef);
             List<com.google.inject.Module> modules = new ArrayList<>();
             modules.add(new TenonModule(properties, basePackage));
+            modules.add(binder -> {
+                binder.bind(DynamicRouteRegistry.class).toInstance(routeRegistry);
+                if (pluginManager != null) {
+                    binder.bind(PluginManager.class).toInstance(pluginManager);
+                }
+            });
             List<TenonModuleProvider> providers = discoverModuleProviders();
             for (TenonModuleProvider provider : providers) {
                 modules.add(provider.getModule(new String[]{basePackage}));
@@ -100,21 +117,39 @@ public final class App {
             StandardEnvironment environment = createEnvironment(config);
             DefaultAppContext context = new DefaultAppContext(
                     beanFactory, environment, new ApplicationEventMulticaster(), null);
+            contextRef.set(context);
             context.refresh();
 
             try {
-                ServerOptions options = ServerOptions.builder()
+                ServerOptions.Builder options = ServerOptions.builder()
                         .port(config.getPort())
                         .appContext(context)
                         .webConfig(config.getWeb())
                         .serverConfig(config.getServerConfig())
+                        .dynamicRouteRegistry(routeRegistry)
                         .websocketEndpoints(scanWebSocketEndpoints(
-                                scanner.scanClasses(basePackage)))
-                        .build();
-                ServerFactory.create(options).start();
+                                scanner.scanClasses(basePackage)));
+                if (pluginManager != null) {
+                    options.onShutdown(pluginManager::close);
+                }
+                Server server = ServerFactory.create(options.build());
+                serverRef.set(server);
+                if (pluginManager != null && config.getPlugin().isAutoStart()) {
+                    int loaded = pluginManager.loadAll();
+                    if (loaded > 0) {
+                        LOG.info("Started " + loaded + " plugin(s) from "
+                                + pluginManager.getPluginsDirectory());
+                    }
+                }
+                server.start();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("Tenon server interrupted", e);
+            } catch (RuntimeException | Error e) {
+                if (pluginManager != null) {
+                    pluginManager.close();
+                }
+                throw e;
             }
             return context;
         } catch (RuntimeException | Error e) {
@@ -143,6 +178,60 @@ public final class App {
      */
     public record StartupConfig(AppConfig config, Map<String, Object> properties,
                                 LoggingConfig loggingConfig) {
+    }
+
+    /**
+     * Creates the plugin manager when plugins are enabled in {@code tenon.plugin}.
+     * Controllers registered by plugins are mapped to dynamic routes on the running server,
+     * and {@link org.tenonframework.plugin.PluginContext#getBean(Class)} resolves application
+     * beans from the refreshed context.
+     * @param pluginConfig the plugin configuration
+     * @param contextRef the application context reference, populated after refresh
+     * @param serverRef the server reference, populated before plugins are started
+     * @return the plugin manager, or {@code null} when plugins are disabled
+     */
+    private static PluginManager createPluginManager(PluginConfig pluginConfig,
+                                                     AtomicReference<AppContext> contextRef,
+                                                     AtomicReference<Server> serverRef) {
+        if (!pluginConfig.isEnabled()) {
+            return null;
+        }
+        PluginControllerRegistrar registrar = new PluginControllerRegistrar() {
+            @Override
+            public void register(String pluginId, List<Object> controllers) {
+                Server server = serverRef.get();
+                if (server == null) {
+                    throw new IllegalStateException(
+                            "Server is not ready to accept plugin routes: " + pluginId);
+                }
+                server.registerRoutes(pluginId, controllers.toArray());
+            }
+
+            @Override
+            public void unregister(String pluginId) {
+                Server server = serverRef.get();
+                if (server != null) {
+                    server.unregisterRoutes(pluginId);
+                }
+            }
+        };
+        Path directory = Path.of(pluginConfig.getDirectory());
+        LOG.info("Plugin runtime enabled, directory: " + directory.toAbsolutePath().normalize());
+        return PluginManager.builder()
+                .pluginsDirectory(directory)
+                .parentClassLoader(Thread.currentThread().getContextClassLoader())
+                .hostServices(type -> {
+                    AppContext context = contextRef.get();
+                    if (context == null) {
+                        throw new IllegalStateException("Application context is not ready");
+                    }
+                    return context.getBean(type);
+                })
+                .controllerRegistrar(registrar)
+                .childFirstPackages(
+                        pluginConfig.getChildFirstPackages().toArray(new String[0]))
+                .unloadTimeoutMillis(pluginConfig.getUnloadTimeoutMillis())
+                .build();
     }
 
     /**

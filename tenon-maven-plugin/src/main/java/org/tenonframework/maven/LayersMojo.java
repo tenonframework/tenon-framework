@@ -77,6 +77,10 @@ public class LayersMojo extends AbstractMojo {
             }
         }
         try {
+            if (ExternalArchive.isExternal(archive)) {
+                throw new MojoExecutionException("The layers goal only supports layered layout; "
+                        + archive.getFileName() + " uses external layout");
+            }
             List<String> layers = LayerLayout.generate(archive, layersDirectory.toPath(),
                     baseImage, dockerfilePort);
             getLog().info("Generated Docker layers in " + layersDirectory + ": "

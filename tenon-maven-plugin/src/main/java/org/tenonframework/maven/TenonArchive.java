@@ -237,11 +237,11 @@ public final class TenonArchive {
         return sb.toString();
     }
 
-    private static String key(Dependency dependency) {
+    static String key(Dependency dependency) {
         return dependency.groupId() + ":" + dependency.artifactId() + ":" + dependency.version();
     }
 
-    private static Map<String, String> resolveLibraryNames(List<Dependency> dependencies) {
+    static Map<String, String> resolveLibraryNames(List<Dependency> dependencies) {
         Map<String, String> names = new HashMap<>();
         Set<String> used = new HashSet<>();
         for (Dependency dependency : dependencies) {
@@ -259,7 +259,7 @@ public final class TenonArchive {
         return names;
     }
 
-    private static void writeManifest(ZipOutputStream out, Manifest manifest) throws IOException {
+    static void writeManifest(ZipOutputStream out, Manifest manifest) throws IOException {
         ZipEntry entry = new ZipEntry("META-INF/MANIFEST.MF");
         applyFixedTime(entry);
         out.putNextEntry(entry);
@@ -267,14 +267,14 @@ public final class TenonArchive {
         out.closeEntry();
     }
 
-    private static void writeDirectory(ZipOutputStream out, String name) throws IOException {
+    static void writeDirectory(ZipOutputStream out, String name) throws IOException {
         ZipEntry entry = new ZipEntry(name);
         applyFixedTime(entry);
         out.putNextEntry(entry);
         out.closeEntry();
     }
 
-    private static void writeLoader(ZipOutputStream out, Path location) throws IOException {
+    static void writeLoader(ZipOutputStream out, Path location) throws IOException {
         if (Files.isDirectory(location)) {
             List<Path> files = new ArrayList<>();
             try (var stream = Files.walk(location)) {
@@ -308,7 +308,7 @@ public final class TenonArchive {
         }
     }
 
-    private static void writeApplication(ZipOutputStream out, Path sourceJar) throws IOException {
+    static void writeApplication(ZipOutputStream out, Path sourceJar) throws IOException {
         try (ZipFile zip = new ZipFile(sourceJar.toFile())) {
             List<ZipEntry> entries = new ArrayList<>();
             Enumeration<? extends ZipEntry> all = zip.entries();
@@ -351,7 +351,7 @@ public final class TenonArchive {
         out.closeEntry();
     }
 
-    private static void writeText(ZipOutputStream out, String name, String content)
+    static void writeText(ZipOutputStream out, String name, String content)
             throws IOException {
         writeBytes(out, new ZipEntry(name), content.getBytes(StandardCharsets.UTF_8), false);
     }

@@ -61,6 +61,7 @@
         <module>tenon-test</module>
         <module>tenon-app</module>
         <module>tenon-loader</module>
+        <module>tenon-plugin</module>
         <module>tenon-maven-plugin</module>
         <module>examples</module>
     </modules>
@@ -247,6 +248,11 @@
             <dependency>
                 <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-loader</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-plugin</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

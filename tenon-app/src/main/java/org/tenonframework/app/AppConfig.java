@@ -16,6 +16,7 @@ public final class AppConfig {
     private String env = "dev";
     private final ServerConfig serverConfig = new ServerConfig();
     private final WebConfig web = new WebConfig();
+    private final PluginConfig plugin = new PluginConfig();
 
     /**
      * Returns the application name.
@@ -89,6 +90,14 @@ public final class AppConfig {
     }
 
     /**
+     * Returns the plugin runtime configuration from {@code tenon.plugin}.
+     * @return the plugin configuration, never {@code null}
+     */
+    public PluginConfig getPlugin() {
+        return plugin;
+    }
+
+    /**
      * Returns the multipart upload configuration.
      * @return the multipart configuration, never {@code null}
      * @deprecated Use {@link #getWeb()} and {@link WebConfig#getMultipart()} instead.
@@ -105,6 +114,6 @@ public final class AppConfig {
     @Override
     public String toString() {
         return "AppConfig{name='" + name + "', port=" + port + ", env='" + env
-                + "', serverConfig=" + serverConfig + ", web=" + web + "}";
+                + "', serverConfig=" + serverConfig + ", web=" + web + ", plugin=" + plugin + "}";
     }
 }

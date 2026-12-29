@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tenon Packaging Inspector - example-maven-plugin</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 2rem; line-height: 1.5; }
+        main { max-width: 960px; margin: 0 auto; }
+        h1 { margin-bottom: .25rem; }
+        h2 { margin-top: 1.75rem; }
+        .subtitle { opacity: .7; margin-top: 0; }
+        .links { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1.25rem 0; }
+        a { color: #2563eb; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid rgba(127, 127, 127, .25); vertical-align: top; }
+        th { width: 14rem; font-weight: 600; }
+        code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+        pre { background: rgba(127, 127, 127, .12); border: 1px solid rgba(127, 127, 127, .25);
+              border-radius: 8px; padding: 1rem; overflow: auto; max-height: 24rem; }
+        .badge { display: inline-block; padding: .1rem .55rem; border-radius: 999px;
+                 background: rgba(37, 99, 235, .14); color: #2563eb; font-weight: 600; }
+        input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: .45rem .6rem;
+                min-width: 24rem; max-width: 100%; }
+        button { padding: .45rem .9rem; cursor: pointer; }
+        .row { display: flex; gap: .5rem; flex-wrap: wrap; margin: .75rem 0; }
+        .error { color: #b91c1c; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Tenon Packaging Inspector</h1>
+    <p class="subtitle">Served from <code>src/main/resources/static/index.html</code> by <code>tenon-web-static</code>
+        &mdash; inspect how <code>tenon-maven-plugin</code> packaged this application.</p>
+    <div class="links">
+        <a href="/api/hello?name=Tenon">/api/hello</a>
+        <a href="/api/build-info">/api/build-info</a>
+        <a href="/api/plugins">/api/plugins</a>
+        <a href="/index.html">/index.html</a>
+    </div>
+
+    <h2>Packaging</h2>
+    <table>
+        <tbody id="summary"><tr><td colspan="2">Loading /api/build-info...</td></tr></tbody>
+    </table>
+
+    <h2>Plugins (runtime pluggable)</h2>
+    <p class="subtitle">Each plugin runs in its own <code>PluginClassLoader</code>. Load a jar while the
+        application is running, call host APIs through the plugin, open the controller it registered
+        at <code>/api/plugin/greeter/greet</code>, then unload it (the route returns 404) or reload it
+        from a replaced jar. Unloading returns a leak report listing leftover threads.</p>
+    <div class="row">
+        <input id="plugin-jar" type="text" placeholder="absolute path to greeter-plugin.jar">
+        <button id="plugin-load" type="button">Load plugin</button>
+        <button id="plugin-refresh" type="button">Refresh</button>
+    </div>
+    <pre id="plugin-status">Loading /api/plugins...</pre>
+    <div class="row" id="plugin-actions">
+        <button type="button" data-action="greet">Greet via host API</button>
+        <button type="button" data-action="route">Open dynamic route</button>
+        <button type="button" data-action="reload">Reload (replaced jar)</button>
+        <button type="button" data-action="unload">Unload (leak report)</button>
+    </div>
+    <pre id="plugin-output"></pre>
+
+    <h2>Dependencies</h2>
+    <pre id="dependencies">Loading...</pre>
+</main>
+<script>
+fetch('/api/build-info')
+    .then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+    })
+    .then(function (info) {
+        var summary = document.getElementById('summary');
+        summary.textContent = '';
+        var fields = [
+            ['Layout', info.layout, true],
+            ['Archive', info.archive],
+            ['Archive type', info.archiveType],
+            ['Packaged', String(info.packaged)],
+            ['Start-Class', info.startClass],
+            ['Main-Class', info.mainClass],
+            ['Class loader', info.classLoader],
+            ['Library directory', info.libraryDirectory],
+            ['Dependency count', info.dependencyCount == null ? '' : String(info.dependencyCount)]
+        ];
+        fields.forEach(function (field) {
+            var row = document.createElement('tr');
+            var name = document.createElement('th');
+            name.textContent = field[0];
+            var value = document.createElement('td');
+            var code = document.createElement('code');
+            code.textContent = field[1] == null ? '(none)' : field[1];
+            if (field[2]) {
+                var badge = document.createElement('span');
+                badge.className = 'badge';
+                badge.appendChild(code);
+                value.appendChild(badge);
+            } else {
+                value.appendChild(code);
+            }
+            row.appendChild(name);
+            row.appendChild(value);
+            summary.appendChild(row);
+        });
+        var dependencies = info.dependencies || [];
+        document.getElementById('dependencies').textContent = dependencies.length
+            ? dependencies.join('\n')
+            : (info.error || 'No dependencies reported (run the packaged jar, not Main from an IDE).');
+    })
+    .catch(function (error) {
+        var message = 'Unable to load /api/build-info: ' + error.message;
+        document.getElementById('summary').textContent = message;
+        document.getElementById('dependencies').textContent = message;
+        document.getElementById('dependencies').className = 'error';
+    });
+
+function refreshPlugins(prefix) {
+    return fetch('/api/plugins')
+        .then(function (response) { return response.json(); })
+        .then(function (info) {
+            var list = (info.plugins || []).map(function (plugin) {
+                return plugin.id + ' v' + plugin.version + ' [' + plugin.state + ']'
+                    + ' — ' + plugin.description
+                    + '\n    ' + plugin.class + ' via ' + plugin.classLoader
+                    + ' (controllers=' + plugin.controllers + ')'
+                    + '\n    jar: ' + plugin.source;
+            });
+            var text = list.length
+                ? 'Plugins in ' + info.directory + ' (' + info.count + '):\n' + list.join('\n')
+                : 'No plugins loaded from ' + info.directory
+                    + '. Build plugins/greeter-plugin.jar and load it above.';
+            document.getElementById('plugin-status').textContent = (prefix ? prefix + '\n' : '') + text;
+        })
+        .catch(function (error) {
+            document.getElementById('plugin-status').textContent = 'Unable to load /api/plugins: ' + error.message;
+        });
+}
+
+function showOutput(label, response) {
+    return response.text().then(function (text) {
+        var output = document.getElementById('plugin-output');
+        try {
+            output.textContent = label + ' (HTTP ' + response.status + '):\n'
+                + JSON.stringify(JSON.parse(text), null, 2);
+        } catch (e) {
+            output.textContent = label + ' (HTTP ' + response.status + '):\n' + text;
+        }
+    });
+}
+
+document.getElementById('plugin-refresh').addEventListener('click', function () {
+    refreshPlugins();
+});
+
+document.getElementById('plugin-actions').addEventListener('click', function (event) {
+    var action = event.target.getAttribute('data-action');
+    if (!action) {
+        return;
+    }
+    if (action === 'greet') {
+        fetch('/api/plugins/greeter/greet?name=Tenon')
+            .then(function (response) { return showOutput('Greet via host API', response); });
+        return;
+    }
+    if (action === 'route') {
+        fetch('/api/plugin/greeter/greet?name=Tenon')
+            .then(function (response) { return showOutput('Dynamic controller route', response); });
+        return;
+    }
+    var suffix = action === 'unload' ? 'unload' : 'reload';
+    fetch('/api/plugins/greeter/' + suffix, { method: 'POST' })
+        .then(function (response) { return showOutput('POST /api/plugins/greeter/' + suffix, response); })
+        .then(function () { return refreshPlugins(); });
+});
+
+document.getElementById('plugin-load').addEventListener('click', function () {
+    var jar = document.getElementById('plugin-jar').value.trim();
+    var status = document.getElementById('plugin-status');
+    if (!jar) {
+        status.textContent = 'Enter the absolute path of a plugin jar.';
+        return;
+    }
+    status.textContent = 'Loading ' + jar + '...';
+    fetch('/api/plugins/load?jar=' + encodeURIComponent(jar), { method: 'POST' })
+        .then(function (response) { return response.json(); })
+        .then(function (result) {
+            if (result.error) {
+                status.textContent = 'Load failed: ' + result.error;
+                status.className = 'error';
+                return;
+            }
+            return refreshPlugins(result.message);
+        })
+        .catch(function (error) { status.textContent = 'Load failed: ' + error.message; });
+});
+
+refreshPlugins();
+</script>
+</body>
+</html>

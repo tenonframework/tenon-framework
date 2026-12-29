@@ -31,6 +31,7 @@
 | `tenon-doc-swagger-ui` | `org.tenonframework.doc.swagger.ui` | 内嵌 Swagger UI（WebJar），支持在线接口调试 |
 | `tenon-test` | `org.tenonframework.test` | JUnit 5 / TestNG 集成、`@Stub`、HTTP 测试服务器 |
 | `tenon-app` | `org.tenonframework.app` | 启动门面：读取 `config.yml` 并启动服务器 |
+| `tenon-plugin` | `org.tenonframework.plugin` | 运行时插件框架：独立 `PluginClassLoader`、生命周期、卸载清理与泄漏报告 |
 
 ### 示例模块
 

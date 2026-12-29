@@ -18,6 +18,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -62,6 +63,83 @@ class TenonLauncherTest {
         assertTrue(body.contains("resource=true"), body);
         assertTrue(body.contains("services=1"), body);
         assertTrue(body.contains("args=" + output + ",exploded"), body);
+    }
+
+    @Test
+    void launchesExternalLayoutAndScansAdditionalLibraries() throws Exception {
+        Path base = temp.resolve("external");
+        Path lib = base.resolve("lib");
+        createLibJar(lib, "demo-lib.jar", Map.of(
+                "demo.txt", "demo",
+                "META-INF/services/com.example.DemoSpi", "org.example.DemoImpl"));
+        createLibJar(lib, "extra-lib.jar", Map.of("extra.txt", "extra"));
+        Path jar = createExternalJar(base, "app.jar",
+                "org.tenonframework.loader.fixture.DemoMain",
+                List.of("demo-lib.jar"), "lib");
+        Path output = temp.resolve("external-out.txt");
+
+        TenonLauncher.launch(jar, new String[]{output.toString(), "external"});
+
+        String body = Files.readString(output, StandardCharsets.UTF_8);
+        assertTrue(body.contains("args=" + output + ",external"), body);
+        assertTrue(body.contains("resource=true"), body);
+        assertTrue(body.contains("extra=true"), body);
+        assertTrue(body.contains("services=1"), body);
+        assertTrue(body.contains("loader=" + TenonClassLoader.class.getName()), body);
+    }
+
+    @Test
+    void loadsLibraryAtRuntime() throws Exception {
+        Path base = temp.resolve("dynamic");
+        Files.createDirectories(base.resolve("lib"));
+        Path lateJar = temp.resolve("late.jar");
+        createLibJar(temp, "late.jar", Map.of("late.txt", "late"));
+        Path jar = createExternalJar(base, "app.jar",
+                "org.tenonframework.loader.fixture.DynamicLoadMain", List.of(), "lib");
+        Path output = temp.resolve("dynamic-out.txt");
+
+        TenonLauncher.launch(jar, new String[]{output.toString(), lateJar.toString()});
+
+        String body = Files.readString(output, StandardCharsets.UTF_8);
+        assertTrue(body.contains("loaded=true"), body);
+        assertTrue(body.contains("duplicate=false"), body);
+        assertTrue(body.contains("resource=true"), body);
+    }
+
+    @Test
+    void supportsLibraryDirectoryOverride() throws Exception {
+        Path base = temp.resolve("override/app");
+        Path custom = temp.resolve("custom-libs");
+        createLibJar(custom, "demo-lib.jar", Map.of(
+                "demo.txt", "demo",
+                "META-INF/services/com.example.DemoSpi", "org.example.DemoImpl"));
+        Path jar = createExternalJar(base, "app.jar",
+                "org.tenonframework.loader.fixture.DemoMain",
+                List.of("demo-lib.jar"), "lib");
+        Path output = temp.resolve("override-out.txt");
+
+        System.setProperty(TenonLauncher.LIB_PROPERTY, custom.toString());
+        try {
+            TenonLauncher.launch(jar, new String[]{output.toString(), "override"});
+        } finally {
+            System.clearProperty(TenonLauncher.LIB_PROPERTY);
+        }
+
+        String body = Files.readString(output, StandardCharsets.UTF_8);
+        assertTrue(body.contains("resource=true"), body);
+        assertTrue(body.contains("services=1"), body);
+    }
+
+    @Test
+    void failsWhenExternalLibraryDirectoryIsMissing() throws Exception {
+        Path base = temp.resolve("missing");
+        Path jar = createExternalJar(base, "app.jar",
+                "org.tenonframework.loader.fixture.DemoMain", List.of(), "lib");
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> TenonLauncher.launch(jar, new String[]{"unused"}));
+        assertTrue(error.getMessage().contains("External library directory not found"),
+                error.getMessage());
     }
 
     @Test
@@ -111,6 +189,38 @@ class TenonLauncherTest {
                     """);
         }
         return jar;
+    }
+
+    private Path createExternalJar(Path base, String fileName, String startClass,
+                                   List<String> classpathIndex, String libName) throws IOException {
+        Files.createDirectories(base);
+        Path jar = base.resolve(fileName);
+        Manifest manifest = new Manifest();
+        Attributes attributes = manifest.getMainAttributes();
+        attributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        attributes.put(Attributes.Name.MAIN_CLASS, TenonLauncher.class.getName());
+        attributes.putValue(TenonLauncher.START_CLASS, startClass);
+        attributes.putValue(TenonLauncher.LAYOUT, TenonLauncher.LAYOUT_EXTERNAL);
+        attributes.putValue(TenonLauncher.LIB_DIRECTORY, libName);
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar), manifest)) {
+            addClasses(out, Path.of("target/classes"), "");
+            addClasses(out, Path.of("target/test-classes"), "BOOT-INF/classes/");
+            if (!classpathIndex.isEmpty()) {
+                writeEntry(out, "BOOT-INF/classpath.idx",
+                        String.join("\n", classpathIndex) + "\n");
+            }
+        }
+        return jar;
+    }
+
+    private static void createLibJar(Path dir, String name, Map<String, String> entries)
+            throws IOException {
+        Files.createDirectories(dir);
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(dir.resolve(name)))) {
+            for (Map.Entry<String, String> entry : entries.entrySet()) {
+                writeEntry(out, entry.getKey(), entry.getValue());
+            }
+        }
     }
 
     private static void addClasses(JarOutputStream out, Path root, String prefix) throws IOException {

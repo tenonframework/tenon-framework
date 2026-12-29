@@ -17,7 +17,9 @@ Tenon is a lightweight Java application framework built on **Guice 7**, **Undert
 
 **Configuration** — `config.yml` deep-merged with `config-<app.env>.yml` (missing profile fails startup), external `-Dconfig.path` / `--config.path`, `${xx}`, `${xx:default}` and nested placeholders; overrides from environment variables, CLI arguments, JVM properties and `@TenonTest(properties = ...)`.
 
-**Opt-in extensions** (registered through the `TenonModuleProvider` SPI) — CORS, i18n message bundles, Jakarta Bean Validation with localized messages, static resource mapping, Apache Shiro 3 authentication / YAML filter chains, OpenAPI 3.1 documentation generation (`tenon-doc-swagger`, configured under `doc.swagger.*`) and embedded Swagger UI for interactive debugging (`tenon-doc-swagger-ui`, `doc.swagger-ui.*`), MyBatis with HikariCP multi-datasource and annotation + XML mappers, and RPC (`tenon-rpc` + `tenon-rpc-grpc` + `tenon-rpc-registry-etcd`) with proxies, deadlines, retries, `ThreadValue` metadata propagation, an embedded gRPC Netty server and etcd-based service discovery.
+**Opt-in extensions** (registered through the `TenonModuleProvider` SPI) — CORS, i18n message bundles, Jakarta Bean Validation with localized messages, static resource mapping, Apache Shiro 3 authentication / YAML filter chains, OpenAPI 3.1 documentation generation (`tenon-doc-swagger`, configured under `doc.swagger.*`, including routes contributed at runtime) and embedded Swagger UI for interactive debugging (`tenon-doc-swagger-ui`, `doc.swagger-ui.*`), MyBatis with HikariCP multi-datasource and annotation + XML mappers, RPC (`tenon-rpc` + `tenon-rpc-grpc` + `tenon-rpc-registry-etcd`) with proxies, deadlines, retries, `ThreadValue` metadata propagation, an embedded gRPC Netty server and etcd-based service discovery, and runtime plugins (`tenon-plugin`, `tenon.plugin.*`).
+
+**Runtime plugins** — `tenon-plugin` loads jars from a dedicated `plugins/` directory (or at runtime) into per-plugin `PluginClassLoader`s (parent-first by default, optional child-first package prefixes), with a full lifecycle (`load` / `unload` / `reload`), in-flight call draining, managed threads/executors, JDBC driver deregistration and a `PluginLeakReport`. Plugins can expose JAX-RS controllers as dynamic routes owned by the plugin id; unloading removes the routes and refreshes `/v3/api-docs`. See the [runtime plugins guide](docs/guide/plugins.md) and `examples/example-maven-plugin`.
 
 **Data objects** — `tenon-data` provides immutable `PageRequest`, `Page<T>`, `QueryResult<T>`, `Sort`/`Order` and the stateless `Paging` algorithms; `tenon-data-mybatis` adds a `PageQuery` helper and whitelist-based `OrderBy` fragment generation.
 
@@ -101,7 +103,7 @@ curl http://localhost:8080/hello
 
 The response is the JSON string `"hello tenon"` — every return value other than `RawBody` / `StreamBody` is serialized as JSON.
 
-Runnable examples live in `examples/`: `example-mvc` (controller / service / interceptors), `example-data-mybatis` (multi-datasource), `example-test-case` (regression tests). Configuration keys, annotations and API details are in the [reference docs](docs/reference/config.md).
+Runnable examples live in `examples/`: `example-mvc` (controller / service / interceptors), `example-data-mybatis` (multi-datasource), `example-maven-plugin` (packaging plugin: layered and external layouts, plus runtime plugins), `example-swagger` (OpenAPI 3.1 + Swagger UI), `example-websocket`, `example-test-case` (regression tests). Configuration keys, annotations and API details are in the [reference docs](docs/reference/config.md).
 
 ## Full-stack example: tenon-admin
 
@@ -133,7 +135,7 @@ export JAVA_HOME=/path/to/jdk17   # compilation is fixed at --release 17
 mvn clean install
 ```
 
-Modules are built in dependency order. For runnable examples, `mvn package` uses `tenon-maven-plugin` to replace the primary artifact with a self-contained executable jar (the original thin jar is attached as `*-original.jar`); nested dependency jars keep their own `META-INF/services` descriptors, and `target/tenon-layers/` plus a Dockerfile are generated for layered Docker builds.
+Modules are built in dependency order. For runnable examples, `mvn package` uses `tenon-maven-plugin` to replace the primary artifact with a self-contained executable jar (the original thin jar is attached as `*-original.jar`); nested dependency jars keep their own `META-INF/services` descriptors, and `target/tenon-layers/` plus a Dockerfile are generated for layered Docker builds. Setting `<layout>external</layout>` instead writes the executable jar plus a sibling `lib/` directory that `TenonLauncher` loads dynamically at startup.
 
 ```bash
 java -jar examples/example-mvc/target/example-mvc-1.0.0.jar

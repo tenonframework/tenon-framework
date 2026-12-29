@@ -203,6 +203,18 @@ See [Embedded Swagger UI](/guide/extensions/swagger-ui) for details.
 | `refresh-interval-seconds` | `5` | Periodic cache convergence interval |
 | `user` / `password` | `""` | Optional etcd authentication credentials |
 
+## tenon.plugin (`tenon-plugin`)
+
+Read by `App.start`; see [Runtime plugins](/guide/plugins).
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Whether to create a `PluginManager` and allow loading plugins |
+| `dir` | `plugins` | Plugin jar directory (relative to the working directory, or absolute) |
+| `auto-start` / `autoStart` | `true` | Load every `*.jar` in `dir` at startup |
+| `unload-timeout` / `unloadTimeout` | `10000` | Milliseconds to wait for in-flight calls while unloading |
+| `child-first-packages` / `childFirstPackages` | `[]` | Package prefixes loaded child-first (YAML list or comma-separated) |
+
 ## logging
 
 | Key | Default | Description |

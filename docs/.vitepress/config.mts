@@ -140,6 +140,7 @@ function enSidebar(): DefaultTheme.Sidebar {
           { text: 'AOP and transactions', link: '/guide/aop' },
           { text: 'Scoped values: ThreadValue', link: '/guide/thread-value' },
           { text: 'Logging', link: '/guide/logging' },
+          { text: 'Runtime plugins', link: '/guide/plugins' },
         ],
       },
       {
@@ -225,6 +226,7 @@ function zhSidebar(): DefaultTheme.Sidebar {
           { text: 'AOP 与事务', link: '/zh/guide/aop' },
           { text: '作用域值 ThreadValue', link: '/zh/guide/thread-value' },
           { text: '日志', link: '/zh/guide/logging' },
+          { text: '运行时插件', link: '/zh/guide/plugins' },
         ],
       },
       {

@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.jar.Manifest;
 import java.util.stream.Stream;
@@ -40,6 +41,22 @@ public final class TenonLauncher {
     /** System property disabling the extraction cache ("off" or "false"). */
     public static final String CACHE_OFF_PROPERTY = "tenon.loader.cache";
 
+    /** Manifest attribute declaring the packaging layout. */
+    public static final String LAYOUT = "Tenon-Layout";
+
+    /** Layout value for an executable jar with dependencies in an external directory. */
+    public static final String LAYOUT_EXTERNAL = "external";
+
+    /** Manifest attribute naming the external library directory. */
+    public static final String LIB_DIRECTORY = "Tenon-Lib";
+
+    /** System property overriding the external library directory. */
+    public static final String LIB_PROPERTY = "tenon.lib";
+
+    /** Environment variable overriding the external library directory. */
+    public static final String LIB_ENV = "TENON_LIB";
+
+    private static final String DEFAULT_LIB_DIRECTORY = "lib";
     private static final String CLASSPATH_INDEX = "BOOT-INF/classpath.idx";
     private static final String BOOT_CLASSES = "BOOT-INF/classes";
     private static final String BOOT_LIB = "BOOT-INF/lib";
@@ -75,8 +92,12 @@ public final class TenonLauncher {
         if (startClass == null || startClass.isBlank()) {
             throw new IllegalStateException("Manifest attribute " + START_CLASS + " is missing in " + root);
         }
+        boolean external = LAYOUT_EXTERNAL.equalsIgnoreCase(
+                manifest.getMainAttributes().getValue(LAYOUT));
         List<String> libraries = readClasspathIndex(root);
-        URL[] urls = buildClasspath(root, libraries);
+        URL[] urls = external
+                ? buildExternalClasspath(root, manifest, libraries)
+                : buildClasspath(root, libraries);
         ClassLoader previous = Thread.currentThread().getContextClassLoader();
         try (TenonClassLoader loader = new TenonClassLoader(urls)) {
             Thread.currentThread().setContextClassLoader(loader);
@@ -166,6 +187,102 @@ public final class TenonLauncher {
             }
         }
         return entries;
+    }
+
+    /**
+     * Adds a jar to the active Tenon class loader at runtime. Only classes and resources that
+     * have not been loaded yet become visible; existing classes are never reloaded.
+     * @param jar path to the jar file
+     * @return {@code true} when the jar was added, {@code false} when it was already present
+     * @throws IOException if the jar cannot be added
+     */
+    public static boolean loadLibrary(Path jar) throws IOException {
+        ClassLoader context = Thread.currentThread().getContextClassLoader();
+        if (context instanceof TenonClassLoader tenonClassLoader) {
+            return tenonClassLoader.addLibrary(jar);
+        }
+        throw new IllegalStateException("Current thread context class loader is not a TenonClassLoader");
+    }
+
+    private static URL[] buildExternalClasspath(Path root, Manifest manifest,
+                                                List<String> libraries) throws IOException {
+        Path base;
+        Path classesDir;
+        if (Files.isDirectory(root)) {
+            base = root.toAbsolutePath().normalize();
+            classesDir = root.resolve(BOOT_CLASSES);
+        } else {
+            base = root.toAbsolutePath().normalize().getParent();
+            if (base == null) {
+                throw new IllegalStateException("Cannot resolve the directory of " + root);
+            }
+            classesDir = NestedJarExtractor.extract(root).resolve("classes");
+        }
+        Path libDirectory = resolveLibraryDirectory(base, manifest);
+        if (!Files.isDirectory(libDirectory)) {
+            throw new IllegalStateException("External library directory not found: " + libDirectory);
+        }
+        LinkedHashSet<Path> loaded = new LinkedHashSet<>();
+        List<URL> urls = new ArrayList<>();
+        urls.add(classesDir.toUri().toURL());
+        for (String name : libraries) {
+            Path jar = resolveLibraryJar(libDirectory, name);
+            if (!Files.isRegularFile(jar)) {
+                throw new IllegalStateException(
+                        "Library listed in classpath index is missing: " + jar);
+            }
+            if (loaded.add(jar)) {
+                urls.add(jar.toUri().toURL());
+            }
+        }
+        try (Stream<Path> stream = Files.list(libDirectory)) {
+            List<Path> extras = stream.filter(Files::isRegularFile)
+                    .filter(p -> p.getFileName().toString().endsWith(".jar"))
+                    .map(p -> p.toAbsolutePath().normalize())
+                    .sorted(Comparator.comparing(p -> p.getFileName().toString()))
+                    .toList();
+            for (Path jar : extras) {
+                if (loaded.add(jar)) {
+                    urls.add(jar.toUri().toURL());
+                }
+            }
+        }
+        return urls.toArray(new URL[0]);
+    }
+
+    private static Path resolveLibraryDirectory(Path base, Manifest manifest) {
+        String override = System.getProperty(LIB_PROPERTY);
+        if (override == null || override.isBlank()) {
+            override = System.getenv(LIB_ENV);
+        }
+        if (override != null && !override.isBlank()) {
+            return Path.of(override.trim()).toAbsolutePath().normalize();
+        }
+        String configured = manifest.getMainAttributes().getValue(LIB_DIRECTORY);
+        String name = configured == null || configured.isBlank()
+                ? DEFAULT_LIB_DIRECTORY
+                : configured.trim();
+        Path relative = Path.of(name);
+        if (relative.isAbsolute()) {
+            throw new IllegalStateException("Manifest attribute " + LIB_DIRECTORY
+                    + " must be a relative directory: " + name);
+        }
+        Path root = base.toAbsolutePath().normalize();
+        Path resolved = root.resolve(relative).normalize();
+        if (!resolved.startsWith(root)) {
+            throw new IllegalStateException("Manifest attribute " + LIB_DIRECTORY
+                    + " escapes the application directory: " + name);
+        }
+        return resolved;
+    }
+
+    private static Path resolveLibraryJar(Path libDirectory, String name) {
+        Path root = libDirectory.toAbsolutePath().normalize();
+        Path jar = root.resolve(name).normalize();
+        if (!jar.startsWith(root)) {
+            throw new IllegalStateException("Illegal library entry in classpath index: " + name);
+        }
+        return jar;
     }
 
     private static URL[] buildClasspath(Path root, List<String> libraries) throws IOException {
