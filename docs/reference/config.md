@@ -125,6 +125,41 @@ Applied only when the `tomcat` provider is active.
 | `roles` | empty | Role → permission mapping |
 | `filter-chains` | empty | Ant path → `anon,authc,user,guest,logout,roles[],perms[]` |
 
+## doc.swagger (`tenon-doc-swagger`)
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Enable OpenAPI 3.1 generation |
+| `path` | `/v3/api-docs` | GET endpoint serving the document |
+| `format` | `json` | `json` or `yaml` |
+| `pretty` | `true` | Pretty-print the document |
+| `title` / `summary` / `version` | `${app.name} API` / null / `1.0.0` | `info` metadata (`summary` is 3.1 only) |
+| `description` / `terms-of-service` | null | `info.description` / `info.termsOfService` |
+| `contact.{name,url,email}` | null | `info.contact` |
+| `license.{name,url,identifier}` | null | `info.license` (`identifier` is 3.1 SPDX) |
+| `servers` | empty | List of server URLs |
+| `include-paths` / `exclude-paths` | empty | Ant patterns selecting documented routes |
+| `tags` | empty | Tag name → description map |
+| `security` / `security-schemes` | empty | Global requirements and `components.securitySchemes` |
+
+See [OpenAPI 3.1 documentation](/guide/extensions/swagger) for annotations and examples.
+
+## doc.swagger-ui (`tenon-doc-swagger-ui`)
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Enable embedded Swagger UI |
+| `path` | `/swagger-ui` | Path prefix serving the UI |
+| `doc-path` | `doc.swagger.path` or `/v3/api-docs` | OpenAPI document URL loaded by the UI |
+| `title` | `Swagger UI` | Browser page title |
+| `cache-seconds` | `3600` | `Cache-Control: max-age` for bundled assets (`0` disables caching) |
+| `deep-linking` | `true` | Swagger UI `deepLinking` option |
+| `try-it-out-enabled` | `true` | Swagger UI `tryItOutEnabled` option |
+| `persist-authorization` | `false` | Swagger UI `persistAuthorization` option |
+| `doc-expansion` | `list` | Swagger UI `docExpansion` (`none`, `list`, `full`) |
+
+See [Embedded Swagger UI](/guide/extensions/swagger-ui) for details.
+
 ## rpc
 
 | Key | Default | Description |

@@ -27,6 +27,8 @@
 | `tenon-web-validator` | `org.tenonframework.web.validator` | JSR-303 控制器参数校验，消息接入 i18n |
 | `tenon-web-static` | `org.tenonframework.web.staticres` | classpath / 文件系统静态资源映射 |
 | `tenon-web-security-shiro` | `org.tenonframework.web.shiro` | Apache Shiro 3 认证授权与 YAML 过滤链 |
+| `tenon-doc-swagger` | `org.tenonframework.doc.swagger` | 基于 JAX-RS 路由与 Swagger 注解生成 OpenAPI 3.1 文档 |
+| `tenon-doc-swagger-ui` | `org.tenonframework.doc.swagger.ui` | 内嵌 Swagger UI（WebJar），支持在线接口调试 |
 | `tenon-test` | `org.tenonframework.test` | JUnit 5 / TestNG 集成、`@Stub`、HTTP 测试服务器 |
 | `tenon-app` | `org.tenonframework.app` | 启动门面：读取 `config.yml` 并启动服务器 |
 
@@ -55,6 +57,8 @@ tenon-core
                     │                 ├── tenon-web-static
                     │                 ├── tenon-web-validator (依赖 i18n)
                     │                 ├── tenon-web-security-shiro
+                    │                 ├── tenon-doc-swagger
+                    │                 ├── tenon-doc-swagger-ui (依赖 tenon-doc-swagger)
                     │
               tenon-server (依赖 tenon-web、tenon-context)
                     ├── tenon-server-undertow

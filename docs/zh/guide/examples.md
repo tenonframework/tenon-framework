@@ -1,6 +1,6 @@
 # 示例工程导览
 
-六个可运行示例模块覆盖了框架的主要用法，另有一个集中式回归测试工程，建议按顺序阅读源码。
+多个可运行示例模块覆盖了框架的主要用法，另有一个集中式回归测试工程，建议按顺序阅读源码。
 
 ## example-mvc
 
@@ -70,6 +70,21 @@ POST   /users                 JSON 请求体绑定
 
 命令与预期输出见 [RPC](/zh/guide/rpc#protobufproto-服务) 及各示例 README。
 
+## example-swagger
+
+基于 `tenon-doc-swagger` 与[内嵌 Swagger UI](/zh/guide/extensions/swagger-ui) 的 [OpenAPI 3.1](/zh/guide/extensions/swagger) 示例，通过图书管理接口暴露 `GET /v3/api-docs`，在 `/swagger-ui/` 提供在线接口调试，并提供 `/index.html` 本地浏览页。
+
+| 路径 | 演示内容 |
+| --- | --- |
+| `controller/BookController.java` | `@Tag`、`@Operation`、`@Parameter`、`@RequestBody`、`@ApiResponses`、`@UploadFile`、`deprecated` 与 `hidden` 操作 |
+| `controller/InternalController.java` | 通过 `doc.swagger.exclude-paths` 从文档中排除的接口 |
+| `model/*.java` | `@Schema` 约束、嵌套对象、枚举、集合、`readOnly` / `hidden`、`components.schemas` 的 `$ref` |
+| `OpenApiMetadata.java` | `@OpenAPIDefinition` 提供 `externalDocs` 与标签 |
+| `resources/config.yml` | 完整的 `doc.swagger.*` 与 `doc.swagger-ui.*` 配置（元信息、服务器、路径过滤、标签、安全方案、JSON/YAML 格式、UI 选项） |
+| `resources/static/index.html` | 零外部依赖、直接读取 `/v3/api-docs` 的本地浏览页 |
+
+运行命令与接口清单见 [example-swagger/README-zh.md](https://github.com/tenonframework/tenon-framework/blob/main/examples/example-swagger/README-zh.md)。
+
 ## example-test-case
 
 集中式回归测试，共享 `src/test/resources/config.yml`（合并各示例应用的全部配置节）。覆盖清单见 [测试](/zh/guide/testing)。
@@ -109,6 +124,9 @@ curl 'http://localhost:8082/greeter?name=Tenon' -H 'X-Trace-Id: demo-trace-01'
 java -jar examples/example-proto-server/target/example-proto-server-1.0.0-all.jar
 java -jar examples/example-proto-client/target/example-proto-client-1.0.0-all.jar
 curl 'http://localhost:8084/proto-greeter?name=Tenon' -H 'X-Trace-Id: proto-trace-01'
+java -jar examples/example-swagger/target/example-swagger-1.0.0-all.jar
+curl http://localhost:8086/v3/api-docs
+# 打开 http://localhost:8086/swagger-ui/ 使用 Try it out 在线调试
 ```
 
 ```bash

@@ -25,6 +25,8 @@ public interface TenonModuleProvider {
 | 52 | `tenon-web-validator` | `ValidatorConfiguration`, `Jsr303ArgumentValidator` |
 | 53 | `tenon-web-static` | `StaticConfiguration`, `StaticResourceFilter` |
 | 54 | `tenon-web-security-shiro` | `ShiroConfiguration`, `SecurityManager`, `ShiroInterceptor` |
+| 60 | `tenon-doc-swagger` | `SwaggerDocsFilter` (OpenAPI 3.1 generation) |
+| 61 | `tenon-doc-swagger-ui` | `SwaggerUiFilter` (embedded Swagger UI) |
 | 100 | `tenon-data-mybatis` | Datasources, mapper beans, transaction manager |
 
 ## Unified configuration precedence
@@ -42,6 +44,8 @@ Every extension module follows the same convention:
 | Validator | `web.validator` | `ValidatorConfiguration` |
 | Static | `web.static` | `StaticConfiguration` |
 | Shiro | `web.security.shiro` / `web.shiro` | `ShiroConfiguration` |
+| OpenAPI 3.1 | `doc.swagger` | `SwaggerConfiguration` |
+| Swagger UI | `doc.swagger-ui` | `SwaggerUiConfiguration` |
 
 ```java
 @Config
@@ -63,7 +67,7 @@ With no `filter-chains` configured, the Shiro interceptor is a no-op, so merely 
 
 | Type | Execution point | Module examples |
 | --- | --- | --- |
-| `RequestFilter` (container worker thread, before routing) | CORS, i18n, static resources | Can handle requests with no route (e.g. OPTIONS preflight) |
+| `RequestFilter` (container worker thread, before routing) | CORS, i18n, static resources, OpenAPI docs, Swagger UI | Can handle requests with no route (e.g. OPTIONS preflight) |
 | `Interceptor` (container worker thread, after routing) | Shiro | Can access `Route` and use the thread-bound `Subject` |
 
 Custom extensions can also implement `RequestFilter` / `Interceptor` directly and mark them `@Component`; see [Filters, interceptors and path matching](/guide/web/filter-interceptor).
@@ -75,4 +79,6 @@ Custom extensions can also implement `RequestFilter` / `Interceptor` directly an
 - [Validator](/guide/extensions/validator)
 - [Static resources](/guide/extensions/static)
 - [Shiro security](/guide/extensions/shiro)
+- [OpenAPI 3.1 documentation (Swagger)](/guide/extensions/swagger)
+- [Embedded Swagger UI](/guide/extensions/swagger-ui)
 - [MyBatis multi-datasource](/guide/data/mybatis) (also SPI-wired)

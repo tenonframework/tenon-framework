@@ -125,6 +125,41 @@
 | `roles` | 空 | 角色 → 权限映射 |
 | `filter-chains` | 空 | Ant 路径 → `anon,authc,user,guest,logout,roles[],perms[]` |
 
+## doc.swagger（`tenon-doc-swagger`）
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 是否启用 OpenAPI 3.1 文档生成 |
+| `path` | `/v3/api-docs` | 提供文档的 GET 端点 |
+| `format` | `json` | `json` 或 `yaml` |
+| `pretty` | `true` | 是否格式化输出 |
+| `title` / `summary` / `version` | `${app.name} API` / null / `1.0.0` | `info` 元信息（`summary` 为 3.1 新增） |
+| `description` / `terms-of-service` | null | `info.description` / `info.termsOfService` |
+| `contact.{name,url,email}` | null | `info.contact` |
+| `license.{name,url,identifier}` | null | `info.license`（`identifier` 为 3.1 SPDX 标识） |
+| `servers` | 空 | 服务器地址列表 |
+| `include-paths` / `exclude-paths` | 空 | 筛选纳入文档路由的 Ant 模式 |
+| `tags` | 空 | 标签名到描述的映射 |
+| `security` / `security-schemes` | 空 | 全局安全要求与 `components.securitySchemes` |
+
+注解与示例见 [OpenAPI 3.1 文档](/zh/guide/extensions/swagger)。
+
+## doc.swagger-ui（`tenon-doc-swagger-ui`）
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 是否启用内嵌 Swagger UI |
+| `path` | `/swagger-ui` | UI 访问路径前缀 |
+| `doc-path` | `doc.swagger.path` 或 `/v3/api-docs` | UI 加载的 OpenAPI 文档地址 |
+| `title` | `Swagger UI` | 浏览器页面标题 |
+| `cache-seconds` | `3600` | 内嵌静态资源缓存秒数（`0` 表示不缓存） |
+| `deep-linking` | `true` | Swagger UI `deepLinking` 选项 |
+| `try-it-out-enabled` | `true` | Swagger UI `tryItOutEnabled` 选项 |
+| `persist-authorization` | `false` | Swagger UI `persistAuthorization` 选项 |
+| `doc-expansion` | `list` | Swagger UI `docExpansion`（`none`、`list`、`full`） |
+
+详见 [内嵌 Swagger UI](/zh/guide/extensions/swagger-ui)。
+
 ## rpc
 
 | 键 | 默认值 | 说明 |

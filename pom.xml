@@ -56,6 +56,8 @@
         <module>tenon-web-validator</module>
         <module>tenon-web-static</module>
         <module>tenon-web-security-shiro</module>
+        <module>tenon-doc-swagger</module>
+        <module>tenon-doc-swagger-ui</module>
         <module>tenon-test</module>
         <module>tenon-app</module>
         <module>examples</module>
@@ -76,6 +78,8 @@
         <undertow-servlet.version>2.3.27.Final</undertow-servlet.version>
         <tomcat.version>11.0.30</tomcat.version>
         <jakarta-websocket.version>2.2.0</jakarta-websocket.version>
+        <swagger.version>2.2.56</swagger.version>
+        <swagger-ui.version>5.36.0</swagger-ui.version>
         <jackson.version>2.23.1</jackson.version>
         <jaxrs.version>4.0.0</jaxrs.version>
         <slf4j.version>2.0.19</slf4j.version>
@@ -215,6 +219,21 @@
             </dependency>
             <dependency>
                 <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-doc-swagger</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-doc-swagger-ui</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.webjars</groupId>
+                <artifactId>swagger-ui</artifactId>
+                <version>${swagger-ui.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-test</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -309,6 +328,21 @@
                 <groupId>jakarta.ws.rs</groupId>
                 <artifactId>jakarta.ws.rs-api</artifactId>
                 <version>${jaxrs.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-core-jakarta</artifactId>
+                <version>${swagger.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations-jakarta</artifactId>
+                <version>${swagger.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-models-jakarta</artifactId>
+                <version>${swagger.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.slf4j</groupId>

@@ -120,6 +120,20 @@ logging:
       maxFileSize: "10MB"
       maxHistory: "7"
 
+doc:
+  swagger:
+    enabled: true
+    path: /v3/api-docs
+    title: Tenon Example API
+    version: 1.0.0
+    description: OpenAPI 3.1 document generated from Tenon routes
+    servers:
+      - http://localhost:8080
+  swagger-ui:
+    enabled: true
+    title: Tenon Example Swagger UI
+    cache-seconds: 60
+
 datasource:
   db1:
     main: true

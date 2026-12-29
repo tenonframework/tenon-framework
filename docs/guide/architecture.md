@@ -27,6 +27,8 @@ The project contains 31 Maven modules: 21 framework modules (including `tenon-ap
 | `tenon-web-validator` | `org.tenonframework.web.validator` | JSR-303 controller argument validation with i18n messages |
 | `tenon-web-static` | `org.tenonframework.web.staticres` | Classpath / filesystem static resource mapping |
 | `tenon-web-security-shiro` | `org.tenonframework.web.shiro` | Apache Shiro 3 authentication / authorization with YAML filter chains |
+| `tenon-doc-swagger` | `org.tenonframework.doc.swagger` | OpenAPI 3.1 documentation generation from JAX-RS routes and Swagger annotations |
+| `tenon-doc-swagger-ui` | `org.tenonframework.doc.swagger.ui` | Embedded Swagger UI (WebJar) for interactive API debugging |
 | `tenon-test` | `org.tenonframework.test` | JUnit 5 / TestNG integration, `@Stub`, HTTP test server |
 | `tenon-app` | `org.tenonframework.app` | Bootstrap facade: read `config.yml` and start the server |
 
@@ -55,6 +57,8 @@ tenon-core
                     │                 ├── tenon-web-static
                     │                 ├── tenon-web-validator (depends on i18n)
                     │                 ├── tenon-web-security-shiro
+                    │                 ├── tenon-doc-swagger
+                    │                 ├── tenon-doc-swagger-ui (depends on tenon-doc-swagger)
                                       │
               tenon-server (depends on tenon-web, tenon-context)
                     ├── tenon-server-undertow

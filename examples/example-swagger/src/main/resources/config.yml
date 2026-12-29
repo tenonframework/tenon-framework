@@ -1,0 +1,72 @@
+app:
+  name: example-swagger
+  port: 8086
+
+# OpenAPI 3.1 documentation served by tenon-doc-swagger.
+# All keys are optional; this example enables the full set to show what can be customized.
+doc:
+  swagger:
+    enabled: true
+    path: /v3/api-docs
+    format: json            # json | yaml (also accepts yml)
+    pretty: true
+    title: Tenon Book Catalog API
+    summary: OpenAPI 3.1 example
+    version: 1.0.0
+    description: "A small book catalog demonstrating OpenAPI 3.1 generation from Tenon routes and Swagger annotations."
+    terms-of-service: https://example.com/terms
+    contact:
+      name: Tenon Team
+      url: https://github.com/tenonframework/tenon-framework
+      email: dev@example.com
+    license:
+      name: Apache-2.0
+      identifier: Apache-2.0
+    servers:
+      - http://localhost:8086
+    include-paths:
+      - /api/**
+    exclude-paths:
+      - /api/internal/**
+    tags:
+      books: Catalog operations for books
+    security:
+      - bearerAuth
+    security-schemes:
+      bearerAuth:
+        type: http
+        scheme: bearer
+        bearer-format: JWT
+        description: JWT access token (documented only; not enforced by this demo)
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui       # defaults to /swagger-ui; doc-path defaults to doc.swagger.path
+    title: Tenon Book Catalog - Swagger UI
+    cache-seconds: 3600
+    try-it-out-enabled: true
+    doc-expansion: list
+
+# Serves the local documentation browser in src/main/resources/static/index.html.
+web:
+  static:
+    enabled: true
+    path-pattern: /**
+    cache-seconds: 0
+    locations:
+      - classpath:/static/**
+
+logging:
+  logger:
+    "root":
+      level: INFO
+  appender:
+    console:
+      enable: true
+      level: INFO
+    file:
+      enable: false
+      name: "logs/${app.name}"
+      level: INFO
+      extension: ".log"
+      maxFileSize: "10MB"
+      maxHistory: "7"

@@ -61,6 +61,14 @@
             <groupId>org.tenonframework</groupId>
             <artifactId>tenon-web-security-shiro</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-doc-swagger</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.tenonframework</groupId>
+            <artifactId>tenon-doc-swagger-ui</artifactId>
+        </dependency>
         <!-- Both server providers are on the test classpath to verify provider selection. -->
         <dependency>
             <groupId>org.tenonframework</groupId>

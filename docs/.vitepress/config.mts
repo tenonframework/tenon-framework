@@ -166,6 +166,8 @@ function enSidebar(): DefaultTheme.Sidebar {
           { text: 'Validator', link: '/guide/extensions/validator' },
           { text: 'Static resources', link: '/guide/extensions/static' },
           { text: 'Shiro security', link: '/guide/extensions/shiro' },
+          { text: 'OpenAPI 3.1 (Swagger)', link: '/guide/extensions/swagger' },
+          { text: 'Embedded Swagger UI', link: '/guide/extensions/swagger-ui' },
         ],
       },
       {
@@ -249,6 +251,8 @@ function zhSidebar(): DefaultTheme.Sidebar {
           { text: '参数校验 Validator', link: '/zh/guide/extensions/validator' },
           { text: '静态资源', link: '/zh/guide/extensions/static' },
           { text: 'Shiro 安全', link: '/zh/guide/extensions/shiro' },
+          { text: 'OpenAPI 3.1 文档（Swagger）', link: '/zh/guide/extensions/swagger' },
+          { text: '内嵌 Swagger UI', link: '/zh/guide/extensions/swagger-ui' },
         ],
       },
       {

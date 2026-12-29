@@ -1,6 +1,6 @@
 # Example projects
 
-Six runnable example modules cover the framework's main usage, plus a centralized regression suite; reading their source in order is recommended.
+Runnable example modules cover the framework's main usage, plus a centralized regression suite; reading their source in order is recommended.
 
 ## example-mvc
 
@@ -70,6 +70,25 @@ A second trio of gRPC examples using **protobuf-generated stubs** compiled by `p
 
 See [RPC](/guide/rpc#protobuf-proto-services) and each example's README for commands and expected output.
 
+## example-swagger
+
+An [OpenAPI 3.1](/guide/extensions/swagger) example using `tenon-doc-swagger` and
+[embedded Swagger UI](/guide/extensions/swagger-ui). It exposes `GET /v3/api-docs` from a book
+catalog API, embeds Swagger UI at `/swagger-ui/` for interactive debugging, and ships a local
+viewer at `/index.html`.
+
+| Path | Demonstrates |
+| --- | --- |
+| `controller/BookController.java` | `@Tag`, `@Operation`, `@Parameter`, `@RequestBody`, `@ApiResponses`, `@UploadFile`, `deprecated` and `hidden` operations |
+| `controller/InternalController.java` | Endpoint excluded from the document via `doc.swagger.exclude-paths` |
+| `model/*.java` | `@Schema` constraints, nested objects, enums, collections, `readOnly` / `hidden`, `components.schemas` `$ref` |
+| `OpenApiMetadata.java` | `@OpenAPIDefinition` supplying `externalDocs` and tags |
+| `resources/config.yml` | Full `doc.swagger.*` and `doc.swagger-ui.*` configuration (metadata, servers, path filters, tags, security schemes, JSON/YAML format, UI options) |
+| `resources/static/index.html` | Zero-dependency local viewer fetching `/v3/api-docs` |
+
+See [example-swagger/README.md](https://github.com/tenonframework/tenon-framework/blob/main/examples/example-swagger/README.md)
+for commands and the annotated endpoint list.
+
 ## example-test-case
 
 Centralized regression tests sharing `src/test/resources/config.yml` (all config sections of the example applications merged). See [Testing](/guide/testing) for the coverage list.
@@ -109,6 +128,9 @@ curl 'http://localhost:8082/greeter?name=Tenon' -H 'X-Trace-Id: demo-trace-01'
 java -jar examples/example-proto-server/target/example-proto-server-1.0.0-all.jar
 java -jar examples/example-proto-client/target/example-proto-client-1.0.0-all.jar
 curl 'http://localhost:8084/proto-greeter?name=Tenon' -H 'X-Trace-Id: proto-trace-01'
+java -jar examples/example-swagger/target/example-swagger-1.0.0-all.jar
+curl http://localhost:8086/v3/api-docs
+# Open http://localhost:8086/swagger-ui/ for interactive "Try it out" debugging
 ```
 
 ```bash
