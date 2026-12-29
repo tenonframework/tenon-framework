@@ -10,7 +10,7 @@ The application listens on port `8088` and serves a plugin console at `/index.ht
 ## Layout
 
 ```text
-pom.xml                                      tenon-app + tenon-plugin; external layout for lib/
+pom.xml                                      tenon-app + tenon-plugin; layered (default) / external
 src/main/java/com/example/pluginhost/
   Main.java                                  App.start(Main.class, args)
   GreeterApi.java                            host API interface shared with plugins
@@ -25,10 +25,14 @@ plugins/
   META-INF/services/org.tenonframework.plugin.Plugin    plugin SPI descriptor
 ```
 
-The external packaging layout keeps every dependency jar in `target/tenon-external/lib`, which
-`plugins/build.sh` uses as the compile classpath for the standalone plugin jar. Plugin jars are
-never copied into `lib/`: they live in the dedicated `plugins/` directory managed by
-`PluginManager`.
+The plugin runtime is independent of the packaging layout. `tenon-plugin` is a regular dependency:
+`BOOT-INF/lib` with the default `layered` layout, or `target/tenon-external/lib` after
+`-Dtenon.layout=external`. `plugins/build.sh` discovers whichever layout was built as the compile
+classpath for the standalone plugin jar; set `PLUGIN_LIB=/path/to/jars` to override it.
+
+Plugin jars are never copied into `lib/`: in the external layout every jar in `lib/` joins the host
+class path at startup and therefore cannot be unloaded. They live in the dedicated `plugins/`
+directory managed by `PluginManager`.
 
 ## Configuration
 
@@ -51,15 +55,15 @@ details.
 From the repository root:
 
 ```bash
-# 1) Package the host (external layout -> target/tenon-external/lib holds the API jars)
+# 1) Package the host (default layered layout; -Dtenon.layout=external switches to lib/)
 mvn clean package -pl examples/example-plugin -am -DskipTests
 
-# 2) Build the standalone plugin jar against target/classes and target/tenon-external/lib
+# 2) Build the standalone plugin jar (build.sh adapts to either layout, or set PLUGIN_LIB)
 ./examples/example-plugin/plugins/build.sh          # default 1.0.0
 ./examples/example-plugin/plugins/build.sh 1.1.0    # new version for the reload demo
 
 # 3) Start the application (the default plugins directory is empty from the repo root)
-java -jar examples/example-plugin/target/tenon-external/example-plugin-1.0.0.jar
+java -jar examples/example-plugin/target/example-plugin-1.0.0.jar
 ```
 
 In another terminal, load, invoke, unload and reload **while the server is running**:
@@ -94,7 +98,7 @@ To auto-load at startup, put the jar in `plugins/` or point the runtime at a dir
 ```bash
 mkdir -p /tmp/tenon-plugins && cp examples/example-plugin/target/greeter-plugin.jar /tmp/tenon-plugins/
 java -Dplugin.dir=/tmp/tenon-plugins \
-  -jar examples/example-plugin/target/tenon-external/example-plugin-1.0.0.jar
+  -jar examples/example-plugin/target/example-plugin-1.0.0.jar
 curl http://localhost:8088/api/plugins      # greeter is already running
 ```
 

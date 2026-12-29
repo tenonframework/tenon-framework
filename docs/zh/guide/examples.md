@@ -93,7 +93,7 @@ POST   /users                 JSON 请求体绑定
 
 | 路径 | 演示内容 |
 | --- | --- |
-| `pom.xml` | 依赖 `tenon-app` + `tenon-plugin`；external 布局的 `lib/` 为独立插件编译提供 classpath |
+| `pom.xml` | 依赖 `tenon-app` + `tenon-plugin`；默认 `layered`，可用 `-Dtenon.layout=external` 切换；`plugins/build.sh` 自动适配两种布局 |
 | `src/main/java/com/example/pluginhost/GreeterApi.java` | 宿主 API 接口；插件通过 parent-first 共享同一份接口类型 |
 | `src/main/java/com/example/pluginhost/controller/PluginController.java` | 基于 `PluginManager` 的管理接口：列表、`POST /api/plugins/load`、`POST /api/plugins/{id}/unload`（返回泄漏报告）、`POST /api/plugins/{id}/reload`、`GET /api/plugins/{id}/greet` |
 | `src/main/resources/config.yml` | 顶格 `plugin` 段（`dir`、`auto-start`、`unload-timeout`） |

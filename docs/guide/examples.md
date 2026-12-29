@@ -96,7 +96,7 @@ JAX-RS controller as a dynamic route. Listens on port `8088` and serves a plugin
 
 | Path | Demonstrates |
 | --- | --- |
-| `pom.xml` | `tenon-app` + `tenon-plugin` dependencies; external layout supplies `lib/` for the standalone plugin build |
+| `pom.xml` | `tenon-app` + `tenon-plugin` dependencies; default `layered` layout, switchable with `-Dtenon.layout=external`; `plugins/build.sh` adapts to both |
 | `src/main/java/com/example/pluginhost/GreeterApi.java` | Host API interface shared with plugins through parent-first loading |
 | `src/main/java/com/example/pluginhost/controller/PluginController.java` | `PluginManager` endpoints: list, `POST /api/plugins/load`, `POST /api/plugins/{id}/unload` (leak report), `POST /api/plugins/{id}/reload`, `GET /api/plugins/{id}/greet` |
 | `src/main/resources/config.yml` | Top-level `plugin` section (`dir`, `auto-start`, `unload-timeout`) |

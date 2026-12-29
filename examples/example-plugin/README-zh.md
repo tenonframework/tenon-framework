@@ -9,7 +9,7 @@
 ## 目录结构
 
 ```text
-pom.xml                                      依赖 tenon-app + tenon-plugin，external 布局产出 lib/
+pom.xml                                      依赖 tenon-app + tenon-plugin，默认 layered，可切 external
 src/main/java/com/example/pluginhost/
   Main.java                                  App.start(Main.class, args)
   GreeterApi.java                            宿主 API 接口（插件通过 parent-first 共享）
@@ -24,9 +24,12 @@ plugins/
   META-INF/services/org.tenonframework.plugin.Plugin    插件 SPI 描述文件
 ```
 
-external 打包布局把全部依赖 jar 放在 `target/tenon-external/lib`，`plugins/build.sh` 用它作为编译
-独立插件 jar 的 classpath。插件 jar 本身**不会**放入 `lib/`，而是位于由 `PluginManager` 管理的独立
-`plugins/` 目录。
+插件运行时与打包布局无关。`tenon-plugin` 是普通依赖：默认 `layered` 布局位于 `BOOT-INF/lib`，
+`-Dtenon.layout=external` 时位于 `target/tenon-external/lib`。`plugins/build.sh` 会自动识别当前
+产物布局，把它作为编译独立插件 jar 的 classpath；也可用 `PLUGIN_LIB=/path/to/jars` 覆盖。
+
+插件 jar 本身**不会**放入 `lib/`：external 布局下 `lib/` 中的 jar 会在启动时加入宿主类路径，
+因而无法独立卸载。插件 jar 位于由 `PluginManager` 管理的独立 `plugins/` 目录。
 
 ## 配置
 
@@ -48,15 +51,15 @@ plugin:
 在仓库根目录执行：
 
 ```bash
-# 1) 打包宿主（external 布局 -> target/tenon-external/lib 提供编译插件所需的 API jar）
+# 1) 打包宿主（默认 layered 布局；-Dtenon.layout=external 可切换为 lib/）
 mvn clean package -pl examples/example-plugin -am -DskipTests
 
-# 2) 基于 target/classes 与 target/tenon-external/lib 编译独立插件 jar
+# 2) 编译独立插件 jar（build.sh 自动适配两种布局，也可用 PLUGIN_LIB 指定）
 ./examples/example-plugin/plugins/build.sh          # 默认 1.0.0
 ./examples/example-plugin/plugins/build.sh 1.1.0    # 构建用于重载演示的新版本
 
 # 3) 启动应用（在仓库根目录执行时，默认 plugins 目录为空，便于手动体验运行期加载）
-java -jar examples/example-plugin/target/tenon-external/example-plugin-1.0.0.jar
+java -jar examples/example-plugin/target/example-plugin-1.0.0.jar
 ```
 
 在另一个终端里，**服务运行期间**加载、调用、卸载并重载插件：
@@ -94,7 +97,7 @@ curl -X POST "http://localhost:8088/api/plugins/greeter/reload"
 ```bash
 mkdir -p /tmp/tenon-plugins && cp examples/example-plugin/target/greeter-plugin.jar /tmp/tenon-plugins/
 java -Dplugin.dir=/tmp/tenon-plugins \
-  -jar examples/example-plugin/target/tenon-external/example-plugin-1.0.0.jar
+  -jar examples/example-plugin/target/example-plugin-1.0.0.jar
 curl http://localhost:8088/api/plugins      # 启动时已加载 greeter
 ```
 

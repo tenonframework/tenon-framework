@@ -13,6 +13,12 @@
     <name>Tenon Example Plugin</name>
     <description>Runtime plugin example: PluginManager lifecycle, isolated PluginClassLoader, dynamic controllers and unload leak reports</description>
 
+    <properties>
+        <!-- Default layout; override with -Dtenon.layout=external on the command line.
+             The plugin runtime works with either layout; plugins/build.sh adapts to both. -->
+        <tenon.layout>layered</tenon.layout>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.tenonframework</groupId>
@@ -37,10 +43,12 @@
     <build>
         <plugins>
             <!--
-                The external layout keeps every dependency jar in target/tenon-external/lib, which
-                plugins/build.sh uses as the compile classpath for the standalone plugin jar.
-                Plugin jars themselves are never copied into lib/: they live in the dedicated
-                plugins/ directory managed by PluginManager.
+                The default layered layout embeds dependency jars under BOOT-INF/lib; switch to
+                external with -Dtenon.layout=external to keep them in target/tenon-external/lib.
+                plugins/build.sh discovers either layout as the compile classpath for the
+                standalone plugin jar (or accepts PLUGIN_LIB as an override).
+                Plugin jars are never copied into lib/: they live in the dedicated plugins/
+                directory managed by PluginManager, so they can be unloaded independently.
             -->
             <plugin>
                 <groupId>org.tenonframework</groupId>
@@ -51,7 +59,7 @@
                             <goal>repackage</goal>
                         </goals>
                         <configuration>
-                            <layout>external</layout>
+                            <layout>${tenon.layout}</layout>
                             <mainClass>com.example.pluginhost.Main</mainClass>
                         </configuration>
                     </execution>
