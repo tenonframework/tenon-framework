@@ -120,15 +120,14 @@ curl http://localhost:8087/index.html
 每个插件 jar 由独立的 `PluginClassLoader` 加载（默认 parent-first，与宿主共享 `TenonPlugin`、
 `GreeterApi` 与 JAX-RS 注解），可加载、调用、卸载、替换并重新加载。插件在 `start` 中注册
 控制器 `/api/plugin/greeter/greet`，卸载后该路由立即返回 404。示例插件位于 `plugins/`，仅用
-`javac` + `jar` 构建，不需要额外 Maven 模块。配置见 `config.yml` 的 `tenon.plugin`：
+`javac` + `jar` 构建，不需要额外 Maven 模块。配置见 `config.yml` 的顶格 `plugin` 段：
 
 ```yaml
-tenon:
-  plugin:
-    enabled: true
-    dir: plugins          # 相对工作目录，可用 -Dtenon.plugin.dir=... 或 TENON_PLUGIN_DIR 覆盖
-    auto-start: true      # 启动时加载 dir 下全部 *.jar
-    unload-timeout: 10000 # 卸载等待在途调用的毫秒数
+plugin:
+  enabled: true
+  dir: plugins          # 相对工作目录，可用 -Dplugin.dir=... 或 PLUGIN_DIR 覆盖
+  auto-start: true      # 启动时加载 dir 下全部 *.jar
+  unload-timeout: 10000 # 卸载等待在途调用的毫秒数
 ```
 
 ```bash
@@ -177,7 +176,7 @@ curl -X POST "http://localhost:8087/api/plugins/greeter/reload"
 
 ```bash
 mkdir -p /tmp/tenon-plugins && cp examples/example-maven-plugin/target/greeter-plugin.jar /tmp/tenon-plugins/
-java -Dtenon.plugin.dir=/tmp/tenon-plugins \
+java -Dplugin.dir=/tmp/tenon-plugins \
   -jar examples/example-maven-plugin/target/tenon-external/example-maven-plugin-1.0.0.jar
 curl http://localhost:8087/api/plugins      # 启动时已加载 greeter
 ```

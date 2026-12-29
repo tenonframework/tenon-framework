@@ -8,19 +8,18 @@ It is independent of packaging: `tenon-loader` keeps only bootstrap and archive 
 
 ### 1. Configure the plugin directory
 
-`tenon-app` reads the `tenon.plugin` section during `App.start`:
+`tenon-app` reads the top-level `plugin` section during `App.start`:
 
 ```yaml
-tenon:
-  plugin:
-    enabled: true            # when false no PluginManager is created and no plugin is loaded
-    dir: plugins             # relative to the working directory, or absolute
-    auto-start: true         # load every *.jar in dir at startup
-    unload-timeout: 10000    # milliseconds to wait for in-flight calls while unloading
-    child-first-packages: [] # exceptions: package prefixes loaded child-first
+plugin:
+  enabled: true            # when false no PluginManager is created and no plugin is loaded
+  dir: plugins             # relative to the working directory, or absolute
+  auto-start: true         # load every *.jar in dir at startup
+  unload-timeout: 10000    # milliseconds to wait for in-flight calls while unloading
+  child-first-packages: [] # exceptions: package prefixes loaded child-first
 ```
 
-Scalar leaves take part in the usual external override mechanism, so `-Dtenon.plugin.dir=/opt/app/plugins` or the environment variable `TENON_PLUGIN_DIR` overrides the directory. A missing directory is not an error at startup; it simply yields no plugins.
+Scalar leaves take part in the usual external override mechanism, so `-Dplugin.dir=/opt/app/plugins` or the environment variable `PLUGIN_DIR` overrides the directory. A missing directory is not an error at startup; it simply yields no plugins.
 
 `App` binds `PluginManager` and `DynamicRouteRegistry` into Guice, so controllers and other beans can `@Inject PluginManager` directly.
 
@@ -111,10 +110,9 @@ Loading is **parent-first** by default: a plugin class delegates to the host cla
 When a dependency genuinely needs a different version from the host, enable child-first for individual package prefixes:
 
 ```yaml
-tenon:
-  plugin:
-    child-first-packages:
-      - com.acme.thirdparty
+plugin:
+  child-first-packages:
+    - com.acme.thirdparty
 ```
 
 Classes matching a prefix are looked up in the plugin jar before the parent. **This breaks class identity with the host for those packages**, so use it sparingly.

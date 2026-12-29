@@ -203,9 +203,9 @@
 | `refresh-interval-seconds` | `5` | 本地缓存定期收敛间隔 |
 | `user` / `password` | `""` | 可选的 etcd 认证凭据 |
 
-## tenon.plugin（`tenon-plugin`）
+## plugin（`tenon-plugin`）
 
-由 `App.start` 读取，详见[运行时插件](/zh/guide/plugins)。
+由 `App.start` 读取的顶格 `plugin` 段，详见[运行时插件](/zh/guide/plugins)。
 
 | 键 | 默认值 | 说明 |
 | --- | --- | --- |

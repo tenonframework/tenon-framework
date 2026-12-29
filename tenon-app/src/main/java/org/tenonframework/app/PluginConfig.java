@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Plugin runtime configuration resolved from the {@code tenon.plugin} section of
+ * Plugin runtime configuration resolved from the top-level {@code plugin} section of
  * {@code config.yml}.
  *
  * @author Tang

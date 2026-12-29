@@ -62,16 +62,15 @@ import java.util.Map;
  *     enumAsName: false
  * </pre>
  *
- * <p>The optional {@code tenon.plugin} section configures the runtime plugin framework:</p>
+ * <p>The optional top-level {@code plugin} section configures the runtime plugin framework:</p>
  * <pre>
- * tenon:
- *   plugin:
- *     enabled: true
- *     dir: plugins
- *     auto-start: true
- *     unload-timeout: 10000
- *     child-first-packages:
- *       - com.acme.thirdparty
+ * plugin:
+ *   enabled: true
+ *   dir: plugins
+ *   auto-start: true
+ *   unload-timeout: 10000
+ *   child-first-packages:
+ *     - com.acme.thirdparty
  * </pre>
  *
  * <p>The optional {@code logging} section configures logger levels and appenders:</p>
@@ -164,7 +163,6 @@ public final class ConfigLoader {
     private static final String KEY_EXTENSION = "extension";
     private static final String KEY_MAX_FILE_SIZE = "maxFileSize";
     private static final String KEY_MAX_HISTORY = "maxHistory";
-    private static final String KEY_TENON = "tenon";
     private static final String KEY_PLUGIN = "plugin";
     private static final String KEY_DIR = "dir";
     private static final String KEY_AUTO_START = "auto-start";
@@ -270,12 +268,11 @@ public final class ConfigLoader {
                 sectionOf(sectionOf(root, KEY_WEB), KEY_MULTIPART));
         applySerialization(config.getWeb().getSerialization(),
                 sectionOf(sectionOf(root, KEY_WEB), KEY_SERIALIZATION));
-        applyPlugin(config.getPlugin(),
-                sectionOf(sectionOf(root, KEY_TENON), KEY_PLUGIN));
+        applyPlugin(config.getPlugin(), sectionOf(root, KEY_PLUGIN));
     }
 
     /**
-     * Applies the {@code tenon.plugin} section of the parsed root map.
+     * Applies the top-level {@code plugin} section of the parsed root map.
      * @param config the target plugin configuration
      * @param section the parsed plugin section
      */

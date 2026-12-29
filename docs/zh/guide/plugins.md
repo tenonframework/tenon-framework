@@ -8,19 +8,18 @@
 
 ### 1. 配置插件目录
 
-`tenon-app` 在 `App.start` 中自动读取 `tenon.plugin` 配置：
+`tenon-app` 在 `App.start` 中自动读取顶格 `plugin` 配置：
 
 ```yaml
-tenon:
-  plugin:
-    enabled: true            # 关闭后不创建 PluginManager，也不加载任何插件
-    dir: plugins             # 相对工作目录，或绝对路径
-    auto-start: true         # 启动时加载 dir 下全部 *.jar
-    unload-timeout: 10000    # 卸载等待在途调用的毫秒数
-    child-first-packages: [] # 例外：按包前缀改为 child-first
+plugin:
+  enabled: true            # 关闭后不创建 PluginManager，也不加载任何插件
+  dir: plugins             # 相对工作目录，或绝对路径
+  auto-start: true         # 启动时加载 dir 下全部 *.jar
+  unload-timeout: 10000    # 卸载等待在途调用的毫秒数
+  child-first-packages: [] # 例外：按包前缀改为 child-first
 ```
 
-所有标量都受外部覆盖机制影响，可用 `-Dtenon.plugin.dir=/opt/app/plugins` 或环境变量 `TENON_PLUGIN_DIR` 覆盖。目录不存在时启动不报错，只是没有可加载的插件。
+所有标量都受外部覆盖机制影响，可用 `-Dplugin.dir=/opt/app/plugins` 或环境变量 `PLUGIN_DIR` 覆盖。目录不存在时启动不报错，只是没有可加载的插件。
 
 `App` 会把 `PluginManager` 与 `DynamicRouteRegistry` 绑定进 Guice，因此控制器或其他 Bean 可以直接 `@Inject PluginManager`。
 
@@ -111,10 +110,9 @@ plugins.close();                                       // 卸载全部插件（A
 如果某个依赖必须使用与宿主不同的版本，可为指定包前缀开启 child-first：
 
 ```yaml
-tenon:
-  plugin:
-    child-first-packages:
-      - com.acme.thirdparty
+plugin:
+  child-first-packages:
+    - com.acme.thirdparty
 ```
 
 匹配前缀的类会先在插件 jar 内查找，找不到再委托父加载器。**这会破坏这些包与宿主共享类的同一性**，仅在确有必要时使用。

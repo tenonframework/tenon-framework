@@ -181,7 +181,7 @@ public final class App {
     }
 
     /**
-     * Creates the plugin manager when plugins are enabled in {@code tenon.plugin}.
+     * Creates the plugin manager when plugins are enabled in the top-level {@code plugin} section.
      * Controllers registered by plugins are mapped to dynamic routes on the running server,
      * and {@link org.tenonframework.plugin.PluginContext#getBean(Class)} resolves application
      * beans from the refreshed context.

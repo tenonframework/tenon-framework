@@ -17,7 +17,7 @@ Tenon 是基于 **Guice 7**、**Undertow / Tomcat** 与 **Jakarta RESTful Web Se
 
 **配置体系** — `config.yml` 与 `config-<app.env>.yml` 深度合并（profile 缺失直接启动报错），支持外部 `-Dconfig.path` / `--config.path`、`${xx}`、`${xx:default}` 与嵌套占位符；支持环境变量、命令行参数、JVM 系统属性及 `@TenonTest(properties = ...)` 覆盖。
 
-**按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、OpenAPI 3.1 接口文档生成（`tenon-doc-swagger`，配置位于 `doc.swagger.*`，自动合并运行期动态路由）与内嵌 Swagger UI 在线调试（`tenon-doc-swagger-ui`，`doc.swagger-ui.*`）、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存），RPC（`tenon-rpc` + `tenon-rpc-grpc` + `tenon-rpc-registry-etcd`）：客户端代理、超时、重试、`ThreadValue` 元数据传播、内嵌 gRPC Netty 服务端与基于 etcd 的服务注册发现，以及运行时插件（`tenon-plugin`，配置位于 `tenon.plugin.*`）。
+**按需扩展**（通过 `TenonModuleProvider` SPI 自注册） — CORS、国际化消息包、带本地化消息的 Jakarta Bean Validation、静态资源映射、Apache Shiro 3 认证与 YAML 过滤链、OpenAPI 3.1 接口文档生成（`tenon-doc-swagger`，配置位于 `doc.swagger.*`，自动合并运行期动态路由）与内嵌 Swagger UI 在线调试（`tenon-doc-swagger-ui`，`doc.swagger-ui.*`）、MyBatis + HikariCP 多数据源（注解与 XML Mapper 并存），RPC（`tenon-rpc` + `tenon-rpc-grpc` + `tenon-rpc-registry-etcd`）：客户端代理、超时、重试、`ThreadValue` 元数据传播、内嵌 gRPC Netty 服务端与基于 etcd 的服务注册发现，以及运行时插件（`tenon-plugin`，配置位于 `plugin.*`）。
 
 **运行时插件** — `tenon-plugin` 从独立的 `plugins/` 目录（或运行期指定路径）把 jar 加载进每个插件独立的 `PluginClassLoader`（默认 parent-first，可按包前缀开启 child-first），提供完整生命周期（`load` / `unload` / `reload`）、在途调用排空、受管线程与线程池、JDBC 驱动注销与 `PluginLeakReport` 泄漏报告。插件可把 JAX-RS 控制器注册为以插件 id 归属的动态路由，卸载时自动注销并刷新 `/v3/api-docs`。参见[运行时插件文档](docs/zh/guide/plugins.md)与 `examples/example-maven-plugin`。
 

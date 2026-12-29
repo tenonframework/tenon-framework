@@ -203,9 +203,9 @@ See [Embedded Swagger UI](/guide/extensions/swagger-ui) for details.
 | `refresh-interval-seconds` | `5` | Periodic cache convergence interval |
 | `user` / `password` | `""` | Optional etcd authentication credentials |
 
-## tenon.plugin (`tenon-plugin`)
+## plugin (`tenon-plugin`)
 
-Read by `App.start`; see [Runtime plugins](/guide/plugins).
+Top-level `plugin` section read by `App.start`; see [Runtime plugins](/guide/plugins).
 
 | Key | Default | Description |
 | --- | --- | --- |

@@ -123,15 +123,14 @@ The example also shows the `external` layout acting as a plugin host through `te
 default, so `TenonPlugin`, `GreeterApi` and JAX-RS annotations are shared with the host) and can
 be loaded, invoked, unloaded, replaced and reloaded. The plugin registers the controller
 `/api/plugin/greeter/greet` in `start`; after unload that route returns 404. The sample plugin
-lives under `plugins/` and is built with `javac` + `jar` only. Configuration in `config.yml`:
+lives under `plugins/` and is built with `javac` + `jar` only. Top-level `plugin` configuration in `config.yml`:
 
 ```yaml
-tenon:
-  plugin:
-    enabled: true
-    dir: plugins          # relative to the working directory; override with -Dtenon.plugin.dir=... or TENON_PLUGIN_DIR
-    auto-start: true      # load every *.jar in dir at startup
-    unload-timeout: 10000 # milliseconds to wait for in-flight calls while unloading
+plugin:
+  enabled: true
+  dir: plugins          # relative to the working directory; override with -Dplugin.dir=... or PLUGIN_DIR
+  auto-start: true      # load every *.jar in dir at startup
+  unload-timeout: 10000 # milliseconds to wait for in-flight calls while unloading
 ```
 
 ```bash
@@ -176,7 +175,7 @@ To auto-load at startup, put the jar in `plugins/` or point the runtime at a dir
 
 ```bash
 mkdir -p /tmp/tenon-plugins && cp examples/example-maven-plugin/target/greeter-plugin.jar /tmp/tenon-plugins/
-java -Dtenon.plugin.dir=/tmp/tenon-plugins \
+java -Dplugin.dir=/tmp/tenon-plugins \
   -jar examples/example-maven-plugin/target/tenon-external/example-maven-plugin-1.0.0.jar
 curl http://localhost:8087/api/plugins      # greeter is already running
 ```

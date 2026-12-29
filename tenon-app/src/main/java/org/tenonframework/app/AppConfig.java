@@ -90,7 +90,7 @@ public final class AppConfig {
     }
 
     /**
-     * Returns the plugin runtime configuration from {@code tenon.plugin}.
+     * Returns the plugin runtime configuration from the top-level {@code plugin} section.
      * @return the plugin configuration, never {@code null}
      */
     public PluginConfig getPlugin() {
