@@ -72,7 +72,7 @@ class PluginConfigLoaderTest {
     }
 
     @Test
-    void ignoresNestedTenonPluginSection() {
+    void ignoresLegacyNestedPluginSection() {
         Map<String, Object> root = Map.of(
                 "tenon", Map.of("plugin", Map.of("dir", "legacy/plugins", "enabled", false)));
         PluginConfig config = ConfigLoader.load(root).getPlugin();

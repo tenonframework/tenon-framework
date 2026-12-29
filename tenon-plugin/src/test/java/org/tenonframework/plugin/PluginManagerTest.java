@@ -36,10 +36,10 @@ class PluginManagerTest {
             package fixture;
 
             import org.tenonframework.plugin.PluginContext;
-            import org.tenonframework.plugin.TenonPlugin;
+            import org.tenonframework.plugin.Plugin;
             import org.tenonframework.plugin.fixture.GreeterApi;
 
-            public final class DemoPlugin implements TenonPlugin, GreeterApi {
+            public final class DemoPlugin implements Plugin, GreeterApi {
                 private PluginContext context;
                 private String hostValue = "";
 
@@ -239,7 +239,7 @@ class PluginManagerTest {
             Path empty = PluginFixtureBuilder.buildJar(temp.resolve("empty-build"), "empty.jar",
                     Map.of(), null, List.of());
             PluginException noProvider = assertThrows(PluginException.class, () -> manager.load(empty));
-            assertTrue(noProvider.getMessage().contains("No TenonPlugin provider"),
+            assertTrue(noProvider.getMessage().contains("No Plugin provider"),
                     noProvider.getMessage());
 
             assertThrows(PluginException.class, () -> manager.load(temp.resolve("missing.jar")));

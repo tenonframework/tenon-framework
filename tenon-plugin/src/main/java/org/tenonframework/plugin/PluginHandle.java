@@ -10,14 +10,14 @@ import java.nio.file.Path;
 final class PluginHandle {
 
     private final PluginDescriptor descriptor;
-    private final TenonPlugin plugin;
+    private final Plugin plugin;
     private final PluginContext context;
     private final PluginClassLoader classLoader;
     private final long loadedAtMillis;
     private volatile PluginState state = PluginState.LOADED;
     private int inFlight;
 
-    PluginHandle(PluginDescriptor descriptor, TenonPlugin plugin, PluginContext context,
+    PluginHandle(PluginDescriptor descriptor, Plugin plugin, PluginContext context,
                  PluginClassLoader classLoader) {
         this.descriptor = descriptor;
         this.plugin = plugin;
@@ -30,7 +30,7 @@ final class PluginHandle {
         return descriptor;
     }
 
-    TenonPlugin plugin() {
+    Plugin plugin() {
         return plugin;
     }
 

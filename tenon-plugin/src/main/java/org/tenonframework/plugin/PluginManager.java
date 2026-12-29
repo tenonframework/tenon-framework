@@ -56,7 +56,7 @@ public final class PluginManager {
     public static final String MANIFEST_REQUIRES = "Tenon-Plugin-Requires";
 
     private static final Log LOG = LogFactory.getLog(PluginManager.class);
-    private static final String PLUGIN_SERVICE_FILE = "META-INF/services/" + TenonPlugin.class.getName();
+    private static final String PLUGIN_SERVICE_FILE = "META-INF/services/" + Plugin.class.getName();
 
     private final Path pluginsDirectory;
     private final ClassLoader parentClassLoader;
@@ -157,7 +157,7 @@ public final class PluginManager {
             } catch (IOException e) {
                 throw new PluginException("Cannot open plugin jar: " + source, e);
             }
-            TenonPlugin instance;
+            Plugin instance;
             try {
                 instance = instantiate(loader, source);
             } catch (RuntimeException | Error e) {
@@ -331,7 +331,7 @@ public final class PluginManager {
      * @throws PluginException when the plugin is unknown, not running or the action fails with
      *         a runtime exception
      */
-    public <T> T withPlugin(String id, Function<TenonPlugin, T> action) {
+    public <T> T withPlugin(String id, Function<Plugin, T> action) {
         if (action == null) {
             throw new PluginException("Plugin action must not be null");
         }
@@ -432,11 +432,11 @@ public final class PluginManager {
         closeQuietly(loader);
     }
 
-    private TenonPlugin instantiate(PluginClassLoader loader, Path source) {
-        List<TenonPlugin> candidates = new ArrayList<>();
+    private Plugin instantiate(PluginClassLoader loader, Path source) {
+        List<Plugin> candidates = new ArrayList<>();
         try {
-            ServiceLoader<TenonPlugin> serviceLoader = ServiceLoader.load(TenonPlugin.class, loader);
-            for (TenonPlugin provider : serviceLoader) {
+            ServiceLoader<Plugin> serviceLoader = ServiceLoader.load(Plugin.class, loader);
+            for (Plugin provider : serviceLoader) {
                 if (provider.getClass().getClassLoader() == loader) {
                     candidates.add(provider);
                 }
@@ -446,11 +446,11 @@ public final class PluginManager {
                     + e.getMessage(), e);
         }
         if (candidates.isEmpty()) {
-            throw new PluginException("No TenonPlugin provider found in " + source
+            throw new PluginException("No Plugin provider found in " + source
                     + " (expected " + PLUGIN_SERVICE_FILE + ")");
         }
         if (candidates.size() > 1) {
-            throw new PluginException("Multiple TenonPlugin providers found in " + source
+            throw new PluginException("Multiple Plugin providers found in " + source
                     + "; package one plugin per jar");
         }
         return candidates.get(0);

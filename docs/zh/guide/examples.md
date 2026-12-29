@@ -98,7 +98,7 @@ POST   /users                 JSON 请求体绑定
 | `src/main/java/com/example/pluginhost/controller/PluginController.java` | 基于 `PluginManager` 的管理接口：列表、`POST /api/plugins/load`、`POST /api/plugins/{id}/unload`（返回泄漏报告）、`POST /api/plugins/{id}/reload`、`GET /api/plugins/{id}/greet` |
 | `src/main/resources/config.yml` | 顶格 `plugin` 段（`dir`、`auto-start`、`unload-timeout`） |
 | `src/main/resources/static/index.html` | 由 `tenon-web-static` 在 `/index.html` 提供的插件控制台 |
-| `plugins/` | 独立示例插件：`GreeterPlugin` 实现 `TenonPlugin` 与 `GreeterApi`，并注册动态控制器 `/api/plugin/greeter/greet`；`build.sh` 用 `javac` + `jar` 打包并写入插件 manifest |
+| `plugins/` | 独立示例插件：`GreeterPlugin` 实现 `Plugin` 与 `GreeterApi`，并注册动态控制器 `/api/plugin/greeter/greet`；`build.sh` 用 `javac` + `jar` 打包并写入插件 manifest |
 | `README.md` / `README-zh.md` | 构建、运行与加载/调用/卸载/重载命令 |
 
 框架细节见[运行时插件](/zh/guide/plugins)，操作步骤见示例 README。

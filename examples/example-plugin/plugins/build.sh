@@ -40,7 +40,7 @@ done
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes/META-INF/services"
-cp "$here/META-INF/services/org.tenonframework.plugin.TenonPlugin" "$work/classes/META-INF/services/"
+cp "$here/META-INF/services/org.tenonframework.plugin.Plugin" "$work/classes/META-INF/services/"
 
 cat > "$work/manifest.txt" <<EOF
 Manifest-Version: 1.0

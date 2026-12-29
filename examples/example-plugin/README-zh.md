@@ -19,9 +19,9 @@ src/main/resources/
   static/index.html                          由 tenon-web-static 提供的插件控制台页面
 plugins/
   build.sh                                   用 javac + jar 构建示例插件（写入插件 manifest）
-  src/com/example/plugin/GreeterPlugin.java  实现 TenonPlugin + GreeterApi 的示例插件
+  src/com/example/plugin/GreeterPlugin.java  实现 Plugin + GreeterApi 的示例插件
   src/com/example/plugin/controller/GreeterController.java  插件注册的动态控制器
-  META-INF/services/org.tenonframework.plugin.TenonPlugin    插件 SPI 描述文件
+  META-INF/services/org.tenonframework.plugin.Plugin    插件 SPI 描述文件
 ```
 
 external 打包布局把全部依赖 jar 放在 `target/tenon-external/lib`，`plugins/build.sh` 用它作为编译

@@ -3,21 +3,21 @@ package com.example.plugin;
 import com.example.pluginhost.GreeterApi;
 import com.example.plugin.controller.GreeterController;
 import org.tenonframework.plugin.PluginContext;
-import org.tenonframework.plugin.TenonPlugin;
+import org.tenonframework.plugin.Plugin;
 
 import java.util.concurrent.ExecutorService;
 
 /**
- * Sample {@link TenonPlugin} packaged into a standalone jar and loaded at runtime.
+ * Sample {@link Plugin} packaged into a standalone jar and loaded at runtime.
  *
  * <p>The plugin jar contains only these classes, the {@code META-INF/services} descriptor and a
- * manifest declaring the plugin id and version. Host types ({@link TenonPlugin},
+ * manifest declaring the plugin id and version. Host types ({@link Plugin},
  * {@link GreeterApi}, JAX-RS annotations) are provided at compile time and resolved from the
  * host class loader at runtime, because plugin class loading is parent-first by default.</p>
  *
  * @author Tang
  */
-public final class GreeterPlugin implements TenonPlugin, GreeterApi {
+public final class GreeterPlugin implements Plugin, GreeterApi {
 
     private volatile PluginContext context;
     private volatile ExecutorService worker;

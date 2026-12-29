@@ -64,7 +64,7 @@ final class PluginFixtureBuilder {
             }
         }
         if (providers != null && !providers.isEmpty()) {
-            Path services = classes.resolve("META-INF/services/" + TenonPlugin.class.getName());
+            Path services = classes.resolve("META-INF/services/" + Plugin.class.getName());
             Files.createDirectories(services.getParent());
             Files.writeString(services, String.join("\n", providers) + "\n", StandardCharsets.UTF_8);
         }

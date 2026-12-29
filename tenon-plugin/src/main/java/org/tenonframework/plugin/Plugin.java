@@ -5,13 +5,13 @@ package org.tenonframework.plugin;
  * by the {@link PluginManager} at runtime.
  *
  * <p>A plugin jar provides an implementation of this interface and registers it in
- * {@code META-INF/services/org.tenonframework.plugin.TenonPlugin}. The host application (and any
+ * {@code META-INF/services/org.tenonframework.plugin.Plugin}. The host application (and any
  * shared plugin API interfaces it defines) is visible to the plugin through parent-first class
  * loading, so an implementation can also implement host SPI interfaces and be cast to them.</p>
  *
  * @author Tang
  */
-public interface TenonPlugin {
+public interface Plugin {
 
     /**
      * Returns the unique identifier of this plugin. It must be non-blank and unique among all

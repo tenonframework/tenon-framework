@@ -25,15 +25,15 @@ Scalar leaves take part in the usual external override mechanism, so `-Dplugin.d
 
 ### 2. Write a plugin
 
-A plugin only compiles against the `tenon-plugin` API supplied by the host. Implement `TenonPlugin`:
+A plugin only compiles against the `tenon-plugin` API supplied by the host. Implement `Plugin`:
 
 ```java
 package com.example.plugin;
 
 import org.tenonframework.plugin.PluginContext;
-import org.tenonframework.plugin.TenonPlugin;
+import org.tenonframework.plugin.Plugin;
 
-public final class GreeterPlugin implements TenonPlugin {
+public final class GreeterPlugin implements Plugin {
 
     @Override
     public String id() {
@@ -65,7 +65,7 @@ public final class GreeterPlugin implements TenonPlugin {
 
 The plugin jar must contain:
 
-- `META-INF/services/org.tenonframework.plugin.TenonPlugin` naming the implementation class (exactly one provider per jar);
+- `META-INF/services/org.tenonframework.plugin.Plugin` naming the implementation class (exactly one provider per jar);
 - manifest attributes:
 
 ```text
@@ -167,7 +167,7 @@ Route snapshots are published to `DynamicRouteRegistry` with a monotonically inc
 
 ## Runnable example
 
-`examples/example-plugin` demonstrates the whole flow: the host exposes management endpoints under `/api/plugins` through `PluginManager`, and the sample plugin in `plugins/` implements `TenonPlugin` plus the host interface `GreeterApi`, registering the dynamic controller `/api/plugin/greeter/greet` in `start`:
+`examples/example-plugin` demonstrates the whole flow: the host exposes management endpoints under `/api/plugins` through `PluginManager`, and the sample plugin in `plugins/` implements `Plugin` plus the host interface `GreeterApi`, registering the dynamic controller `/api/plugin/greeter/greet` in `start`:
 
 ```bash
 mvn clean package -pl examples/example-plugin -am -DskipTests

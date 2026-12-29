@@ -101,7 +101,7 @@ JAX-RS controller as a dynamic route. Listens on port `8088` and serves a plugin
 | `src/main/java/com/example/pluginhost/controller/PluginController.java` | `PluginManager` endpoints: list, `POST /api/plugins/load`, `POST /api/plugins/{id}/unload` (leak report), `POST /api/plugins/{id}/reload`, `GET /api/plugins/{id}/greet` |
 | `src/main/resources/config.yml` | Top-level `plugin` section (`dir`, `auto-start`, `unload-timeout`) |
 | `src/main/resources/static/index.html` | Plugin console served by `tenon-web-static` at `/index.html` |
-| `plugins/` | Standalone sample plugin: `GreeterPlugin` implements `TenonPlugin` and `GreeterApi` and registers the dynamic controller `/api/plugin/greeter/greet`; `build.sh` packages it with `javac` + `jar` and plugin manifest attributes |
+| `plugins/` | Standalone sample plugin: `GreeterPlugin` implements `Plugin` and `GreeterApi` and registers the dynamic controller `/api/plugin/greeter/greet`; `build.sh` packages it with `javac` + `jar` and plugin manifest attributes |
 | `README.md` / `README-zh.md` | Build, run, load / invoke / unload / reload commands |
 
 See [Runtime plugins](/guide/plugins) for the framework details and the example README for the

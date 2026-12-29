@@ -20,9 +20,9 @@ src/main/resources/
   static/index.html                          plugin console served by tenon-web-static
 plugins/
   build.sh                                   javac + jar build script with plugin manifest
-  src/com/example/plugin/GreeterPlugin.java  sample TenonPlugin + GreeterApi implementation
+  src/com/example/plugin/GreeterPlugin.java  sample Plugin + GreeterApi implementation
   src/com/example/plugin/controller/GreeterController.java  dynamic controller from the plugin
-  META-INF/services/org.tenonframework.plugin.TenonPlugin    plugin SPI descriptor
+  META-INF/services/org.tenonframework.plugin.Plugin    plugin SPI descriptor
 ```
 
 The external packaging layout keeps every dependency jar in `target/tenon-external/lib`, which

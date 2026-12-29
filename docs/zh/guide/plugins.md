@@ -25,15 +25,15 @@ plugin:
 
 ### 2. 编写插件
 
-插件只依赖 `tenon-plugin` 的接口（编译期由宿主提供）。实现 `TenonPlugin`：
+插件只依赖 `tenon-plugin` 的接口（编译期由宿主提供）。实现 `Plugin`：
 
 ```java
 package com.example.plugin;
 
 import org.tenonframework.plugin.PluginContext;
-import org.tenonframework.plugin.TenonPlugin;
+import org.tenonframework.plugin.Plugin;
 
-public final class GreeterPlugin implements TenonPlugin {
+public final class GreeterPlugin implements Plugin {
 
     @Override
     public String id() {
@@ -65,7 +65,7 @@ public final class GreeterPlugin implements TenonPlugin {
 
 插件 jar 需要包含：
 
-- `META-INF/services/org.tenonframework.plugin.TenonPlugin`，内容为插件实现类的全限定名（每个 jar 只允许一个提供者）；
+- `META-INF/services/org.tenonframework.plugin.Plugin`，内容为插件实现类的全限定名（每个 jar 只允许一个提供者）；
 - manifest 属性：
 
 ```text
@@ -167,7 +167,7 @@ LOADED → RUNNING → STOPPING → STOPPED → UNLOADED
 
 ## 可运行示例
 
-`examples/example-plugin` 是完整演示：宿主通过 `PluginManager` 提供 `/api/plugins` 管理接口，示例插件 `plugins/` 实现 `TenonPlugin` 与宿主接口 `GreeterApi`，并在 `start` 中注册动态控制器 `/api/plugin/greeter/greet`：
+`examples/example-plugin` 是完整演示：宿主通过 `PluginManager` 提供 `/api/plugins` 管理接口，示例插件 `plugins/` 实现 `Plugin` 与宿主接口 `GreeterApi`，并在 `start` 中注册动态控制器 `/api/plugin/greeter/greet`：
 
 ```bash
 mvn clean package -pl examples/example-plugin -am -DskipTests
