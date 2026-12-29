@@ -13,7 +13,7 @@ public interface TenonModuleProvider {
 }
 ```
 
-`App.start()` discovers all Providers with `ServiceLoader` and installs their Guice `Module`s in ascending `order()`. Shade packaging merges `META-INF/services`, so the same applies inside a fat jar.
+`App.start()` discovers all Providers with `ServiceLoader` and installs their Guice `Module`s in ascending `order()`. `tenon-maven-plugin` nests dependency jars intact, so each jar's `META-INF/services` descriptors are visible inside the executable archive.
 
 ## Built-in provider order
 

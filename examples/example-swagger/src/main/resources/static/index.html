@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tenon Book Catalog - OpenAPI Viewer</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 2rem; line-height: 1.5; }
+        main { max-width: 960px; margin: 0 auto; }
+        h1 { margin-bottom: .25rem; }
+        .subtitle { opacity: .7; margin-top: 0; }
+        .links { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1.25rem 0; }
+        a { color: #2563eb; }
+        ul { padding-left: 1.25rem; }
+        li { margin: .35rem 0; }
+        code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+        .method { display: inline-block; min-width: 4.25rem; font-weight: 700; text-transform: uppercase; }
+        pre { background: rgba(127, 127, 127, .12); border: 1px solid rgba(127, 127, 127, .25);
+              border-radius: 8px; padding: 1rem; overflow: auto; max-height: 28rem; }
+        .error { color: #b91c1c; }
+    </style>
+</head>
+<body>
+<main>
+    <h1 id="title">Tenon OpenAPI Viewer</h1>
+    <p class="subtitle" id="summary"></p>
+    <div class="links">
+        <a href="/swagger-ui/">Embedded Swagger UI (Try it out)</a>
+        <a href="/v3/api-docs">Raw OpenAPI JSON</a>
+        <a href="/v3/api-docs?format=yaml">OpenAPI YAML</a>
+    </div>
+    <h2>Operations</h2>
+    <ul id="operations"><li>Loading OpenAPI document...</li></ul>
+    <h2>Raw document</h2>
+    <pre id="raw">Loading...</pre>
+</main>
+<script>
+fetch('/v3/api-docs')
+    .then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.text();
+    })
+    .then(function (text) {
+        var spec = JSON.parse(text);
+        document.getElementById('title').textContent = (spec.info && spec.info.title) || 'OpenAPI Viewer';
+        document.getElementById('summary').textContent = (spec.info && (spec.info.summary || spec.info.description)) || '';
+        document.getElementById('raw').textContent = text;
+        var list = document.getElementById('operations');
+        list.textContent = '';
+        var paths = spec.paths || {};
+        Object.keys(paths).forEach(function (path) {
+            Object.keys(paths[path]).forEach(function (method) {
+                var op = paths[path][method];
+                if (!op || typeof op !== 'object') return;
+                var item = document.createElement('li');
+                var label = document.createElement('span');
+                label.className = 'method';
+                label.textContent = method.toUpperCase();
+                var code = document.createElement('code');
+                code.textContent = path;
+                item.appendChild(label);
+                item.appendChild(code);
+                if (op.summary) item.appendChild(document.createTextNode(' — ' + op.summary));
+                list.appendChild(item);
+            });
+        });
+    })
+    .catch(function (error) {
+        var message = 'Unable to load /v3/api-docs: ' + error.message;
+        document.getElementById('operations').textContent = message;
+        document.getElementById('raw').textContent = message;
+        document.getElementById('operations').className = 'error';
+    });
+</script>
+</body>
+</html>

@@ -36,15 +36,16 @@ From the repository root:
 
 ```bash
 mvn clean package
-java -jar examples/example-swagger/target/example-swagger-1.0.0-all.jar
+java -jar examples/example-swagger/target/example-swagger-1.0.0.jar
 # Optional: override the port or switch the document format
-java -jar examples/example-swagger/target/example-swagger-1.0.0-all.jar --app.port=9090
-java -jar examples/example-swagger/target/example-swagger-1.0.0-all.jar --doc.swagger.format=yaml
+java -jar examples/example-swagger/target/example-swagger-1.0.0.jar --app.port=9090
+java -jar examples/example-swagger/target/example-swagger-1.0.0.jar --doc.swagger.format=yaml
 ```
 
-Or run `com.example.swagger.Main` directly from an IDE. The `*-all.jar` is produced by
-`maven-shade-plugin` with `ServicesResourceTransformer` so `TenonModuleProvider` SPI descriptors
-from `tenon-app`, `tenon-web-static` and `tenon-doc-swagger` are merged rather than overwritten.
+Or run `com.example.swagger.Main` directly from an IDE. The executable jar is produced by
+`tenon-maven-plugin` (`repackage`); nested jars keep their own `TenonModuleProvider` SPI
+descriptors from `tenon-app`, `tenon-web-static` and `tenon-doc-swagger` intact. Docker layer
+directories and a Dockerfile are also generated in `target/tenon-layers/`.
 
 ## Try it
 

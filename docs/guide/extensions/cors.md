@@ -68,7 +68,7 @@ public class WebBeans {
 
 ## Common pitfalls
 
-- Preflight returns 404: usually the extension is not on the classpath, or the fat jar did not merge `META-INF/services`.
+- Preflight returns 404: usually the extension is not on the classpath, or `repackage` did not run.
 - Credentialed requests still fail: `allowed-origins` is `*`, or `path-patterns` does not cover the preflight path.
 - Custom headers not allowed: add them to `allowed-headers`, and declare response headers the frontend needs to read in `exposed-headers`.
 

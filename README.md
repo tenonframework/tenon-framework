@@ -93,9 +93,9 @@ public class HelloController {
 
 ```bash
 # From an IDE, run HelloApplication.main directly.
-# For a fat jar, copy the maven-shade-plugin block from examples/example-mvc/pom.xml:
+# For an executable jar, copy the tenon-maven-plugin block from examples/example-mvc/pom.xml:
 mvn clean package
-java -jar target/hello-1.0.0-all.jar
+java -jar target/hello-1.0.0.jar
 curl http://localhost:8080/hello
 ```
 
@@ -133,11 +133,11 @@ export JAVA_HOME=/path/to/jdk17   # compilation is fixed at --release 17
 mvn clean install
 ```
 
-Modules are built in dependency order. `mvn package` also attaches a self-contained `*-all.jar` for each runnable example via the Maven Shade Plugin; the primary artifact stays a thin jar, and `META-INF/services` descriptors are merged so SPI module providers remain active inside the fat jar.
+Modules are built in dependency order. For runnable examples, `mvn package` uses `tenon-maven-plugin` to replace the primary artifact with a self-contained executable jar (the original thin jar is attached as `*-original.jar`); nested dependency jars keep their own `META-INF/services` descriptors, and `target/tenon-layers/` plus a Dockerfile are generated for layered Docker builds.
 
 ```bash
-java -jar examples/example-mvc/target/example-mvc-1.0.0-all.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-all.jar
+java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0.jar
 ```
 
 Documentation site (VitePress 1.6.4):

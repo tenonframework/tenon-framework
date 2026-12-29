@@ -14,15 +14,18 @@
     <description>Centralized regression tests for the example applications</description>
 
     <dependencies>
+        <!-- Repackage replaces the primary artifact; depend on the attached original thin jar. -->
         <dependency>
             <groupId>org.tenonframework</groupId>
             <artifactId>example-mvc</artifactId>
             <version>1.0.0</version>
+            <classifier>original</classifier>
         </dependency>
         <dependency>
             <groupId>org.tenonframework</groupId>
             <artifactId>example-data-mybatis</artifactId>
             <version>1.0.0</version>
+            <classifier>original</classifier>
         </dependency>
         <dependency>
             <groupId>org.tenonframework</groupId>

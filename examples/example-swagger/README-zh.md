@@ -35,15 +35,16 @@ src/main/resources/
 
 ```bash
 mvn clean package
-java -jar examples/example-swagger/target/example-swagger-1.0.0-all.jar
+java -jar examples/example-swagger/target/example-swagger-1.0.0.jar
 # 可选：覆盖端口或切换文档格式
-java -jar examples/example-swagger/target/example-swagger-1.0.0-all.jar --app.port=9090
-java -jar examples/example-swagger/target/example-swagger-1.0.0-all.jar --doc.swagger.format=yaml
+java -jar examples/example-swagger/target/example-swagger-1.0.0.jar --app.port=9090
+java -jar examples/example-swagger/target/example-swagger-1.0.0.jar --doc.swagger.format=yaml
 ```
 
-也可以直接在 IDE 中运行 `com.example.swagger.Main`。`*-all.jar` 由 `maven-shade-plugin` 配合
-`ServicesResourceTransformer` 打包，确保 `tenon-app`、`tenon-web-static` 与
-`tenon-doc-swagger` 的 `TenonModuleProvider` SPI 描述文件被合并而非覆盖。
+也可以直接在 IDE 中运行 `com.example.swagger.Main`。可执行 jar 由 `tenon-maven-plugin`
+（`repackage`）生成，依赖 jar 原样嵌套，来自 `tenon-app`、`tenon-web-static` 与
+`tenon-doc-swagger` 的 `TenonModuleProvider` SPI 描述文件各自保留。同时在
+`target/tenon-layers/` 生成 Docker 分层目录与 Dockerfile。
 
 ## 体验
 

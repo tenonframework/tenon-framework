@@ -128,37 +128,16 @@ cat > "$project_dir/pom.xml" <<EOF
                 </configuration>
             </plugin>
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-shade-plugin</artifactId>
-                <version>3.6.0</version>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-maven-plugin</artifactId>
+                <version>\${tenon.version}</version>
                 <executions>
                     <execution>
-                        <id>fat-jar</id>
-                        <phase>package</phase>
                         <goals>
-                            <goal>shade</goal>
+                            <goal>repackage</goal>
                         </goals>
                         <configuration>
-                            <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <shadedArtifactAttached>true</shadedArtifactAttached>
-                            <shadedClassifierName>all</shadedClassifierName>
-                            <transformers>
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>${package}.Main</mainClass>
-                                </transformer>
-                            </transformers>
-                            <filters>
-                                <filter>
-                                    <artifact>*:*</artifact>
-                                    <excludes>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                        <exclude>module-info.class</exclude>
-                                    </excludes>
-                                </filter>
-                            </filters>
+                            <mainClass>${package}.Main</mainClass>
                         </configuration>
                     </execution>
                 </executions>
@@ -206,4 +185,4 @@ EOF
 
 printf '\nProject created: %s\n' "$project_dir"
 printf '  mvn -f %s/pom.xml clean package\n' "$project_dir"
-printf '  java -jar %s/target/%s-%s-all.jar\n' "$project_dir" "$artifact_id" "$version"
+printf '  java -jar %s/target/%s-%s.jar\n' "$project_dir" "$artifact_id" "$version"

@@ -28,9 +28,9 @@ From the repository root:
 ```bash
 mvn clean package
 # Terminal 1: start the provider
-java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-all.jar
+java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0.jar
 # Terminal 2: start the HTTP gateway on port 8082
-java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-all.jar
+java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0.jar
 # Terminal 3: call the HTTP endpoint
 curl 'http://localhost:8082/greeter?name=Tenon'
 curl -H 'X-Trace-Id: demo-trace-01' 'http://localhost:8082/greeter?name=Tenon'
@@ -47,7 +47,7 @@ If multiple server instances are registered, calls rotate through the discovered
 To point at another etcd endpoint or HTTP port:
 
 ```bash
-java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-all.jar \
+java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0.jar \
   --app.port=8084 --rpc.etcd.endpoints=http://127.0.0.1:2379
 ```
 

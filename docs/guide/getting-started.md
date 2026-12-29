@@ -10,7 +10,7 @@ From a local checkout of `tenon-framework`, run the scaffolding script:
 
 It prompts for `groupId`, `artifactId`, `version` (default `1.0.0-SNAPSHOT`) and `package`, then displays a summary for confirmation. After you confirm, an empty Maven project is created under `~/Downloads/<artifactId>` with:
 
-- `pom.xml` — imports `tenon-parent` as a BOM and declares `tenon-app` plus `tenon-server-undertow` (Java 17, shade fat jar)
+- `pom.xml` — imports `tenon-parent` as a BOM and declares `tenon-app` plus `tenon-server-undertow` (Java 17, `tenon-maven-plugin` executable layered jar)
 - `src/main/resources/config.yml` — minimal `app` and console logging settings
 - `src/main/java/<package>/Main.java` — `App.start(Main.class, args)` entry point
 - `.gitignore`
@@ -154,7 +154,7 @@ public class UserController {
 
 ```bash
 mvn clean package
-java -jar target/hello-tenon-1.0.0-all.jar
+java -jar target/hello-tenon-1.0.0.jar
 
 curl -i http://localhost:8080/users/1
 ```
@@ -190,7 +190,7 @@ java -Dapp.port=9090 -jar app.jar
 | Symptom | Cause and fix |
 | --- | --- |
 | 404, no endpoints exist | Components are not under the entry class package; or `javax.ws.rs.*` annotations were used |
-| `MissingImplementation` / Guice error | Fat jar did not merge `META-INF/services`; make sure you run the Maven Shade `*-all.jar` |
+| `MissingImplementation` / Guice error | Extension jar is missing; make sure the extension dependency is declared and `repackage` ran |
 | Port already in use | `app.port` implicitly overridden by an environment variable; check `APP_PORT` |
 | `@Inject` field is null | The class is not a Guice-managed bean (missing `@Component` / `@Controller` / `@Bean`) |
 | Slow requests reduce throughput | Controllers occupy container worker threads; raise `server.undertow.worker-threads` / `server.tomcat.max-threads` or offload blocking calls to an async client |

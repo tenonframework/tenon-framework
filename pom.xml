@@ -60,6 +60,8 @@
         <module>tenon-doc-swagger-ui</module>
         <module>tenon-test</module>
         <module>tenon-app</module>
+        <module>tenon-loader</module>
+        <module>tenon-maven-plugin</module>
         <module>examples</module>
     </modules>
 
@@ -240,6 +242,11 @@
             <dependency>
                 <groupId>org.tenonframework</groupId>
                 <artifactId>tenon-app</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tenonframework</groupId>
+                <artifactId>tenon-loader</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
@@ -497,6 +504,12 @@
                     <groupId>org.xolstice.maven.plugins</groupId>
                     <artifactId>protobuf-maven-plugin</artifactId>
                     <version>${protobuf-plugin.version}</version>
+                </plugin>
+                <!-- Runnable applications opt in with repackage to produce an executable layered jar. -->
+                <plugin>
+                    <groupId>org.tenonframework</groupId>
+                    <artifactId>tenon-maven-plugin</artifactId>
+                    <version>${project.version}</version>
                 </plugin>
 
                 <plugin>

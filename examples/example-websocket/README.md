@@ -30,9 +30,9 @@ From the repository root (default provider: Undertow):
 
 ```bash
 mvn clean package
-java -jar examples/example-websocket/target/example-websocket-1.0.0-all.jar
+java -jar examples/example-websocket/target/example-websocket-1.0.0.jar
 # Optional: override the port
-java -jar examples/example-websocket/target/example-websocket-1.0.0-all.jar --app.port=9090
+java -jar examples/example-websocket/target/example-websocket-1.0.0.jar --app.port=9090
 ```
 
 Switch to Tomcat with a Maven profile — only the Tomcat provider and its WebSocket extension
@@ -40,12 +40,12 @@ are placed on the classpath:
 
 ```bash
 mvn -Ptomcat clean package
-java -jar examples/example-websocket/target/example-websocket-1.0.0-all.jar
+java -jar examples/example-websocket/target/example-websocket-1.0.0.jar
 ```
 
 Or run `com.example.websocket.Main` directly from an IDE with the desired provider dependency.
-The `*-all.jar` is produced by `maven-shade-plugin` with `ServicesResourceTransformer` so the
-`TenonModuleProvider` and `ServerExtension` SPI descriptors are merged rather than overwritten.
+The executable jar is produced by `tenon-maven-plugin` (`repackage`); nested jars keep their
+`TenonModuleProvider` and `ServerExtension` SPI descriptors intact.
 
 ## Try it
 

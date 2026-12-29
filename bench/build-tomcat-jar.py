@@ -41,7 +41,7 @@ def main():
     args = parser.parse_args()
 
     root = os.path.abspath(args.root)
-    base = os.path.join(root, "examples/example-mvc/target/example-mvc-1.0.0-all.jar")
+    base = os.path.join(root, "examples/example-mvc/target/example-mvc-1.0.0.jar")
     provider = os.path.join(root, "tenon-server-tomcat/target/tenon-server-tomcat-1.0.0.jar")
     repo = local_repository()
     version = tomcat_version(root)

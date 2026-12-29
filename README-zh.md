@@ -93,9 +93,9 @@ public class HelloController {
 
 ```bash
 # 在 IDE 中直接运行 HelloApplication.main
-# 打 fat jar：参照 examples/example-mvc/pom.xml 配置 maven-shade-plugin
+# 打可执行 jar：参照 examples/example-mvc/pom.xml 配置 tenon-maven-plugin
 mvn clean package
-java -jar target/hello-1.0.0-all.jar
+java -jar target/hello-1.0.0.jar
 curl http://localhost:8080/hello
 ```
 
@@ -132,11 +132,11 @@ export JAVA_HOME=/path/to/jdk17   # 编译固定为 --release 17
 mvn clean install
 ```
 
-模块按依赖顺序构建。`mvn package` 通过 Maven Shade Plugin 为可运行示例额外附加自包含的 `*-all.jar`，主构件仍为瘦 jar；`META-INF/services` 描述文件会合并，因此 fat jar 中 SPI 模块提供者仍然生效。
+模块按依赖顺序构建。可运行示例在 `mvn package` 时由 `tenon-maven-plugin` 将主构件替换为自包含可执行 jar（原始瘦 jar 以 `*-original.jar` 附加）；依赖 jar 嵌套保留各自的 `META-INF/services`，同时生成 `target/tenon-layers/` 分层目录与 Dockerfile 供 Docker 分层构建。
 
 ```bash
-java -jar examples/example-mvc/target/example-mvc-1.0.0-all.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-all.jar
+java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0.jar
 ```
 
 文档站（VitePress 1.6.4）：

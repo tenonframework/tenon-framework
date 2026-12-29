@@ -109,7 +109,7 @@ They coexist as long as they are **different methods**: the framework registers 
 Interface annotations are registered first, so an XML statement with the same id is silently ignored (annotations win); if XML were loaded before the interface instead, you would get `Mapped Statements collection already contains key ...`.
 :::
 
-Glob patterns in `mapper-locations` expand against both directories and jar entries, so a Shade fat jar loads the same XML files as the IDE classpath.
+Glob patterns in `mapper-locations` expand against both directories and jar entries, so the executable jar produced by `tenon-maven-plugin` loads the same XML files as the IDE classpath.
 
 ## Injection and usage
 

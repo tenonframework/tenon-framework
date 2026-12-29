@@ -13,7 +13,7 @@ public interface TenonModuleProvider {
 }
 ```
 
-`App.start()` 用 `ServiceLoader` 发现全部 Provider，按 `order()` 升序把 Guice `Module` 装进容器。Shade 打包时会合并 `META-INF/services`，所以 fat jar 里同样生效。
+`App.start()` 用 `ServiceLoader` 发现全部 Provider，按 `order()` 升序把 Guice `Module` 装进容器。`tenon-maven-plugin` 原样嵌套依赖 jar，各 jar 的 `META-INF/services` 在可执行归档中同样可见。
 
 ## 内置 Provider 顺序
 

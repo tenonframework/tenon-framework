@@ -105,7 +105,7 @@ POST   /users                 JSON 请求体绑定
 ```bash
 git clone https://github.com/tenonframework/tenon-admin.git && cd tenon-admin
 cd backend && mvn clean package -DskipTests
-java -Dapp.env=h2 -jar target/tenon-admin-*-all.jar   # 或导入 schema-mysql.sql 后去掉 -Dapp.env=h2
+java -Dapp.env=h2 -jar target/tenon-admin-*.jar   # 或导入 schema-mysql.sql 后去掉 -Dapp.env=h2
 cd ../frontend && pnpm install && pnpm dev
 ```
 
@@ -115,16 +115,16 @@ cd ../frontend && pnpm install && pnpm dev
 
 ```bash
 mvn clean package
-java -jar examples/example-mvc/target/example-mvc-1.0.0-all.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-all.jar
+java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0.jar
 # 本机启动 etcd（127.0.0.1:2379）后：
-java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-all.jar
-java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-all.jar
+java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0.jar
+java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0.jar
 curl 'http://localhost:8082/greeter?name=Tenon' -H 'X-Trace-Id: demo-trace-01'
-java -jar examples/example-proto-server/target/example-proto-server-1.0.0-all.jar
-java -jar examples/example-proto-client/target/example-proto-client-1.0.0-all.jar
+java -jar examples/example-proto-server/target/example-proto-server-1.0.0.jar
+java -jar examples/example-proto-client/target/example-proto-client-1.0.0.jar
 curl 'http://localhost:8084/proto-greeter?name=Tenon' -H 'X-Trace-Id: proto-trace-01'
-java -jar examples/example-swagger/target/example-swagger-1.0.0-all.jar
+java -jar examples/example-swagger/target/example-swagger-1.0.0.jar
 curl http://localhost:8086/v3/api-docs
 # 打开 http://localhost:8086/swagger-ui/ 使用 Try it out 在线调试
 ```

@@ -36,13 +36,13 @@ From the repository root:
 
 ```bash
 mvn clean package
-java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-all.jar
+java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0.jar
 ```
 
 To start a second provider instance (useful for observing round-robin discovery):
 
 ```bash
-java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-all.jar \
+java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0.jar \
   --app.port=8083 --rpc.grpc.server-port=50052
 ```
 

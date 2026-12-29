@@ -68,7 +68,7 @@ public class WebBeans {
 
 ## 常见坑
 
-- 预检 404：通常是扩展模块没进 classpath，或 fat jar 未合并 `META-INF/services`。
+- 预检 404：通常是扩展模块没进 classpath，或 `repackage` 未执行。
 - 带凭证仍失败：`allowed-origins` 写了 `*`，或 `path-patterns` 没覆盖预检路径。
 - 自定义头不被允许：把该头加入 `allowed-headers`，并在 `exposed-headers` 里声明需要前端读取的响应头。
 

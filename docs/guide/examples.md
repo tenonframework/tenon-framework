@@ -109,7 +109,7 @@ Quick start (after installing Tenon artifacts locally via `mvn clean install` in
 ```bash
 git clone https://github.com/tenonframework/tenon-admin.git && cd tenon-admin
 cd backend && mvn clean package -DskipTests
-java -Dapp.env=h2 -jar target/tenon-admin-*-all.jar   # or load schema-mysql.sql and omit -Dapp.env=h2
+java -Dapp.env=h2 -jar target/tenon-admin-*.jar   # or load schema-mysql.sql and omit -Dapp.env=h2
 cd ../frontend && pnpm install && pnpm dev
 ```
 
@@ -119,16 +119,16 @@ Default accounts: `root / 123456` (all permissions) and `admin / 123456`. See th
 
 ```bash
 mvn clean package
-java -jar examples/example-mvc/target/example-mvc-1.0.0-all.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-all.jar
+java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0.jar
 # With a local etcd running on 127.0.0.1:2379:
-java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0-all.jar
-java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0-all.jar
+java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0.jar
+java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0.jar
 curl 'http://localhost:8082/greeter?name=Tenon' -H 'X-Trace-Id: demo-trace-01'
-java -jar examples/example-proto-server/target/example-proto-server-1.0.0-all.jar
-java -jar examples/example-proto-client/target/example-proto-client-1.0.0-all.jar
+java -jar examples/example-proto-server/target/example-proto-server-1.0.0.jar
+java -jar examples/example-proto-client/target/example-proto-client-1.0.0.jar
 curl 'http://localhost:8084/proto-greeter?name=Tenon' -H 'X-Trace-Id: proto-trace-01'
-java -jar examples/example-swagger/target/example-swagger-1.0.0-all.jar
+java -jar examples/example-swagger/target/example-swagger-1.0.0.jar
 curl http://localhost:8086/v3/api-docs
 # Open http://localhost:8086/swagger-ui/ for interactive "Try it out" debugging
 ```

@@ -34,28 +34,74 @@ JAVA_HOME=/path/to/jdk25 mvn clean package
 
 ## Packaging output
 
-`mvn package` uses the **Maven Shade Plugin** to additionally produce a self-contained fat jar `*-all.jar` for runnable examples. The primary artifact remains a thin jar, so inter-module dependencies are unaffected:
+`mvn package` uses **tenon-maven-plugin** (`repackage` goal) to replace the primary artifact of runnable examples with a self-contained executable jar. The original thin jar is kept as `target/*.jar.original` and attached under the `original` classifier for downstream modules that need its classes:
 
 ```bash
-java -jar examples/example-mvc/target/example-mvc-1.0.0-all.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0-all.jar
+java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0.jar
 ```
 
-Shade merges `META-INF/services` descriptors, so Guice AOP and the MyBatis `TenonModuleProvider` still work inside the fat jar. The server binds `app.port` from `config.yml`.
+Dependency jars are nested under `BOOT-INF/lib/` and loaded by `tenon-loader`, so each jar keeps its own `META-INF/services` descriptors. Guice AOP, the MyBatis `TenonModuleProvider` and other SPI providers work without descriptor merging. The server binds `app.port` from `config.yml`.
 
-::: warning Common fat jar issue
-If the fat jar fails with `MissingImplementation` or a module does not activate, `META-INF/services` was almost certainly not merged. Make sure you are running `*-all.jar` and that Shade is configured with `ServicesResourceTransformer`.
+To enable it in your own application (the version is managed by `tenon-parent`):
+
+```xml
+<plugin>
+    <groupId>org.tenonframework</groupId>
+    <artifactId>tenon-maven-plugin</artifactId>
+    <executions>
+        <execution>
+            <goals><goal>repackage</goal></goals>
+            <configuration>
+                <mainClass>com.example.Main</mainClass> <!-- optional, auto-detected -->
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+By default the primary artifact is replaced in place. Optional parameters: `<classifier>exec</classifier>` keeps the primary artifact thin and attaches the executable jar under that classifier; `<attachOriginal>false</attachOriginal>` skips attaching the original thin jar; `<originalClassifier>thin</originalClassifier>` changes its classifier from the default `original`.
+
+::: warning Common packaging issue
+If startup reports `MissingImplementation` or a module does not activate, check that `repackage` ran and that the extension dependency is declared.
 :::
+
+## Docker layered build
+
+`repackage` also writes `target/tenon-layers/` containing one directory per layer plus a generated `Dockerfile`. Layers are ordered from least to most volatile so Docker reuses unchanged layers when only application code changes:
+
+| Layer | Content | Invalidated when |
+| --- | --- | --- |
+| `loader` | `tenon-loader`, manifest, `classpath.idx`, `layers.idx` | main class or classpath index changes |
+| `dependencies` | third-party release jars | third-party dependency changes |
+| `tenon-framework` | `org.tenonframework:*` release jars | Tenon version changes |
+| `snapshot-dependencies` | SNAPSHOT jars | snapshot dependency changes |
+| `application` | application classes and resources (`config.yml`, `static/`) | application code or config changes |
+
+Archive entries use fixed timestamps and deterministic ordering, so identical inputs produce identical bytes and preserve Docker cache hits.
+
+```bash
+cd target/tenon-layers
+docker build -t my-app:1.0.0 .
+```
+
+The generated Dockerfile copies each layer into `/app` and runs:
+
+```dockerfile
+ENTRYPOINT ["java", "-cp", "/app", "org.tenonframework.loader.TenonLauncher"]
+```
+
+`TenonLauncher` reads `Start-Class` from `/app/META-INF/MANIFEST.MF`, installs a context class loader over `BOOT-INF/classes` and `BOOT-INF/lib`, and invokes the application's `main`. No extraction or duplicated jar is needed inside the image. `EXPOSE` defaults to `app.port` from `config.yml` (8080 if absent); override with `-Dtenon.dockerfile.port=9090` or `<dockerfilePort>`.
+
+You can also run `mvn tenon:layers` to regenerate only the layered directory and Dockerfile from an existing executable jar.
 
 ## Packaging options compared
 
 | Option | Output | Pros | Cons |
 | --- | --- | --- | --- |
-| fat jar (current) | Single `*-all.jar` | One `java -jar` runs it, simple deployment | Any dependency change re-uploads the whole jar, poor Docker layer cache hit rate |
+| executable layered jar (current) | executable `*.jar` + `target/tenon-layers/` | One `java -jar` locally, Docker layer cache-friendly, SPI descriptors stay intact | Requires `tenon-maven-plugin` |
 | thin jar + `lib/` | Main jar + dependency directory | Docker reuses the layer when dependencies are unchanged | Classpath and distribution directory must be maintained |
 | `jlink` / native image | Trimmed runtime | Small size, fast startup | Reflection, SPI and dynamic proxies need extra configuration |
-
-If Docker caching matters, copy dependencies into a separate `lib/` directory and only COPY the main jar; the current fat jar wins on zero configuration.
 
 ## Runtime version matrix
 

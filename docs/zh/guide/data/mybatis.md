@@ -109,7 +109,7 @@ XML 额外提供 `resultMap`、`<sql>` 片段与 `<include>`。
 接口注解先注册，同 id 的 XML 语句会被静默忽略（注解胜出）；若反过来先加载 XML 再注册接口，会报 `Mapped Statements collection already contains key ...`。
 :::
 
-`mapper-locations` 的通配模式对目录和 jar 条目都会展开，所以 Shade fat jar 能加载到与 IDE classpath 相同的 XML 文件。
+`mapper-locations` 的通配模式对目录和 jar 条目都会展开，所以 `tenon-maven-plugin` 打出的可执行 jar 能加载到与 IDE classpath 相同的 XML 文件。
 
 ## 注入与使用
 

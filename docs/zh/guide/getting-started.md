@@ -10,7 +10,7 @@
 
 脚本会依次提示输入 `groupId`、`artifactId`、`version`（默认 `1.0.0-SNAPSHOT`）和 `package`，随后展示汇总信息等待确认。确认后会在 `~/Downloads/<artifactId>` 下创建一个空的 Maven 工程，包含：
 
-- `pom.xml`：以 BOM 方式导入 `tenon-parent`，声明 `tenon-app` 与 `tenon-server-undertow`（Java 17，Shade 打 fat jar）
+- `pom.xml`：以 BOM 方式导入 `tenon-parent`，声明 `tenon-app` 与 `tenon-server-undertow`（Java 17，`tenon-maven-plugin` 打可执行分层 jar）
 - `src/main/resources/config.yml`：最小 `app` 与 console 日志配置
 - `src/main/java/<package>/Main.java`：`App.start(Main.class, args)` 入口类
 - `.gitignore`
@@ -154,7 +154,7 @@ public class UserController {
 
 ```bash
 mvn clean package
-java -jar target/hello-tenon-1.0.0-all.jar
+java -jar target/hello-tenon-1.0.0.jar
 
 curl -i http://localhost:8080/users/1
 ```
@@ -190,7 +190,7 @@ java -Dapp.port=9090 -jar app.jar
 | 现象 | 原因与处理 |
 | --- | --- |
 | 404，接口全都不存在 | 组件不在入口类包下；或用了 `javax.ws.rs.*` 注解 |
-| `MissingImplementation` / Guice 报错 | fat jar 未合并 `META-INF/services`，确认使用 Maven Shade 打出的 `*-all.jar` |
+| `MissingImplementation` / Guice 报错 | 扩展依赖缺失，确认扩展依赖已声明且 `repackage` 已执行 |
 | 端口被占用 | `app.port` 被环境变量隐式覆盖，检查 `APP_PORT` |
 | `@Inject` 字段为 null | 该类不是 Guice 管理的 Bean（缺 `@Component` / `@Controller` / `@Bean`） |
 | 慢请求导致吞吐下降 | 控制器占用容器工作线程；可调大 `server.undertow.worker-threads` / `server.tomcat.max-threads` 或将阻塞调用改为异步客户端 |

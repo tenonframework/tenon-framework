@@ -79,11 +79,11 @@ public class BookController {
             responses = @ApiResponse(responseCode = "200", description = "A page of books"))
     public BookPage list(
             @QueryParam("page") @Parameter(description = "Zero-based page index", example = "0")
-            int page,
+            Integer page,
             @QueryParam("size") @Parameter(description = "Number of items per page",
                     schema = @Schema(type = "integer", minimum = "1", maximum = "100",
                             defaultValue = "20"))
-            int size,
+            Integer size,
             @HeaderParam("X-Request-Id") @Parameter(description = "Optional correlation id",
                     example = "req-001")
             String requestId,
@@ -91,8 +91,8 @@ public class BookController {
                     example = "dark")
             String theme,
             Context context) {
-        int safePage = Math.max(0, page);
-        int safeSize = size <= 0 ? 20 : Math.min(100, size);
+        int safePage = page == null ? 0 : Math.max(0, page);
+        int safeSize = size == null || size <= 0 ? 20 : Math.min(100, size);
         List<Book> sorted = new ArrayList<>(books.values());
         sorted.sort(Comparator.comparingLong(Book::getId));
         int from = Math.min(sorted.size(), safePage * safeSize);
