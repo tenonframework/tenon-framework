@@ -16,7 +16,14 @@ description: Tenon Framework 版本发布记录，按时间倒序排列。
 
 **2026-12-30** · 目标标签 `v1.1.0` · `1.0.0` 之后首个功能版本。
 
-新增 5 个框架模块（`tenon-plugin`、`tenon-loader`、`tenon-maven-plugin`、`tenon-doc-swagger`、`tenon-doc-swagger-ui`）与 3 个示例工程（`example-plugin`、`example-swagger`、`example-maven-plugin`）。
+新增 6 个框架模块（`tenon-dependencies`、`tenon-plugin`、`tenon-loader`、`tenon-maven-plugin`、`tenon-doc-swagger`、`tenon-doc-swagger-ui`）与 3 个示例工程（`example-plugin`、`example-swagger`、`example-maven-plugin`）。
+
+### 平台 BOM（`tenon-dependencies`）
+
+- 新增 `tenon-dependencies` 平台 BOM：统一管理 28 个 `org.tenonframework` 模块与 38 条经过验证的第三方依赖基线（Guice、Jackson、Undertow/Tomcat、gRPC、MyBatis、Shiro、Swagger、JUnit 等）。
+- 刻意不 import 上游 BOM（`netty-bom`、`grpc-bom`、`jackson-bom`），让导入方只拿到 66 条有边界的契约；上游 BOM 仍留在 `tenon-parent` 供 reactor 内部构建使用。
+- `tenon-dependencies` 不继承 `tenon-parent`，避免把 parent 展开后的依赖管理与构建插件带给使用方；`tools/check-dependencies-bom.py` 在 CI 中校验它与 parent 的条目及版本属性一致。
+- `tools/generate-template-project.sh` 与快速开始改为导入 `tenon-dependencies`；原先导入 `tenon-parent` 的方式仍然可用。
 
 ### 运行时插件框架（`tenon-plugin`）
 
@@ -47,7 +54,7 @@ description: Tenon Framework 版本发布记录，按时间倒序排列。
 
 - 新增 `example-swagger`（OpenAPI 3.1 + Swagger UI）、`example-maven-plugin`（打包布局）与 `example-plugin`（运行时插件，从 `example-maven-plugin` 独立迁出）。
 - `tools/generate-template-project.sh`：交互式生成最小 Tenon Maven 工程骨架。
-- 双语新增[运行时插件](/zh/guide/plugins)、[构建与运行](/zh/guide/build)、[Swagger](/zh/guide/extensions/swagger)、[内嵌 Swagger UI](/zh/guide/extensions/swagger-ui)指南；[配置项速查](/zh/reference/config)新增 `plugin` 段；快速开始改为导入 BOM 并显式声明容器 provider；文档站新增发版日志页与导航入口。
+- 双语新增[运行时插件](/zh/guide/plugins)、[构建与运行](/zh/guide/build)、[Swagger](/zh/guide/extensions/swagger)、[内嵌 Swagger UI](/zh/guide/extensions/swagger-ui)指南；[配置项速查](/zh/reference/config)新增 `plugin` 段；快速开始改为导入平台 BOM 并显式声明容器 provider；文档站新增发版日志页与导航入口。
 - `tenon-admin` 全栈示例补充到两份 README 与示例导览。
 
 ### 测试与 CI
@@ -57,7 +64,7 @@ description: Tenon Framework 版本发布记录，按时间倒序排列。
 
 ### 升级说明
 
-相对 `1.0.0` 无破坏性变更：新增模块均为可选依赖，`plugin` 配置段是增量配置。`tenon-plugin` 与 `Plugin` SPI 在本版本首次发布，不存在存量插件的兼容负担。需要产出分层 jar 时显式声明 `tenon-maven-plugin`，参见[构建与运行](/zh/guide/build)。
+相对 `1.0.0` 无破坏性变更：新增模块均为可选依赖，`plugin` 配置段是增量配置。`tenon-plugin` 与 `Plugin` SPI 在本版本首次发布，不存在存量插件的兼容负担。需要产出分层 jar 时显式声明 `tenon-maven-plugin`，参见[构建与运行](/zh/guide/build)。新项目建议导入平台 BOM `tenon-dependencies`（参见[快速开始](/zh/guide/getting-started)）；若业务工程已有平台 BOM，请在 `dependencyManagement` 中把它放在前面。
 
 ## 1.0.0
 

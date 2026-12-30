@@ -16,7 +16,14 @@ Releases are grouped by version; capabilities added within the same version line
 
 **2026-12-30** · target tag `v1.1.0` · first feature release after `1.0.0`.
 
-Five new framework modules (`tenon-plugin`, `tenon-loader`, `tenon-maven-plugin`, `tenon-doc-swagger`, `tenon-doc-swagger-ui`) and three new examples (`example-plugin`, `example-swagger`, `example-maven-plugin`).
+Six new framework modules (`tenon-dependencies`, `tenon-plugin`, `tenon-loader`, `tenon-maven-plugin`, `tenon-doc-swagger`, `tenon-doc-swagger-ui`) and three new examples (`example-plugin`, `example-swagger`, `example-maven-plugin`).
+
+### Platform BOM (`tenon-dependencies`)
+
+- New `tenon-dependencies` platform BOM: managed versions for all 28 `org.tenonframework` modules plus the 38-entry verified third-party baseline (Guice, Jackson, Undertow/Tomcat, gRPC, MyBatis, Shiro, Swagger, JUnit and more).
+- Upstream BOMs (`netty-bom`, `grpc-bom`, `jackson-bom`) are intentionally not imported here, so an importing application gets a bounded 66-entry contract; they remain in `tenon-parent` for internal reactor builds.
+- `tenon-dependencies` does not inherit `tenon-parent`, which keeps the parent's expanded dependency management and build plugins out of consumer projects; `tools/check-dependencies-bom.py` keeps its entries and version properties in sync with the parent, enforced in CI.
+- `tools/generate-template-project.sh` and the quick start now import `tenon-dependencies`; importing `tenon-parent` as before still works.
 
 ### Runtime plugin framework (`tenon-plugin`)
 
@@ -47,7 +54,7 @@ Five new framework modules (`tenon-plugin`, `tenon-loader`, `tenon-maven-plugin`
 
 - New `example-swagger` (OpenAPI 3.1 + Swagger UI), `example-maven-plugin` (packaging layouts) and `example-plugin` (runtime plugins, migrated out of `example-maven-plugin`).
 - `tools/generate-template-project.sh`: interactive generator for a minimal Tenon Maven project.
-- Bilingual guides for [runtime plugins](/guide/plugins), [build and packaging](/guide/build), [Swagger](/guide/extensions/swagger) and [Swagger UI](/guide/extensions/swagger-ui); [configuration keys](/reference/config) gains a `plugin` section; getting-started now imports the BOM and declares an explicit container provider; this changelog page and its nav entry are new.
+- Bilingual guides for [runtime plugins](/guide/plugins), [build and packaging](/guide/build), [Swagger](/guide/extensions/swagger) and [Swagger UI](/guide/extensions/swagger-ui); [configuration keys](/reference/config) gains a `plugin` section; getting-started now imports the platform BOM and declares an explicit container provider; this changelog page and its nav entry are new.
 - `tenon-admin` full-stack example documented in the READMEs and example guide.
 
 ### Tests and CI
@@ -57,7 +64,7 @@ Five new framework modules (`tenon-plugin`, `tenon-loader`, `tenon-maven-plugin`
 
 ### Upgrade notes
 
-No breaking changes from `1.0.0`: all new modules are opt-in dependencies and the `plugin` config section is additive. `tenon-plugin` and the `Plugin` SPI ship for the first time in this release, so there is no installed-plugin compatibility burden. To produce layered jars, declare `tenon-maven-plugin` explicitly; see [Build and run](/guide/build).
+No breaking changes from `1.0.0`: all new modules are opt-in dependencies and the `plugin` config section is additive. `tenon-plugin` and the `Plugin` SPI ship for the first time in this release, so there is no installed-plugin compatibility burden. To produce layered jars, declare `tenon-maven-plugin` explicitly; see [Build and run](/guide/build). For new projects, import `tenon-dependencies` as the platform BOM (see [Quick start](/guide/getting-started)); if your application already has a platform BOM, declare it first in `dependencyManagement`.
 
 ## 1.0.0
 

@@ -34,6 +34,7 @@
     </scm>
 
     <modules>
+        <module>tenon-dependencies</module>
         <module>tenon-core</module>
         <module>tenon-log-logback</module>
         <module>tenon-ioc</module>

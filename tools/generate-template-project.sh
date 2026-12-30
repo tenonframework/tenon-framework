@@ -97,7 +97,7 @@ cat > "$project_dir/pom.xml" <<EOF
         <dependencies>
             <dependency>
                 <groupId>org.tenonframework</groupId>
-                <artifactId>tenon-parent</artifactId>
+                <artifactId>tenon-dependencies</artifactId>
                 <version>\${tenon.version}</version>
                 <type>pom</type>
                 <scope>import</scope>

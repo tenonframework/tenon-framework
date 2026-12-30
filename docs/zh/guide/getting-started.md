@@ -10,7 +10,7 @@
 
 脚本会依次提示输入 `groupId`、`artifactId`、`version`（默认 `1.0.0-SNAPSHOT`）和 `package`，随后展示汇总信息等待确认。确认后会在 `~/Downloads/<artifactId>` 下创建一个空的 Maven 工程，包含：
 
-- `pom.xml`：以 BOM 方式导入 `tenon-parent`，声明 `tenon-app` 与 `tenon-server-undertow`（Java 17，`tenon-maven-plugin` 打可执行分层 jar）
+- `pom.xml`：导入平台 BOM `tenon-dependencies`，声明 `tenon-app` 与 `tenon-server-undertow`（Java 17，`tenon-maven-plugin` 打可执行分层 jar）
 - `src/main/resources/config.yml`：最小 `app` 与 console 日志配置
 - `src/main/java/<package>/Main.java`：`App.start(Main.class, args)` 入口类
 - `.gitignore`
@@ -19,7 +19,7 @@
 
 ## 1. 准备依赖
 
-Tenon 以多模块 Maven 工程形式提供。先以 BOM 方式导入 `tenon-parent` 统一管理版本，再按需引入模块：
+Tenon 提供平台 BOM `tenon-dependencies`，统一管理所有 Tenon 模块及经过验证的第三方依赖基线（Guice、Jackson、Undertow/Tomcat、gRPC、MyBatis 等）。先导入它对齐版本，再按需引入模块：
 
 ```xml
 <properties>
@@ -30,7 +30,7 @@ Tenon 以多模块 Maven 工程形式提供。先以 BOM 方式导入 `tenon-par
   <dependencies>
     <dependency>
       <groupId>org.tenonframework</groupId>
-      <artifactId>tenon-parent</artifactId>
+      <artifactId>tenon-dependencies</artifactId>
       <version>${tenon.version}</version>
       <type>pom</type>
       <scope>import</scope>
@@ -60,7 +60,7 @@ Tenon 以多模块 Maven 工程形式提供。先以 BOM 方式导入 `tenon-par
 ```
 
 ::: tip 依赖方向
-导入 BOM 后，Tenon 依赖无需逐个写 `<version>`，只需通过 `${tenon.version}` 统一升级。`tenon-app` **不会**传递引入 HTTP 容器，必须显式声明且只保留一个 provider（`tenon-server-undertow` 或 `tenon-server-tomcat`）。`tenon-web` 已经传递依赖了 `tenon-core` 与 `tenon-ioc`，不要把 core/ioc 重复写进业务 POM。
+导入 BOM 后，Tenon 依赖无需逐个写 `<version>`，只需通过 `${tenon.version}` 统一升级。BOM 同时管理[发版日志](/zh/changelog)依赖基线表中列出的第三方版本；自行显式写 `<version>` 永远优先，若已在使用其他平台 BOM（如 `spring-boot-dependencies`），把自己的放在前面即可优先。`tenon-app` **不会**传递引入 HTTP 容器，必须显式声明且只保留一个 provider（`tenon-server-undertow` 或 `tenon-server-tomcat`）。`tenon-web` 已经传递依赖了 `tenon-core` 与 `tenon-ioc`，不要把 core/ioc 重复写进业务 POM。
 :::
 
 ## 2. 写 `config.yml`

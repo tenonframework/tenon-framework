@@ -10,7 +10,7 @@ From a local checkout of `tenon-framework`, run the scaffolding script:
 
 It prompts for `groupId`, `artifactId`, `version` (default `1.0.0-SNAPSHOT`) and `package`, then displays a summary for confirmation. After you confirm, an empty Maven project is created under `~/Downloads/<artifactId>` with:
 
-- `pom.xml` — imports `tenon-parent` as a BOM and declares `tenon-app` plus `tenon-server-undertow` (Java 17, `tenon-maven-plugin` executable layered jar)
+- `pom.xml` — imports `tenon-dependencies` as a platform BOM and declares `tenon-app` plus `tenon-server-undertow` (Java 17, `tenon-maven-plugin` executable layered jar)
 - `src/main/resources/config.yml` — minimal `app` and console logging settings
 - `src/main/java/<package>/Main.java` — `App.start(Main.class, args)` entry point
 - `.gitignore`
@@ -19,7 +19,7 @@ If the target directory already exists and is not empty, the script aborts witho
 
 ## 1. Add dependencies
 
-Tenon is distributed as a multi-module Maven project. Import `tenon-parent` as a BOM so all Tenon modules share one version, then add only the modules you need:
+Tenon ships a platform BOM, `tenon-dependencies`, that pins every Tenon module plus the verified third-party baseline (Guice, Jackson, Undertow/Tomcat, gRPC, MyBatis and more). Import it to align versions, then add only the modules you need:
 
 ```xml
 <properties>
@@ -30,7 +30,7 @@ Tenon is distributed as a multi-module Maven project. Import `tenon-parent` as a
   <dependencies>
     <dependency>
       <groupId>org.tenonframework</groupId>
-      <artifactId>tenon-parent</artifactId>
+      <artifactId>tenon-dependencies</artifactId>
       <version>${tenon.version}</version>
       <type>pom</type>
       <scope>import</scope>
@@ -60,7 +60,7 @@ Tenon is distributed as a multi-module Maven project. Import `tenon-parent` as a
 ```
 
 ::: tip Dependency direction
-With the BOM imported, omit `<version>` on Tenon dependencies and upgrade them all via `${tenon.version}`. `tenon-app` does **not** pull in an HTTP container: declare exactly one provider (`tenon-server-undertow` or `tenon-server-tomcat`). `tenon-web` already depends transitively on `tenon-core` and `tenon-ioc`, so do not repeat core/ioc in your application POM.
+With the BOM imported, omit `<version>` on Tenon dependencies and upgrade them all via `${tenon.version}`. The BOM also manages the third-party versions listed in the [changelog](/changelog) dependency baseline; a `<version>` you declare yourself always wins, and if you already use another platform BOM (for example `spring-boot-dependencies`), declare yours first so it takes precedence. `tenon-app` does **not** pull in an HTTP container: declare exactly one provider (`tenon-server-undertow` or `tenon-server-tomcat`). `tenon-web` already depends transitively on `tenon-core` and `tenon-ioc`, so do not repeat core/ioc in your application POM.
 :::
 
 ## 2. Write `config.yml`

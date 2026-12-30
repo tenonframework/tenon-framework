@@ -33,6 +33,10 @@ jobs:
       - name: Clean verify (compile, tests, sources, javadoc doclint)
         run: mvn -B clean verify
 
+      - name: Verify dependencies BOM is in sync with parent
+        if: matrix.java == '17'
+        run: python3 tools/check-dependencies-bom.py
+
       - name: Verify release version matches tag
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
