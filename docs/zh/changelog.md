@@ -22,7 +22,7 @@ description: Tenon Framework 版本发布记录，按时间倒序排列。
 
 - 新增 `tenon-dependencies` 平台 BOM：统一管理 28 个 `org.tenonframework` 模块与 38 条经过验证的第三方依赖基线（Guice、Jackson、Undertow/Tomcat、gRPC、MyBatis、Shiro、Swagger、JUnit 等）。
 - 刻意不 import 上游 BOM（`netty-bom`、`grpc-bom`、`jackson-bom`），让导入方只拿到 66 条有边界的契约；上游 BOM 仍留在 `tenon-parent` 供 reactor 内部构建使用。
-- `tenon-dependencies` 不继承 `tenon-parent`，避免把 parent 展开后的依赖管理与构建插件带给使用方；`tools/check-dependencies-bom.py` 在 CI 中校验它与 parent 的条目及版本属性一致。
+- `tenon-parent` 改为继承 `tenon-dependencies`，版本属性与受管依赖条目收敛为单一来源；BOM 自身不继承 `tenon-parent`，避免把 parent 展开后的依赖管理与构建插件带给使用方。`tools/check-dependencies-bom.py` 在 CI 中守护这一结构。
 - `tools/generate-template-project.sh` 与快速开始改为导入 `tenon-dependencies`；原先导入 `tenon-parent` 的方式仍然可用。
 
 ### 运行时插件框架（`tenon-plugin`）

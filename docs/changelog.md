@@ -22,7 +22,7 @@ Six new framework modules (`tenon-dependencies`, `tenon-plugin`, `tenon-loader`,
 
 - New `tenon-dependencies` platform BOM: managed versions for all 28 `org.tenonframework` modules plus the 38-entry verified third-party baseline (Guice, Jackson, Undertow/Tomcat, gRPC, MyBatis, Shiro, Swagger, JUnit and more).
 - Upstream BOMs (`netty-bom`, `grpc-bom`, `jackson-bom`) are intentionally not imported here, so an importing application gets a bounded 66-entry contract; they remain in `tenon-parent` for internal reactor builds.
-- `tenon-dependencies` does not inherit `tenon-parent`, which keeps the parent's expanded dependency management and build plugins out of consumer projects; `tools/check-dependencies-bom.py` keeps its entries and version properties in sync with the parent, enforced in CI.
+- `tenon-parent` inherits `tenon-dependencies`, making the BOM the single source of truth for version properties and managed entries; the BOM itself does not inherit `tenon-parent` or its build plugins, keeping consumer projects clean. `tools/check-dependencies-bom.py` guards this structure in CI.
 - `tools/generate-template-project.sh` and the quick start now import `tenon-dependencies`; importing `tenon-parent` as before still works.
 
 ### Runtime plugin framework (`tenon-plugin`)

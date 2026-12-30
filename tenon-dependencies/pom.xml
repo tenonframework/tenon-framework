@@ -34,12 +34,13 @@
     </scm>
 
     <!-- Platform BOM for consumers: Tenon modules plus the third-party baseline published
-         in the changelog. This POM intentionally does not inherit tenon-parent and does not
-         import upstream BOMs (netty-bom, grpc-bom, jackson-bom): inheriting the parent would
-         leak its expanded dependency management into every importing application. Upstream
-         BOM imports stay in tenon-parent for internal reactor builds only.
-         Keep entries and version properties in sync with tenon-parent;
-         tools/check-dependencies-bom.py verifies the two. -->
+         in the changelog. tenon-parent inherits this POM, so version properties and managed
+         entries have a single source of truth. This POM must not inherit tenon-parent (that
+         would leak the parent's expanded dependency management and build plugins into every
+         importing application) and must not import upstream BOMs (netty-bom, grpc-bom,
+         jackson-bom), which would expand the bounded 66-entry contract to 237 entries.
+         Upstream BOM imports stay in tenon-parent for internal reactor builds only.
+         tools/check-dependencies-bom.py guards this structure. -->
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

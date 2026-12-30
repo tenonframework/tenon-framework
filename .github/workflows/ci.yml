@@ -33,7 +33,7 @@ jobs:
       - name: Clean verify (compile, tests, sources, javadoc doclint)
         run: mvn -B clean verify
 
-      - name: Verify dependencies BOM is in sync with parent
+      - name: Verify dependencies BOM structure and parent inheritance
         if: matrix.java == '17'
         run: python3 tools/check-dependencies-bom.py
 

@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Verify that tenon-dependencies stays in sync with tenon-parent.
+"""Guard the structure of the tenon-dependencies platform BOM.
 
-tenon-dependencies is the public platform BOM. It deliberately does not inherit
-tenon-parent (that would leak the parent's expanded dependency management into
-every importing application), so its managed dependencies and version properties
-are maintained as a separate copy. This check makes the copy verifiable in CI.
+tenon-dependencies is the public platform BOM: an explicit, bounded set of managed
+dependencies. tenon-parent inherits it, so version properties and managed entries
+have a single source of truth. Upstream BOM imports (netty-bom, grpc-bom,
+jackson-bom) stay in tenon-parent for internal reactor builds only; importing them
+here would expand the public contract from 67 to 237 entries.
 
 Rules:
-  1. Both POMs declare the same project version.
-  2. Both declare the same values for every property.
-  3. After dropping upstream BOM imports (type=pom, scope=import) from the
-     parent, both declare exactly the same managed dependency signatures.
+  1. tenon-parent declares tenon-dependencies as its parent with a matching version
+     and a working relativePath.
+  2. tenon-dependencies has no parent, no import-scoped entries and no duplicate GAVs.
+  3. tenon-parent has no properties block, and its dependencyManagement contains
+     only the three upstream BOM imports.
+  4. tenon-dependencies manages the 28 Tenon modules (via ${project.version}) plus
+     the third-party baseline, and keeps its publishing plugin.
 
 Usage: python3 tools/check-dependencies-bom.py
 """
@@ -23,93 +27,94 @@ NS = "{http://maven.apache.org/POM/4.0.0}"
 ROOT = Path(__file__).resolve().parent.parent
 PARENT = ROOT / "pom.xml"
 BOM = ROOT / "tenon-dependencies" / "pom.xml"
+UPSTREAM_BOMS = {"netty-bom", "grpc-bom", "jackson-bom"}
+TENON_MODULES = 28
+BOM_ENTRIES = 66
+
+errors = []
 
 
-def project_version(root):
-    return root.find(NS + "version").text.strip()
-
-
-def properties(root):
-    node = root.find(NS + "properties")
-    return {
-        child.tag.replace(NS, ""): (child.text or "").strip()
-        for child in node
-    }
-
-
-def managed_dependencies(root):
-    """Return sorted (groupId, artifactId, version, type, scope, exclusions)."""
-    dm = root.find(NS + "dependencyManagement")
-    deps = dm.find(NS + "dependencies")
-    result = []
-    for dep in deps.findall(NS + "dependency"):
-        def text(tag, default=""):
-            node = dep.find(NS + tag)
-            return node.text.strip() if node is not None and node.text else default
-
-        dep_type = text("type", "jar")
-        scope = text("scope", "compile")
-        if dep_type == "pom" and scope == "import":
-            continue  # upstream BOM import, internal reactor build only
-
-        exclusions = []
-        exclusions_node = dep.find(NS + "exclusions")
-        if exclusions_node is not None:
-            for exclusion in exclusions_node.findall(NS + "exclusion"):
-                exclusions.append((text_of(exclusion, "groupId"), text_of(exclusion, "artifactId")))
-
-        result.append((
-            text("groupId"), text("artifactId"), text("version"),
-            dep_type, scope, tuple(exclusions),
-        ))
-    return sorted(result)
-
-
-def text_of(node, tag):
-    child = node.find(NS + tag)
-    return child.text.strip() if child is not None and child.text else ""
-
-
-def compare(label, left, right, errors):
-    if left == right:
+def check(condition, label, detail=""):
+    if condition:
         print("OK  %s" % label)
-        return
-    errors.append(label)
-    if isinstance(left, dict):
-        for key in sorted(set(left) | set(right)):
-            if left.get(key) != right.get(key):
-                print("  mismatch %s: parent=%r bom=%r" % (key, left.get(key), right.get(key)))
     else:
-        only_parent = [x for x in left if x not in right]
-        only_bom = [x for x in right if x not in left]
-        for item in only_parent:
-            print("  only in tenon-parent:     %s" % (item,))
-        for item in only_bom:
-            print("  only in tenon-dependencies: %s" % (item,))
+        errors.append(label)
+        print("FAIL  %s%s" % (label, (" - " + detail) if detail else ""))
+
+
+def text(node, tag, default=""):
+    child = node.find(NS + tag)
+    return child.text.strip() if child is not None and child.text else default
+
+
+def dependencies(root):
+    dm = root.find(NS + "dependencyManagement")
+    deps = dm.find(NS + "dependencies") if dm is not None else None
+    return [] if deps is None else deps.findall(NS + "dependency")
+
+
+def is_import(dep):
+    return text(dep, "type", "jar") == "pom" and text(dep, "scope", "compile") == "import"
+
+
+def signatures(deps):
+    return [(text(d, "groupId"), text(d, "artifactId")) for d in deps if not is_import(d)]
 
 
 def main():
-    parent_root = ET.parse(PARENT).getroot()
-    bom_root = ET.parse(BOM).getroot()
+    parent = ET.parse(PARENT).getroot()
+    bom = ET.parse(BOM).getroot()
 
-    errors = []
-    pv, bv = project_version(parent_root), project_version(bom_root)
-    if pv == bv:
-        print("OK  project version: %s" % pv)
-    else:
-        errors.append("project version")
-        print("  version mismatch: parent=%s bom=%s" % (pv, bv))
+    bom_version = text(bom, "version")
+    bom_group = text(bom, "groupId")
+    bom_artifact = text(bom, "artifactId")
 
-    compare("properties (%d entries)" % len(properties(parent_root)),
-            properties(parent_root), properties(bom_root), errors)
+    p = parent.find(NS + "parent")
+    check(p is not None, "tenon-parent declares a parent")
+    if p is not None:
+        check(text(p, "groupId") == bom_group
+              and text(p, "artifactId") == bom_artifact,
+              "parent points at tenon-dependencies")
+        check(text(p, "version") == bom_version,
+              "parent version matches BOM version", "parent=%s bom=%s" % (text(p, "version"), bom_version))
+        check(text(p, "relativePath") == "tenon-dependencies/pom.xml",
+              "relativePath resolves the BOM in the reactor")
 
-    pm, bm = managed_dependencies(parent_root), managed_dependencies(bom_root)
-    compare("managed dependencies (parent=%d, bom=%d)" % (len(pm), len(bm)), pm, bm, errors)
+    check(bom.find(NS + "parent") is None,
+          "tenon-dependencies has no parent (keeps the narrow contract)")
+    check(parent.find(NS + "properties") is None,
+          "tenon-parent has no duplicated properties block")
+
+    pdeps = dependencies(parent)
+    pimports = [text(d, "artifactId") for d in pdeps if is_import(d)]
+    check(len(pdeps) == 3 and set(pimports) == UPSTREAM_BOMS,
+          "tenon-parent dependencyManagement holds only the 3 upstream BOM imports",
+          "found: %s" % pimports)
+
+    bdeps = dependencies(bom)
+    bsig = signatures(bdeps)
+    check(not any(is_import(d) for d in bdeps),
+          "tenon-dependencies contains no upstream BOM imports")
+    check(len(bsig) == BOM_ENTRIES,
+          "tenon-dependencies manages %d explicit entries" % BOM_ENTRIES,
+          "found: %d" % len(bsig))
+    check(len(set(bsig)) == len(bsig), "no duplicate managed GAVs")
+
+    internal = [d for d in bdeps if text(d, "groupId") == bom_group]
+    check(len(internal) == TENON_MODULES
+          and all(text(d, "version") == "${project.version}" for d in internal),
+          "%d Tenon modules managed via ${project.version}" % TENON_MODULES,
+          "found: %d" % len(internal))
+
+    plugins = {text(x, "artifactId")
+               for x in bom.findall(".//" + NS + "plugin")}
+    check("central-publishing-maven-plugin" in plugins,
+          "BOM keeps its publishing plugin")
 
     if errors:
         print("\nFAILED: %s" % ", ".join(errors))
         return 1
-    print("\nOK: tenon-dependencies is in sync with tenon-parent")
+    print("\nOK: tenon-dependencies structure is intact (single source of truth)")
     return 0
 
 
