@@ -37,7 +37,7 @@ plugins/
 
 ```yaml
 plugin:
-  enabled: true
+  enabled: true         # 显式开启：运行时默认关闭
   dir: plugins          # 相对工作目录，可用 -Dplugin.dir=... 或 PLUGIN_DIR 覆盖
   auto-start: true      # 启动时加载 dir 下全部 *.jar
   unload-timeout: 10000 # 卸载等待在途调用的毫秒数

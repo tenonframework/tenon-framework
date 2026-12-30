@@ -209,7 +209,7 @@
 
 | 键 | 默认值 | 说明 |
 | --- | --- | --- |
-| `enabled` | `true` | 是否创建 `PluginManager` 并允许加载插件 |
+| `enabled` | `false` | 显式开启开关：是否创建 `PluginManager` 并允许加载插件（默认关闭） |
 | `dir` | `plugins` | 插件 jar 目录（相对工作目录或绝对路径） |
 | `auto-start` / `autoStart` | `true` | 启动时加载 `dir` 下全部 `*.jar` |
 | `unload-timeout` / `unloadTimeout` | `10000` | 卸载等待在途调用的超时毫秒数 |

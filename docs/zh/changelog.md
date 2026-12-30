@@ -30,7 +30,7 @@ description: Tenon Framework 版本发布记录，按时间倒序排列。
 - `org.tenonframework.plugin.Plugin` SPI 通过 `ServiceLoader` 发现，manifest 属性为 `Tenon-Plugin-Id`、`Tenon-Plugin-Version`、`Tenon-Plugin-Requires`，API 版本 `1.0`。
 - 每个插件独立一个 `PluginClassLoader`，默认 parent-first，可通过 `childFirstPackages` 按包前缀配置 child-first；父加载器取 `TenonLauncher` 创建的宿主 TCCL。
 - 完整生命周期（`LOADED → RUNNING → STOPPING → STOPPED → UNLOADED`，失败进入 `FAILED`）：在途调用排空、`beginStop(timeout)`、`withPlugin` 切换 TCCL、清理钩子、托管线程工厂 / 线程池、ShutdownHook 与 JDBC `TrackedDriver` 注销，并由 `PluginLeakReport` 输出泄漏报告。
-- 新增顶层 `plugin` 配置段：`enabled`、`dir`、`auto-start`、`unload-timeout`、`child-first-packages`，支持 `-Dplugin.dir` / `PLUGIN_DIR` 覆盖；旧的 `tenon.plugin` 嵌套段不再读取。
+- 新增顶层 `plugin` 配置段：`enabled`、`dir`、`auto-start`、`unload-timeout`、`child-first-packages`，支持 `-Dplugin.dir` / `PLUGIN_DIR` 覆盖；插件运行时**默认关闭**，需显式配置 `plugin.enabled: true` 才会加载 `plugins/` 下的 jar；旧的 `tenon.plugin` 嵌套段不再读取。
 - `App` 将 `PluginManager` 与 `DynamicRouteRegistry` 绑定到 Guice，注入宿主服务与 Controller 注册器，停机时关闭 manager。插件 jar 始终放在独立 `plugins/` 目录，不进入宿主 classpath。
 
 ### 动态路由与 Swagger 联动
@@ -64,7 +64,7 @@ description: Tenon Framework 版本发布记录，按时间倒序排列。
 
 ### 升级说明
 
-相对 `1.0.0` 无破坏性变更：新增模块均为可选依赖，`plugin` 配置段是增量配置。`tenon-plugin` 与 `Plugin` SPI 在本版本首次发布，不存在存量插件的兼容负担。需要产出分层 jar 时显式声明 `tenon-maven-plugin`，参见[构建与运行](/zh/guide/build)。新项目建议导入平台 BOM `tenon-dependencies`（参见[快速开始](/zh/guide/getting-started)）；若业务工程已有平台 BOM，请在 `dependencyManagement` 中把它放在前面。
+相对 `1.0.0` 无破坏性变更：新增模块均为可选依赖，`plugin` 配置段是增量配置（插件运行时默认关闭，需显式开启）。`tenon-plugin` 与 `Plugin` SPI 在本版本首次发布，不存在存量插件的兼容负担。需要产出分层 jar 时显式声明 `tenon-maven-plugin`，参见[构建与运行](/zh/guide/build)。新项目建议导入平台 BOM `tenon-dependencies`（参见[快速开始](/zh/guide/getting-started)）；若业务工程已有平台 BOM，请在 `dependencyManagement` 中把它放在前面。
 
 ## 1.0.0
 

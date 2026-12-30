@@ -12,7 +12,7 @@ It is independent of packaging: `tenon-loader` keeps only bootstrap and archive 
 
 ```yaml
 plugin:
-  enabled: true            # when false no PluginManager is created and no plugin is loaded
+  enabled: true            # opt-in: disabled by default; when false no PluginManager is created
   dir: plugins             # relative to the working directory, or absolute
   auto-start: true         # load every *.jar in dir at startup
   unload-timeout: 10000    # milliseconds to wait for in-flight calls while unloading
@@ -21,7 +21,9 @@ plugin:
 
 Scalar leaves take part in the usual external override mechanism, so `-Dplugin.dir=/opt/app/plugins` or the environment variable `PLUGIN_DIR` overrides the directory. A missing directory is not an error at startup; it simply yields no plugins.
 
-`App` binds `PluginManager` and `DynamicRouteRegistry` into Guice, so controllers and other beans can `@Inject PluginManager` directly.
+The runtime is **disabled by default** (`enabled: false`): without an explicit `plugin.enabled: true`, no `PluginManager` is created and no jar in `plugins/` is ever instantiated or executed. Set `enabled: true` to opt in, then use `auto-start` to decide whether jars are loaded at startup or on demand.
+
+When enabled, `App` binds `PluginManager` and `DynamicRouteRegistry` into Guice, so controllers and other beans can `@Inject PluginManager` directly.
 
 ### 2. Write a plugin
 

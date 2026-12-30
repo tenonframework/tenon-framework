@@ -209,7 +209,7 @@ Top-level `plugin` section read by `App.start`; see [Runtime plugins](/guide/plu
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `enabled` | `true` | Whether to create a `PluginManager` and allow loading plugins |
+| `enabled` | `false` | Opt-in switch: whether to create a `PluginManager` and allow loading plugins |
 | `dir` | `plugins` | Plugin jar directory (relative to the working directory, or absolute) |
 | `auto-start` / `autoStart` | `true` | Load every `*.jar` in `dir` at startup |
 | `unload-timeout` / `unloadTimeout` | `10000` | Milliseconds to wait for in-flight calls while unloading |

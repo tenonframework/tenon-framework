@@ -40,7 +40,7 @@ directory managed by `PluginManager`.
 
 ```yaml
 plugin:
-  enabled: true
+  enabled: true         # opt-in: the runtime is disabled by default
   dir: plugins          # relative to the working directory; override with -Dplugin.dir=... or PLUGIN_DIR
   auto-start: true      # load every *.jar in dir at startup
   unload-timeout: 10000 # milliseconds to wait for in-flight calls while unloading

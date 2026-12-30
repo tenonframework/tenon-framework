@@ -30,7 +30,7 @@ Six new framework modules (`tenon-dependencies`, `tenon-plugin`, `tenon-loader`,
 - `org.tenonframework.plugin.Plugin` SPI discovered via `ServiceLoader`, with manifest attributes `Tenon-Plugin-Id`, `Tenon-Plugin-Version` and `Tenon-Plugin-Requires`; API version `1.0`.
 - One `PluginClassLoader` per plugin, parent-first by default with optional `childFirstPackages` child-first prefixes; parent is the host TCCL created by `TenonLauncher`.
 - Full lifecycle (`LOADED → RUNNING → STOPPING → STOPPED → UNLOADED`, `FAILED` on error): in-flight call draining, `beginStop(timeout)`, TCCL switching via `withPlugin`, cleanup hooks, managed thread factories / executors, shutdown hooks and JDBC `TrackedDriver` deregistration, reported by `PluginLeakReport`.
-- New top-level `plugin` config section: `enabled`, `dir`, `auto-start`, `unload-timeout`, `child-first-packages`, overridable with `-Dplugin.dir` / `PLUGIN_DIR`. The legacy nested `tenon.plugin` section is not read.
+- New top-level `plugin` config section: `enabled`, `dir`, `auto-start`, `unload-timeout`, `child-first-packages`, overridable with `-Dplugin.dir` / `PLUGIN_DIR`. The runtime is **off by default** and requires `plugin.enabled: true` before any jar in `plugins/` is loaded. The legacy nested `tenon.plugin` section is not read.
 - `App` wires `PluginManager` and `DynamicRouteRegistry` into Guice, exposes host services and a controller registrar, and closes the manager on shutdown. Plugin jars stay in a separate `plugins/` directory so they never join the host classpath.
 
 ### Dynamic routes and Swagger refresh
@@ -64,7 +64,7 @@ Six new framework modules (`tenon-dependencies`, `tenon-plugin`, `tenon-loader`,
 
 ### Upgrade notes
 
-No breaking changes from `1.0.0`: all new modules are opt-in dependencies and the `plugin` config section is additive. `tenon-plugin` and the `Plugin` SPI ship for the first time in this release, so there is no installed-plugin compatibility burden. To produce layered jars, declare `tenon-maven-plugin` explicitly; see [Build and run](/guide/build). For new projects, import `tenon-dependencies` as the platform BOM (see [Quick start](/guide/getting-started)); if your application already has a platform BOM, declare it first in `dependencyManagement`.
+No breaking changes from `1.0.0`: all new modules are opt-in dependencies and the `plugin` config section is additive (the plugin runtime itself is disabled by default and must be enabled explicitly). `tenon-plugin` and the `Plugin` SPI ship for the first time in this release, so there is no installed-plugin compatibility burden. To produce layered jars, declare `tenon-maven-plugin` explicitly; see [Build and run](/guide/build). For new projects, import `tenon-dependencies` as the platform BOM (see [Quick start](/guide/getting-started)); if your application already has a platform BOM, declare it first in `dependencyManagement`.
 
 ## 1.0.0
 

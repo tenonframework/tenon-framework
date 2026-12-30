@@ -64,7 +64,8 @@ import java.util.Map;
  *     enumAsName: false
  * </pre>
  *
- * <p>The optional top-level {@code plugin} section configures the runtime plugin framework:</p>
+ * <p>The optional top-level {@code plugin} section configures the runtime plugin framework.
+ * The runtime is disabled by default and must be opted into explicitly:</p>
  * <pre>
  * plugin:
  *   enabled: true

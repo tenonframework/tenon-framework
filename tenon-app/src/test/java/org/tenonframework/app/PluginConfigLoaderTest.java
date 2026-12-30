@@ -21,7 +21,7 @@ class PluginConfigLoaderTest {
     void defaultsApplyWhenSectionIsAbsent() {
         PluginConfig config = ConfigLoader.load(Map.of("app", Map.of("name", "demo")))
                 .getPlugin();
-        assertTrue(config.isEnabled());
+        assertFalse(config.isEnabled());
         assertEquals("plugins", config.getDirectory());
         assertTrue(config.isAutoStart());
         assertEquals(10_000L, config.getUnloadTimeoutMillis());
@@ -76,7 +76,7 @@ class PluginConfigLoaderTest {
         Map<String, Object> root = Map.of(
                 "tenon", Map.of("plugin", Map.of("dir", "legacy/plugins", "enabled", false)));
         PluginConfig config = ConfigLoader.load(root).getPlugin();
-        assertTrue(config.isEnabled());
+        assertFalse(config.isEnabled());
         assertEquals("plugins", config.getDirectory());
     }
 }

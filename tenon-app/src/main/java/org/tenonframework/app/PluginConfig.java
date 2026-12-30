@@ -12,14 +12,15 @@ import java.util.List;
  */
 public final class PluginConfig {
 
-    private boolean enabled = true;
+    private boolean enabled = false;
     private String directory = "plugins";
     private boolean autoStart = true;
     private long unloadTimeoutMillis = 10_000L;
     private final List<String> childFirstPackages = new ArrayList<>();
 
     /**
-     * Returns whether the plugin runtime is enabled.
+     * Returns whether the plugin runtime is enabled. Disabled by default; applications must
+     * opt in with {@code plugin.enabled: true} before any plugin jar can be loaded.
      * @return {@code true} when plugins may be loaded
      */
     public boolean isEnabled() {

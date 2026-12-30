@@ -12,7 +12,7 @@
 
 ```yaml
 plugin:
-  enabled: true            # 关闭后不创建 PluginManager，也不加载任何插件
+  enabled: true            # 显式开启：默认关闭，关闭后不创建 PluginManager
   dir: plugins             # 相对工作目录，或绝对路径
   auto-start: true         # 启动时加载 dir 下全部 *.jar
   unload-timeout: 10000    # 卸载等待在途调用的毫秒数
@@ -21,7 +21,9 @@ plugin:
 
 所有标量都受外部覆盖机制影响，可用 `-Dplugin.dir=/opt/app/plugins` 或环境变量 `PLUGIN_DIR` 覆盖。目录不存在时启动不报错，只是没有可加载的插件。
 
-`App` 会把 `PluginManager` 与 `DynamicRouteRegistry` 绑定进 Guice，因此控制器或其他 Bean 可以直接 `@Inject PluginManager`。
+插件运行时**默认关闭**（`enabled: false`）：不显式配置 `plugin.enabled: true` 时，不会创建 `PluginManager`，`plugins/` 下的 jar 也不会被实例化或执行。显式开启后，再由 `auto-start` 决定是启动时加载还是按需加载。
+
+开启后，`App` 会把 `PluginManager` 与 `DynamicRouteRegistry` 绑定进 Guice，因此控制器或其他 Bean 可以直接 `@Inject PluginManager`。
 
 ### 2. 编写插件
 
