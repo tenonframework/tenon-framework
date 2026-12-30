@@ -29,6 +29,7 @@ export default defineConfig({
         nav: [
           { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/' },
           { text: 'Reference', link: '/reference/config', activeMatch: '/reference/' },
+          { text: 'Changelog', link: '/changelog', activeMatch: '^/changelog' },
         ],
         sidebar: enSidebar(),
         outline: { level: [2, 3], label: 'On this page' },
@@ -55,6 +56,7 @@ export default defineConfig({
         nav: [
           { text: '指南', link: '/zh/guide/getting-started', activeMatch: '/zh/guide/' },
           { text: '参考手册', link: '/zh/reference/config', activeMatch: '/zh/reference/' },
+          { text: '发版日志', link: '/zh/changelog', activeMatch: '^/zh/changelog' },
         ],
         sidebar: zhSidebar(),
         outline: { level: [2, 3], label: '本页目录' },
