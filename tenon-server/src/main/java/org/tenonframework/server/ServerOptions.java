@@ -3,6 +3,7 @@ package org.tenonframework.server;
 import org.tenonframework.context.ConfigurableAppContext;
 import org.tenonframework.server.config.ServerConfig;
 import org.tenonframework.web.config.MultipartConfig;
+import org.tenonframework.web.config.ProxyTrustConfig;
 import org.tenonframework.web.config.SerializationConfig;
 import org.tenonframework.web.config.WebConfig;
 import org.tenonframework.web.route.DynamicRouteRegistry;
@@ -23,6 +24,7 @@ public final class ServerOptions {
     private final ConfigurableAppContext appContext;
     private final MultipartConfig multipartConfig;
     private final SerializationConfig serializationConfig;
+    private final ProxyTrustConfig proxyTrustConfig;
     private final ServerConfig serverConfig;
     private final String serverName;
     private final List<Class<?>> websocketEndpoints;
@@ -36,6 +38,8 @@ public final class ServerOptions {
                 ? new MultipartConfig() : builder.multipartConfig;
         this.serializationConfig = builder.serializationConfig == null
                 ? new SerializationConfig() : builder.serializationConfig;
+        this.proxyTrustConfig = builder.proxyTrustConfig == null
+                ? ProxyTrustConfig.disabled() : builder.proxyTrustConfig;
         this.serverConfig = builder.serverConfig == null
                 ? new ServerConfig() : builder.serverConfig;
         this.serverName = builder.serverName;
@@ -73,6 +77,11 @@ public final class ServerOptions {
         return serializationConfig;
     }
 
+    /** @return the trusted proxy configuration used for client IP resolution */
+    public ProxyTrustConfig proxyTrustConfig() {
+        return proxyTrustConfig;
+    }
+
     /** @return the container-specific server configuration */
     public ServerConfig serverConfig() {
         return serverConfig;
@@ -105,6 +114,7 @@ public final class ServerOptions {
         private ConfigurableAppContext appContext;
         private MultipartConfig multipartConfig;
         private SerializationConfig serializationConfig;
+        private ProxyTrustConfig proxyTrustConfig;
         private ServerConfig serverConfig;
         private String serverName;
         private List<Class<?>> websocketEndpoints = new ArrayList<>();
@@ -131,6 +141,7 @@ public final class ServerOptions {
             if (webConfig != null) {
                 this.multipartConfig = webConfig.getMultipart();
                 this.serializationConfig = webConfig.getSerialization();
+                this.proxyTrustConfig = webConfig.getProxyTrust();
             }
             return this;
         }
@@ -144,6 +155,12 @@ public final class ServerOptions {
         /** @param serializationConfig the JSON configuration; @return this builder */
         public Builder serializationConfig(SerializationConfig serializationConfig) {
             this.serializationConfig = serializationConfig;
+            return this;
+        }
+
+        /** @param proxyTrustConfig the trusted proxy configuration; @return this builder */
+        public Builder proxyTrustConfig(ProxyTrustConfig proxyTrustConfig) {
+            this.proxyTrustConfig = proxyTrustConfig;
             return this;
         }
 

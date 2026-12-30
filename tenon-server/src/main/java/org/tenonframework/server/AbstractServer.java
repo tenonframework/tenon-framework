@@ -145,7 +145,7 @@ public abstract class AbstractServer implements Server {
             routeRegistry.update(dynamic.allRoutes());
         }
         dispatcher = new RequestDispatcher(routes, compiled, mapper, resolver, interceptors,
-                requestFilters, multipartConfig, dynamic);
+                requestFilters, multipartConfig, options.proxyTrustConfig(), dynamic);
         LOG.info("Multipart settings: " + multipartConfig);
         LOG.info("Server provider: " + name());
         extensions = ServerExtensions.load(name());

@@ -4,7 +4,9 @@ import jakarta.websocket.server.ServerContainer;
 import org.tenonframework.core.config.ConfigResources;
 import org.tenonframework.core.tool.PlaceholderResolver;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -21,7 +23,11 @@ import java.util.Map;
  *     max-binary-message-buffer-size: 8192
  *     max-session-idle-timeout: 60000
  *     async-send-timeout: 5000
+ *     allowed-origins: ["https://app.example.com"]
  * </pre>
+ *
+ * <p>When {@code allowed-origins} is empty, WebSocket upgrades are restricted to same-origin
+ * requests by {@link WebSocketOriginChecker}.</p>
  *
  * @author Tang
  */
@@ -39,12 +45,15 @@ public final class WebSocketConfig {
     private static final String KEY_MAX_BINARY = "max-binary-message-buffer-size";
     private static final String KEY_IDLE_TIMEOUT = "max-session-idle-timeout";
     private static final String KEY_ASYNC_TIMEOUT = "async-send-timeout";
+    private static final String KEY_ALLOWED_ORIGINS = "allowed-origins";
+    private static final String KEY_ALLOWED_ORIGINS_ALIAS = "allowedOrigins";
 
     private boolean enabled = true;
     private int maxTextMessageBufferSize = DEFAULT_MAX_TEXT_BUFFER_SIZE;
     private int maxBinaryMessageBufferSize = DEFAULT_MAX_BINARY_BUFFER_SIZE;
     private long maxSessionIdleTimeout;
     private long asyncSendTimeout;
+    private List<String> allowedOrigins = Collections.emptyList();
 
     /** Creates a configuration with default values. */
     public WebSocketConfig() {
@@ -81,6 +90,11 @@ public final class WebSocketConfig {
                 DEFAULT_MAX_BINARY_BUFFER_SIZE);
         config.maxSessionIdleTimeout = longValue(ws.get(KEY_IDLE_TIMEOUT), 0L);
         config.asyncSendTimeout = longValue(ws.get(KEY_ASYNC_TIMEOUT), 0L);
+        Object origins = ws.get(KEY_ALLOWED_ORIGINS);
+        if (origins == null) {
+            origins = ws.get(KEY_ALLOWED_ORIGINS_ALIAS);
+        }
+        config.allowedOrigins = origins == null ? Collections.emptyList() : originsOf(origins);
         return config;
     }
 
@@ -134,6 +148,24 @@ public final class WebSocketConfig {
         this.asyncSendTimeout = millis;
     }
 
+    /** @return the configured Origin whitelist, empty for same-origin policy */
+    public List<String> getAllowedOrigins() {
+        return Collections.unmodifiableList(allowedOrigins);
+    }
+
+    /** @param allowedOrigins the Origin whitelist, empty for same-origin policy */
+    public void setAllowedOrigins(Iterable<String> allowedOrigins) {
+        List<String> values = new ArrayList<>();
+        if (allowedOrigins != null) {
+            for (String origin : allowedOrigins) {
+                if (origin != null && !origin.trim().isEmpty()) {
+                    values.add(origin.trim());
+                }
+            }
+        }
+        this.allowedOrigins = Collections.unmodifiableList(values);
+    }
+
     /**
      * Applies the configured defaults to a JSR-356 {@link ServerContainer}.
      * @param container the container to configure
@@ -162,7 +194,8 @@ public final class WebSocketConfig {
                 + ", maxTextMessageBufferSize=" + maxTextMessageBufferSize
                 + ", maxBinaryMessageBufferSize=" + maxBinaryMessageBufferSize
                 + ", maxSessionIdleTimeout=" + maxSessionIdleTimeout
-                + ", asyncSendTimeout=" + asyncSendTimeout + "}";
+                + ", asyncSendTimeout=" + asyncSendTimeout
+                + ", allowedOrigins=" + allowedOrigins + "}";
     }
 
     @SuppressWarnings("unchecked")
@@ -190,6 +223,24 @@ public final class WebSocketConfig {
         } catch (NumberFormatException e) {
             return fallback;
         }
+    }
+
+    private static List<String> originsOf(Object value) {
+        List<String> origins = new ArrayList<>();
+        if (value instanceof List<?> list) {
+            for (Object item : list) {
+                if (item != null && !String.valueOf(item).trim().isEmpty()) {
+                    origins.add(String.valueOf(item).trim());
+                }
+            }
+        } else if (value != null) {
+            for (String item : String.valueOf(value).split(",")) {
+                if (!item.trim().isEmpty()) {
+                    origins.add(item.trim());
+                }
+            }
+        }
+        return Collections.unmodifiableList(origins);
     }
 
     private static long longValue(Object value, long fallback) {

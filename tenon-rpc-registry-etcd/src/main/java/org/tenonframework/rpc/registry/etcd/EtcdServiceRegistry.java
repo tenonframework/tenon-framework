@@ -216,8 +216,12 @@ public final class EtcdServiceRegistry implements ServiceRegistry, AutoCloseable
                             .put(instance.id(), instance);
                 }
             }
-            cache.clear();
-            cache.putAll(next);
+            // Replace per-service snapshots atomically so discover() never observes an empty
+            // cache during a refresh or loses entries written by the watch listener.
+            cache.keySet().removeIf(service -> !next.containsKey(service));
+            for (Map.Entry<String, Map<String, ServiceInstance>> entry : next.entrySet()) {
+                cache.put(entry.getKey(), new ConcurrentHashMap<>(entry.getValue()));
+            }
             return response.getHeader().getRevision();
         } catch (Exception e) {
             throw new IllegalStateException("Failed to load service entries from etcd", e);

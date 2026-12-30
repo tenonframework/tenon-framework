@@ -13,6 +13,7 @@ import org.tenonframework.server.config.ServerConfig;
 import org.tenonframework.server.config.TomcatConfig;
 import org.tenonframework.server.config.UndertowConfig;
 import org.tenonframework.web.config.MultipartConfig;
+import org.tenonframework.web.config.ProxyTrustConfig;
 import org.tenonframework.web.config.SerializationConfig;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -52,6 +53,7 @@ import java.util.Map;
  *     max-request-size: 10MB
  *     file-size-threshold: 0
  *     location: /tmp/tenon-upload
+ *   trusted-proxies: ["127.0.0.1", "10.0.0.0/8"]
  *   serialization:
  *     dateFormat: yyyy-MM-dd HH:mm:ss
  *     timeZone: GMT+8
@@ -268,6 +270,11 @@ public final class ConfigLoader {
                 sectionOf(sectionOf(root, KEY_WEB), KEY_MULTIPART));
         applySerialization(config.getWeb().getSerialization(),
                 sectionOf(sectionOf(root, KEY_WEB), KEY_SERIALIZATION));
+        List<String> trustedProxies = readStringList(sectionOf(root, KEY_WEB),
+                "trusted-proxies", "trustedProxies");
+        if (trustedProxies != null) {
+            config.getWeb().setProxyTrust(ProxyTrustConfig.from(trustedProxies));
+        }
         applyPlugin(config.getPlugin(), sectionOf(root, KEY_PLUGIN));
     }
 

@@ -99,7 +99,7 @@ public final class GrpcCodec {
         try {
             return decodeArguments(mapper.readTree(argsJson), parameterTypes);
         } catch (Exception e) {
-            throw new IllegalStateException("Failed to decode RPC arguments: " + argsJson, e);
+            throw new IllegalStateException("Failed to decode RPC arguments", e);
         }
     }
 
@@ -125,7 +125,7 @@ public final class GrpcCodec {
             }
             return arguments;
         } catch (Exception e) {
-            throw new IllegalStateException("Failed to decode RPC arguments: " + array, e);
+            throw new IllegalStateException("Failed to decode RPC arguments", e);
         }
     }
 
@@ -164,7 +164,7 @@ public final class GrpcCodec {
             return decodeResult(mapper.readTree(resultJson), returnType);
         } catch (Exception e) {
             throw new IllegalStateException("Failed to decode RPC result as "
-                    + returnType.getName() + ": " + resultJson, e);
+                    + returnType.getName(), e);
         }
     }
 
@@ -183,7 +183,7 @@ public final class GrpcCodec {
             return mapper.treeToValue(resultNode, mapper.constructType(returnType));
         } catch (Exception e) {
             throw new IllegalStateException("Failed to decode RPC result as "
-                    + returnType.getName() + ": " + resultNode, e);
+                    + returnType.getName(), e);
         }
     }
 }

@@ -35,4 +35,6 @@ release/
 ### VS Code ###
 .vscode/
 .qoder/
+.workbuddy/
+.codex/
 .openidea/

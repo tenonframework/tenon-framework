@@ -12,6 +12,7 @@ import io.grpc.ServerCall;
 import io.grpc.ServerCallHandler;
 import io.grpc.ServerInterceptor;
 import io.grpc.ServerServiceDefinition;
+import io.grpc.Status;
 import io.grpc.netty.NettyServerBuilder;
 import io.grpc.stub.ServerCalls;
 import io.grpc.stub.StreamObserver;
@@ -82,6 +83,7 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
     private final Map<String, BindableService> protoServices = new LinkedHashMap<>();
     private final List<ServiceInstance> registered = new ArrayList<>();
     private volatile ServiceRegistry registry;
+    private volatile GrpcServerAuthInterceptor authInterceptor;
     private volatile Server server;
     private volatile ExecutorService businessExecutor;
 
@@ -107,6 +109,15 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
         this.registry = registry;
     }
 
+    /**
+     * Optional custom authentication interceptor used to protect the embedded gRPC server.
+     * @param authInterceptor the interceptor, when contributed by the application
+     */
+    @Inject(optional = true)
+    public void setAuthInterceptor(GrpcServerAuthInterceptor authInterceptor) {
+        this.authInterceptor = authInterceptor;
+    }
+
     @Override
     public Class<ContextRefreshedEvent> getEventType() {
         return ContextRefreshedEvent.class;
@@ -117,6 +128,7 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
         if (!config.isEnabled() || !config.isServerEnabled()) {
             return;
         }
+        GrpcServerSecurity.validateServerSecurity(config, authInterceptor != null);
         discoverServices();
         discoverProtoServices();
         if (services.isEmpty() && protoServices.isEmpty()) {
@@ -126,8 +138,17 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
         try {
             NettyServerBuilder builder = NettyServerBuilder
                     .forAddress(new InetSocketAddress(config.getServerHost(), config.getServerPort()))
-                    .maxInboundMessageSize(config.getMaxInboundMessageSize())
-                    .intercept(new RpcContextServerInterceptor());
+                    .maxInboundMessageSize(config.getMaxInboundMessageSize());
+            if (config.hasServerTls()) {
+                builder.sslContext(GrpcServerSecurity.serverSslContext(config));
+            }
+            if (config.hasServerAuthToken()) {
+                builder.intercept(GrpcServerSecurity.tokenInterceptor(config.getServerAuthToken()));
+            }
+            if (authInterceptor != null) {
+                builder.intercept(authInterceptor);
+            }
+            builder.intercept(new RpcContextServerInterceptor());
             if (!services.isEmpty()) {
                 ServerServiceDefinition definition = ServerServiceDefinition
                         .builder(GrpcProtocol.SERVICE_NAME)
@@ -333,7 +354,9 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
                     observer.onNext(handle(request, wire));
                     observer.onCompleted();
                 } catch (RuntimeException e) {
-                    observer.onError(e);
+                    LOG.error("gRPC envelope invocation failed", e);
+                    observer.onError(Status.INTERNAL.withDescription("internal error")
+                            .asRuntimeException());
                 }
             }).startCall(call, headers);
         };
@@ -350,6 +373,8 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
             Object result = RpcContext.callWith(logical, () -> dispatch(envelope));
             response.setResult(codec.toJsonNode(result));
         } catch (Throwable t) {
+            LOG.error("RPC invocation failed for " + envelope.getService()
+                    + "#" + envelope.getMethod(), t);
             applyFailure(response, t);
         }
         return codec.encodeEnvelope(response);
@@ -398,12 +423,11 @@ public final class GrpcServerLifecycle implements ApplicationListener<ContextRef
             response.setRetryable(rpc.retryable());
         } else if (failure instanceof IllegalArgumentException) {
             response.setErrorCode("INVALID_ARGUMENT");
-            response.setErrorMessage(failure.getMessage());
+            response.setErrorMessage("invalid argument");
             response.setRetryable(false);
         } else {
             response.setErrorCode("INTERNAL");
-            response.setErrorMessage(failure.getMessage() == null
-                    ? failure.getClass().getName() : failure.getMessage());
+            response.setErrorMessage("internal error");
             response.setRetryable(false);
         }
     }

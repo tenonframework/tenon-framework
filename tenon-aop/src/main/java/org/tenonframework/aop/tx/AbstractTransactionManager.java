@@ -7,13 +7,20 @@ import org.tenonframework.core.thread.ThreadValue;
 /**
  * Template implementation of TransactionManager handling propagation and scoped transaction state.
  *
+ * <p>Propagation follows the conventional Spring semantics: {@code REQUIRED} and {@code SUPPORTS}
+ * join an existing transaction, {@code MANDATORY} and {@code NEVER} enforce their respective
+ * presence/absence preconditions, and {@code REQUIRES_NEW} and {@code NOT_SUPPORTED} suspend the
+ * outer transaction and restore it when the inner scope completes. Subclasses whose physical
+ * resources are not stack-based can override {@link #doSuspend()} and {@link #doResume(Object)}
+ * to detach and reattach suspended resources for {@code NOT_SUPPORTED}.</p>
+ *
  * @author Tang
  */
 public abstract class AbstractTransactionManager implements TransactionManager {
 
     private static final Log LOG = LogFactory.getLog(AbstractTransactionManager.class);
 
-    private static final ThreadValue<TransactionStatus> CURRENT = ThreadValue.newInstance();
+    private final ThreadValue<TransactionStatus> current = ThreadValue.newInstance();
 
     /**
      * Returns a transaction for the given definition.
@@ -22,34 +29,42 @@ public abstract class AbstractTransactionManager implements TransactionManager {
      */
     @Override
     public TransactionStatus getTransaction(TransactionDefinition definition) {
-        TransactionStatus current = CURRENT.get();
+        TransactionStatus active = current.get();
         Propagation propagation = definition.getPropagation();
+        if (propagation == null) {
+            propagation = Propagation.REQUIRED;
+        }
 
-        if (current != null) {
+        if (active != null) {
             switch (propagation) {
                 case SUPPORTS:
                 case MANDATORY:
-                    return new SimpleStatus(false, current.isRollbackOnly());
-                case NOT_SUPPORTED:
-                case NEVER:
-                    return new SimpleStatus(false, false);
-                case REQUIRES_NEW:
-                    // Suspend the current transaction; subclasses may override to save suspended resources.
-                    CURRENT.remove();
-                    break;
                 case REQUIRED:
+                    return join(active);
+                case NEVER:
+                    throw new IllegalStateException(
+                            "Existing transaction found for NEVER propagation");
+                case NOT_SUPPORTED:
+                    return suspendState((SimpleStatus) active, doSuspend());
+                case REQUIRES_NEW:
+                    // Physical resources are stacked by subclasses, so only the logical
+                    // transaction status is replaced until the inner scope finishes.
+                    return begin(definition, suspendState((SimpleStatus) active, null), null);
                 default:
-                    return new SimpleStatus(false, current.isRollbackOnly());
+                    return join(active);
             }
         }
 
-        if (propagation == Propagation.NEVER) {
-            throw new IllegalStateException("Existing transaction required by NEVER propagation");
+        if (propagation == Propagation.MANDATORY) {
+            throw new IllegalStateException(
+                    "No existing transaction found for MANDATORY propagation");
         }
-        doBegin(definition);
-        SimpleStatus status = new SimpleStatus(true, false);
-        CURRENT.set(status);
-        return status;
+        if (propagation == Propagation.SUPPORTS
+                || propagation == Propagation.NOT_SUPPORTED
+                || propagation == Propagation.NEVER) {
+            return new SimpleStatus(false, null, null, null);
+        }
+        return begin(definition, null, null);
     }
 
     /**
@@ -60,7 +75,8 @@ public abstract class AbstractTransactionManager implements TransactionManager {
     public void commit(TransactionStatus status) {
         SimpleStatus simple = (SimpleStatus) status;
         if (!simple.isNewTransaction()) {
-            return; // Join the outer transaction, which will be committed by its owner.
+            restore(simple, false); // Joining scopes keep the outer status; suspended scopes restore it.
+            return;
         }
         try {
             if (simple.isRollbackOnly()) {
@@ -69,7 +85,7 @@ public abstract class AbstractTransactionManager implements TransactionManager {
                 doCommit();
             }
         } finally {
-            CURRENT.remove();
+            restore(simple, true);
         }
     }
 
@@ -81,7 +97,10 @@ public abstract class AbstractTransactionManager implements TransactionManager {
     public void rollback(TransactionStatus status) {
         SimpleStatus simple = (SimpleStatus) status;
         if (!simple.isNewTransaction()) {
-            simple.setRollbackOnly(); // Mark the outer transaction as rollback-only.
+            if (simple.joinTarget != null) {
+                simple.setRollbackOnly(); // Mark the outer transaction rollback-only.
+            }
+            restore(simple, false);
             return;
         }
         try {
@@ -89,8 +108,25 @@ public abstract class AbstractTransactionManager implements TransactionManager {
         } catch (RuntimeException e) {
             LOG.warn("Rollback failed", e);
         } finally {
-            CURRENT.remove();
+            restore(simple, true);
         }
+    }
+
+    /**
+     * Detaches physical resources of the current transaction for {@code NOT_SUPPORTED}.
+     * The default implementation returns {@code null} for managers whose resources are already
+     * scoped per thread and cleared by {@link #doCommit()} / {@link #doRollback()}.
+     * @return the suspended resources, or {@code null}
+     */
+    protected Object doSuspend() {
+        return null;
+    }
+
+    /**
+     * Reattaches physical resources previously detached by {@link #doSuspend()}.
+     * @param suspended the suspended resources
+     */
+    protected void doResume(Object suspended) {
     }
 
     /**
@@ -109,6 +145,35 @@ public abstract class AbstractTransactionManager implements TransactionManager {
      */
     protected abstract void doRollback();
 
+    private SimpleStatus begin(TransactionDefinition definition, SimpleStatus suspended,
+                               Object suspendedResources) {
+        doBegin(definition);
+        SimpleStatus status = new SimpleStatus(true, null, suspended, suspendedResources);
+        current.set(status);
+        return status;
+    }
+
+    private SimpleStatus join(TransactionStatus current) {
+        return new SimpleStatus(false, (SimpleStatus) current, null, null);
+    }
+
+    private SimpleStatus suspendState(SimpleStatus active, Object resources) {
+        SimpleStatus status = new SimpleStatus(false, null, active, resources);
+        current.remove();
+        return status;
+    }
+
+    private void restore(SimpleStatus simple, boolean owned) {
+        if (simple.suspended != null) {
+            if (simple.suspendedResources != null) {
+                doResume(simple.suspendedResources);
+            }
+            current.set(simple.suspended);
+        } else if (owned) {
+            current.remove();
+        }
+    }
+
     /**
      * Tenon framework class SimpleStatus.
      *
@@ -116,16 +181,17 @@ public abstract class AbstractTransactionManager implements TransactionManager {
      */
     private static final class SimpleStatus implements TransactionStatus {
         private final boolean newTransaction;
+        private final SimpleStatus joinTarget;
+        private final SimpleStatus suspended;
+        private final Object suspendedResources;
         private boolean rollbackOnly;
 
-        /**
-         * Creates a new SimpleStatus.
-         * @param newTransaction the newTransaction
-         * @param rollbackOnly the rollbackOnly
-         */
-        private SimpleStatus(boolean newTransaction, boolean rollbackOnly) {
+        private SimpleStatus(boolean newTransaction, SimpleStatus joinTarget,
+                             SimpleStatus suspended, Object suspendedResources) {
             this.newTransaction = newTransaction;
-            this.rollbackOnly = rollbackOnly;
+            this.joinTarget = joinTarget;
+            this.suspended = suspended;
+            this.suspendedResources = suspendedResources;
         }
 
         /**
@@ -142,7 +208,8 @@ public abstract class AbstractTransactionManager implements TransactionManager {
          */
         @Override
         public void setRollbackOnly() {
-            this.rollbackOnly = true;
+            SimpleStatus target = joinTarget == null ? this : joinTarget;
+            target.rollbackOnly = true;
         }
 
         /**
@@ -151,7 +218,8 @@ public abstract class AbstractTransactionManager implements TransactionManager {
          */
         @Override
         public boolean isRollbackOnly() {
-            return rollbackOnly;
+            SimpleStatus target = joinTarget == null ? this : joinTarget;
+            return target.rollbackOnly;
         }
     }
 }

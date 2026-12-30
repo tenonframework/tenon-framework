@@ -28,9 +28,13 @@ import java.util.Map;
  *       login-url: /login
  *       unauthorized-url: /403
  *       session-cookie-name: TENONSESSIONID
+ *       session-cookie-secure: true
  *       session-timeout: 1800000
+ *       credential-hash-algorithm: SHA-256
+ *       credential-hash-iterations: 10000
  *       users:
  *         - username: admin
+ *           # Pre-hash production passwords with YamlRealm.encodePassword(...)
  *           password: admin123
  *           roles: [admin]
  *       roles:
@@ -114,9 +118,25 @@ public final class ShiroConfigLoader {
         if (cookie != null) {
             config.setSessionCookieName(cookie);
         }
+        Boolean cookieSecure = readBoolean(section, "session-cookie-secure");
+        if (cookieSecure != null) {
+            config.setSessionCookieSecure(cookieSecure);
+        }
         Long timeout = readLong(section, "session-timeout", "sessionTimeout");
         if (timeout != null) {
             config.setSessionTimeout(timeout);
+        }
+        String algorithm = readString(section,
+                "credential-hash-algorithm", "credentialHashAlgorithm");
+        if (algorithm != null) {
+            config.setCredentialHashAlgorithm(algorithm);
+        }
+        Long iterations = readLong(section, "credential-hash-iterations", "credentialHashIterations");
+        if (iterations != null) {
+            if (iterations < 1 || iterations > 1_000_000) {
+                throw new IllegalArgumentException("Invalid credential-hash-iterations: " + iterations);
+            }
+            config.setCredentialHashIterations(iterations.intValue());
         }
         applyUsers(config, first(section, "users", "users"));
         applyRoles(config, first(section, "roles", "roles"));

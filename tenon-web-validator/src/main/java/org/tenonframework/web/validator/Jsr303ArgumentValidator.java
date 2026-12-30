@@ -74,8 +74,10 @@ public final class Jsr303ArgumentValidator implements ArgumentValidator {
                     ? executableValidator.validateParameters(controller, method, arguments)
                     : executableValidator.validateParameters(controller, method, arguments, groups);
         } catch (jakarta.validation.ValidationException e) {
-            LOG.warn("Executable validation is unavailable for " + method + ": " + e.getMessage());
-            return;
+            // Fail closed: a broken validator configuration must never silently bypass
+            // constraint checks on controller arguments.
+            LOG.error("Executable validation failed for " + method + "; rejecting request", e);
+            throw new IllegalStateException("Executable validation failed for " + method, e);
         }
         if (violations.isEmpty()) {
             return;

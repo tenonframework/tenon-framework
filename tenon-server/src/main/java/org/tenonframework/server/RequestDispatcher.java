@@ -14,6 +14,7 @@ import org.tenonframework.web.adapt.RawBody;
 import org.tenonframework.web.adapt.RequestContext;
 import org.tenonframework.web.adapt.StreamBody;
 import org.tenonframework.web.config.MultipartConfig;
+import org.tenonframework.web.config.ProxyTrustConfig;
 import org.tenonframework.web.context.DefaultContext;
 import org.tenonframework.web.context.DefaultRequest;
 import org.tenonframework.web.context.DefaultResponse;
@@ -55,6 +56,7 @@ public final class RequestDispatcher {
     private final List<Interceptor> interceptors;
     private final List<RequestFilter> requestFilters;
     private final MultipartConfig multipartConfig;
+    private final ProxyTrustConfig proxyTrustConfig;
     private final DynamicRoutes dynamicRoutes;
 
     /**
@@ -72,13 +74,22 @@ public final class RequestDispatcher {
                              List<Interceptor> interceptors, List<RequestFilter> requestFilters,
                              MultipartConfig multipartConfig) {
         this(routes, compiledRoutes, serializationMapper, argumentResolver, interceptors,
-                requestFilters, multipartConfig, null);
+                requestFilters, multipartConfig, ProxyTrustConfig.disabled(), null);
     }
 
     RequestDispatcher(RouteTrie routes, Map<Route, CompiledRoute> compiledRoutes,
                       ObjectMapper serializationMapper, ArgumentResolver argumentResolver,
                       List<Interceptor> interceptors, List<RequestFilter> requestFilters,
                       MultipartConfig multipartConfig, DynamicRoutes dynamicRoutes) {
+        this(routes, compiledRoutes, serializationMapper, argumentResolver, interceptors,
+                requestFilters, multipartConfig, ProxyTrustConfig.disabled(), dynamicRoutes);
+    }
+
+    RequestDispatcher(RouteTrie routes, Map<Route, CompiledRoute> compiledRoutes,
+                      ObjectMapper serializationMapper, ArgumentResolver argumentResolver,
+                      List<Interceptor> interceptors, List<RequestFilter> requestFilters,
+                      MultipartConfig multipartConfig, ProxyTrustConfig proxyTrustConfig,
+                      DynamicRoutes dynamicRoutes) {
         this.routes = routes;
         this.compiledRoutes = compiledRoutes == null ? Collections.emptyMap() : compiledRoutes;
         this.serializationMapper = serializationMapper;
@@ -86,6 +97,8 @@ public final class RequestDispatcher {
         this.interceptors = interceptors == null ? Collections.emptyList() : interceptors;
         this.requestFilters = requestFilters == null ? Collections.emptyList() : requestFilters;
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
+        this.proxyTrustConfig = proxyTrustConfig == null
+                ? ProxyTrustConfig.disabled() : proxyTrustConfig;
         this.dynamicRoutes = dynamicRoutes;
     }
 
@@ -106,7 +119,8 @@ public final class RequestDispatcher {
                         Collections.emptyMap());
                 return;
             }
-            request = new RequestContext(exchange, exchange.remoteAddress(), multipartConfig);
+            request = new RequestContext(exchange, exchange.remoteAddress(), multipartConfig,
+                    proxyTrustConfig);
 
             // Filters need a mutable Response/Context to short-circuit with headers. When no
             // filters are registered (the common case), skip those three objects and carry an
@@ -276,7 +290,10 @@ public final class RequestDispatcher {
 
     private void writeError(HttpExchange exchange, int status, Throwable t,
                             Map<String, String> headers) {
-        writeJson(exchange, status,
-                Collections.singletonMap("error", String.valueOf(t.getMessage())), headers);
+        // The full stack trace is logged server-side; responses carry only a generic message
+        // so internal exception details and request values are never echoed to clients.
+        String message = t instanceof MultipartException
+                ? "invalid multipart request" : "internal error";
+        writeJson(exchange, status, Collections.singletonMap("error", message), headers);
     }
 }

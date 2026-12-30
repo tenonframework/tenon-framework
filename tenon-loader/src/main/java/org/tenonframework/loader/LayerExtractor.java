@@ -124,16 +124,14 @@ public final class LayerExtractor {
     private static void extract(Path root, Map<String, List<String>> layers, Path destination)
             throws IOException {
         Files.createDirectories(destination);
+        Path destinationBase = destination.toAbsolutePath().normalize();
         if (Files.isDirectory(root)) {
             for (Map.Entry<String, List<String>> layer : layers.entrySet()) {
-                Path layerDir = destination.resolve(layer.getKey());
+                Path layerDir = safeLayerDir(destinationBase, layer.getKey());
                 Files.createDirectories(layerDir);
                 for (String entry : layer.getValue()) {
                     Path source = root.resolve(entry);
-                    Path target = layerDir.resolve(entry).normalize();
-                    if (!target.startsWith(layerDir.normalize())) {
-                        throw new IOException("Illegal layer entry: " + entry);
-                    }
+                    Path target = safeTarget(layerDir, entry);
                     if (Files.isDirectory(source)) {
                         copyDirectory(source, target);
                     } else if (Files.isRegularFile(source)) {
@@ -146,13 +144,10 @@ public final class LayerExtractor {
         }
         try (ZipFile zip = new ZipFile(root.toFile())) {
             for (Map.Entry<String, List<String>> layer : layers.entrySet()) {
-                Path layerDir = destination.resolve(layer.getKey());
+                Path layerDir = safeLayerDir(destinationBase, layer.getKey());
                 Files.createDirectories(layerDir);
                 for (String entry : layer.getValue()) {
-                    Path target = layerDir.resolve(entry).normalize();
-                    if (!target.startsWith(layerDir.normalize())) {
-                        throw new IOException("Illegal layer entry: " + entry);
-                    }
+                    safeTarget(layerDir, entry);
                     if (entry.endsWith("/")) {
                         Enumeration<? extends ZipEntry> all = zip.entries();
                         while (all.hasMoreElements()) {
@@ -172,11 +167,33 @@ public final class LayerExtractor {
         }
     }
 
-    private static void writeZipEntry(ZipFile zip, ZipEntry entry, Path layerDir) throws IOException {
-        Path target = layerDir.resolve(entry.getName()).normalize();
-        if (!target.startsWith(layerDir.normalize())) {
-            throw new IOException("Illegal layer entry: " + entry.getName());
+    private static Path safeLayerDir(Path destinationBase, String name) throws IOException {
+        Path layerDir = safeTarget(destinationBase, name);
+        if (!Files.isSymbolicLink(layerDir)) {
+            return layerDir;
         }
+        throw new IOException("Illegal layer name: " + name);
+    }
+
+    private static Path safeTarget(Path base, String name) throws IOException {
+        if (name == null || name.isEmpty() || name.startsWith("/") || name.contains("\\")
+                || name.indexOf('\0') >= 0) {
+            throw new IOException("Illegal layer entry: " + name);
+        }
+        for (String part : name.split("/", -1)) {
+            if ("..".equals(part)) {
+                throw new IOException("Illegal layer entry: " + name);
+            }
+        }
+        Path target = base.resolve(name).normalize();
+        if (!target.startsWith(base) || target.equals(base)) {
+            throw new IOException("Illegal layer entry: " + name);
+        }
+        return target;
+    }
+
+    private static void writeZipEntry(ZipFile zip, ZipEntry entry, Path layerDir) throws IOException {
+        Path target = safeTarget(layerDir.normalize(), entry.getName());
         if (entry.isDirectory()) {
             Files.createDirectories(target);
         } else {

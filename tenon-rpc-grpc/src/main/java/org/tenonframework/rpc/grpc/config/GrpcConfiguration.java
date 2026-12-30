@@ -9,7 +9,7 @@ public final class GrpcConfiguration {
 
     private boolean enabled = true;
     private boolean serverEnabled = true;
-    private String serverHost = "0.0.0.0";
+    private String serverHost = "127.0.0.1";
     private int serverPort = 50051;
     private String clientTarget = "localhost:50051";
     private String advertiseHost = "";
@@ -17,6 +17,13 @@ public final class GrpcConfiguration {
     private boolean discoveryEnabled = true;
     private int maxInboundMessageSize = 4 * 1024 * 1024;
     private boolean useTls = false;
+    private String serverCertChainFile = "";
+    private String serverPrivateKeyFile = "";
+    private String serverTrustCertCollectionFile = "";
+    private String serverAuthToken = "";
+    private String clientCertChainFile = "";
+    private String clientPrivateKeyFile = "";
+    private String clientTrustCertCollectionFile = "";
     private int shutdownTimeoutSeconds = 5;
     private String serverExecutor = "virtual";
     private int serverExecutorThreads = 0;
@@ -180,7 +187,7 @@ public final class GrpcConfiguration {
      * @return {@code true} when TLS is enabled
      */
     public boolean isUseTls() {
-        return useTls;
+        return useTls || hasClientTls();
     }
 
     /**
@@ -189,6 +196,150 @@ public final class GrpcConfiguration {
      */
     public void setUseTls(boolean useTls) {
         this.useTls = useTls;
+    }
+
+    /**
+     * Returns the PEM certificate chain file for the embedded gRPC server.
+     * @return the path, or empty when server TLS is not configured
+     */
+    public String getServerCertChainFile() {
+        return serverCertChainFile;
+    }
+
+    /**
+     * Sets the PEM certificate chain file for the embedded gRPC server.
+     * @param serverCertChainFile the path
+     */
+    public void setServerCertChainFile(String serverCertChainFile) {
+        this.serverCertChainFile = blankToEmpty(serverCertChainFile);
+    }
+
+    /**
+     * Returns the PEM private key file for the embedded gRPC server.
+     * @return the path, or empty when server TLS is not configured
+     */
+    public String getServerPrivateKeyFile() {
+        return serverPrivateKeyFile;
+    }
+
+    /**
+     * Sets the PEM private key file for the embedded gRPC server.
+     * @param serverPrivateKeyFile the path
+     */
+    public void setServerPrivateKeyFile(String serverPrivateKeyFile) {
+        this.serverPrivateKeyFile = blankToEmpty(serverPrivateKeyFile);
+    }
+
+    /**
+     * Returns the PEM trusted client certificate file used to require mutual TLS.
+     * @return the path, or empty when client certificates are not required
+     */
+    public String getServerTrustCertCollectionFile() {
+        return serverTrustCertCollectionFile;
+    }
+
+    /**
+     * Sets the PEM trusted client certificate file used to require mutual TLS.
+     * @param serverTrustCertCollectionFile the path
+     */
+    public void setServerTrustCertCollectionFile(String serverTrustCertCollectionFile) {
+        this.serverTrustCertCollectionFile = blankToEmpty(serverTrustCertCollectionFile);
+    }
+
+    /**
+     * Returns the shared bearer token required by the embedded gRPC server.
+     * @return the token, or empty when token authentication is not configured
+     */
+    public String getServerAuthToken() {
+        return serverAuthToken;
+    }
+
+    /**
+     * Sets the shared bearer token required by the embedded gRPC server.
+     * @param serverAuthToken the token, or empty to disable token authentication
+     */
+    public void setServerAuthToken(String serverAuthToken) {
+        this.serverAuthToken = serverAuthToken == null ? "" : serverAuthToken.trim();
+    }
+
+    /**
+     * Returns the PEM client certificate chain file for mutual TLS.
+     * @return the path, or empty when not configured
+     */
+    public String getClientCertChainFile() {
+        return clientCertChainFile;
+    }
+
+    /**
+     * Sets the PEM client certificate chain file for mutual TLS.
+     * @param clientCertChainFile the path
+     */
+    public void setClientCertChainFile(String clientCertChainFile) {
+        this.clientCertChainFile = blankToEmpty(clientCertChainFile);
+    }
+
+    /**
+     * Returns the PEM client private key file for mutual TLS.
+     * @return the path, or empty when not configured
+     */
+    public String getClientPrivateKeyFile() {
+        return clientPrivateKeyFile;
+    }
+
+    /**
+     * Sets the PEM client private key file for mutual TLS.
+     * @param clientPrivateKeyFile the path
+     */
+    public void setClientPrivateKeyFile(String clientPrivateKeyFile) {
+        this.clientPrivateKeyFile = blankToEmpty(clientPrivateKeyFile);
+    }
+
+    /**
+     * Returns the PEM trusted server certificate file for client TLS verification.
+     * @return the path, or empty to use the JDK trust store
+     */
+    public String getClientTrustCertCollectionFile() {
+        return clientTrustCertCollectionFile;
+    }
+
+    /**
+     * Sets the PEM trusted server certificate file for client TLS verification.
+     * @param clientTrustCertCollectionFile the path
+     */
+    public void setClientTrustCertCollectionFile(String clientTrustCertCollectionFile) {
+        this.clientTrustCertCollectionFile = blankToEmpty(clientTrustCertCollectionFile);
+    }
+
+    /**
+     * Returns whether server TLS certificates are configured.
+     * @return {@code true} when both certificate chain and private key are set
+     */
+    public boolean hasServerTls() {
+        return !serverCertChainFile.isEmpty() && !serverPrivateKeyFile.isEmpty();
+    }
+
+    /**
+     * Returns whether mutual TLS client certificate verification is configured.
+     * @return {@code true} when a trusted client certificate collection is set
+     */
+    public boolean hasServerClientCertVerification() {
+        return !serverTrustCertCollectionFile.isEmpty();
+    }
+
+    /**
+     * Returns whether token authentication is configured for the server.
+     * @return {@code true} when a non-empty auth token is set
+     */
+    public boolean hasServerAuthToken() {
+        return !serverAuthToken.isEmpty();
+    }
+
+    /**
+     * Returns whether client TLS certificates are configured.
+     * @return {@code true} when both client certificate chain and private key are set
+     */
+    public boolean hasClientTls() {
+        return !clientCertChainFile.isEmpty() && !clientPrivateKeyFile.isEmpty();
     }
 
     /**
@@ -292,10 +443,17 @@ public final class GrpcConfiguration {
                 + ", registryEnabled=" + registryEnabled
                 + ", discoveryEnabled=" + discoveryEnabled
                 + ", maxInboundMessageSize=" + maxInboundMessageSize
-                + ", useTls=" + useTls
+                + ", useTls=" + isUseTls()
+                + ", serverTls=" + hasServerTls()
+                + ", serverClientCertRequired=" + hasServerClientCertVerification()
+                + ", serverAuthTokenConfigured=" + hasServerAuthToken()
                 + ", shutdownTimeoutSeconds=" + shutdownTimeoutSeconds
                 + ", serverExecutor='" + serverExecutor + "'"
                 + ", serverExecutorThreads=" + serverExecutorThreads
                 + ", compression='" + compression + "'" + '}';
+    }
+
+    private static String blankToEmpty(String value) {
+        return value == null ? "" : value.trim();
     }
 }

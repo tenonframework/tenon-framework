@@ -2,6 +2,7 @@ package org.tenonframework.web.adapt;
 
 import org.tenonframework.web.UploadedFile;
 import org.tenonframework.web.config.MultipartConfig;
+import org.tenonframework.web.config.ProxyTrustConfig;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -25,12 +26,6 @@ public final class RequestContext {
 
     private static final byte[] EMPTY_BYTES = new byte[0];
 
-    /** Headers inspected, in order, to resolve the client's real IP address. */
-    private static final String[] IP_HEADERS = {
-            "X-Forwarded-For", "X-Real-IP", "X-Client-IP", "Proxy-Client-IP",
-            "WL-Proxy-Client-IP", "HTTP_CLIENT_IP", "HTTP_X_FORWARDED_FOR"
-    };
-
     private final HttpRequestSnapshot snapshot;
     private final String method;
     private final String path;
@@ -42,6 +37,7 @@ public final class RequestContext {
     private final byte[] bodyBytes;
     private final boolean multipart;
     private final MultipartConfig multipartConfig;
+    private final ProxyTrustConfig proxyTrust;
     private String realIp;
     private boolean realIpResolved;
     private Map<String, String> headers;
@@ -75,6 +71,18 @@ public final class RequestContext {
      */
     public RequestContext(HttpRequestSnapshot snapshot, String remoteAddress,
                           MultipartConfig multipartConfig) {
+        this(snapshot, remoteAddress, multipartConfig, ProxyTrustConfig.disabled());
+    }
+
+    /**
+     * Creates a new RequestContext with explicit proxy trust settings.
+     * @param snapshot the raw request snapshot
+     * @param remoteAddress the client remote address, or {@code null} when unavailable
+     * @param multipartConfig the multipart upload configuration
+     * @param proxyTrust the trusted proxy configuration
+     */
+    public RequestContext(HttpRequestSnapshot snapshot, String remoteAddress,
+                          MultipartConfig multipartConfig, ProxyTrustConfig proxyTrust) {
         this.snapshot = snapshot;
         this.method = snapshot.method();
         this.uri = snapshot.uri();
@@ -106,6 +114,7 @@ public final class RequestContext {
             }
         }
         this.multipartConfig = multipartConfig == null ? new MultipartConfig() : multipartConfig;
+        this.proxyTrust = proxyTrust == null ? ProxyTrustConfig.disabled() : proxyTrust;
     }
 
     /**
@@ -181,36 +190,12 @@ public final class RequestContext {
     }
 
     /**
-     * Resolves the client's real IP from proxy headers, falling back to the socket address.
-     * @return the real IP, or {@code null} when it cannot be determined
+     * Resolves the client IP, consulting forwarded headers only when the socket peer is a
+     * configured trusted proxy.
+     * @return the client IP, or {@code null} when it cannot be determined
      */
     private String resolveRealIp() {
-        for (String name : IP_HEADERS) {
-            String value = snapshot.header(name);
-            if (value == null || value.isEmpty()) {
-                continue;
-            }
-            int comma = value.indexOf(',');
-            String candidate = (comma >= 0 ? value.substring(0, comma) : value).trim();
-            if (!candidate.isEmpty() && !"unknown".equalsIgnoreCase(candidate)) {
-                return candidate;
-            }
-        }
-        return stripPort(remoteAddress);
-    }
-
-    /**
-     * Removes the port and any leading slash from a socket address string.
-     * @param address the address, for example {@code /127.0.0.1:8080}
-     * @return the host part, or {@code null} when the input is absent
-     */
-    private static String stripPort(String address) {
-        if (address == null || address.isEmpty()) {
-            return null;
-        }
-        String value = address.startsWith("/") ? address.substring(1) : address;
-        int port = value.lastIndexOf(':');
-        return port > 0 ? value.substring(0, port) : value;
+        return proxyTrust.resolveClientIp(remoteAddress, snapshot::header);
     }
 
     /** @return the HTTP method of the request */
@@ -244,7 +229,8 @@ public final class RequestContext {
     }
 
     /**
-     * Returns the client's real IP address, resolved from proxy headers or the socket address.
+     * Returns the client's real IP address, resolved from forwarded headers only for trusted
+     * proxies and otherwise from the socket address.
      * @return the real IP, or {@code null} when it cannot be determined
      */
     public String getRealIp() {

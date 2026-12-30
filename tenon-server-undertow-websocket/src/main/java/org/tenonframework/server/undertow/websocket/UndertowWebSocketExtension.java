@@ -14,6 +14,7 @@ import org.tenonframework.server.ServerOptions;
 import org.tenonframework.server.undertow.UndertowExtensionHandle;
 import org.tenonframework.server.websocket.WebSocketConfig;
 import org.tenonframework.server.websocket.WebSocketEndpointRegistry;
+import org.tenonframework.server.websocket.WebSocketOriginChecker;
 import org.tenonframework.server.websocket.WebSocketSessionRegistry;
 import org.xnio.OptionMap;
 import org.xnio.Options;
@@ -81,6 +82,15 @@ public final class UndertowWebSocketExtension implements ServerExtension<Underto
                 if (WebSocketEndpointRegistry.isUpgrade(exchange.getRequestPath(),
                         exchange.getRequestHeaders().getFirst(Headers.UPGRADE),
                         exchange.getRequestHeaders().getFirst(Headers.CONNECTION), endpoints)) {
+                    if (!WebSocketOriginChecker.isAllowed(
+                            exchange.getRequestHeaders().getFirst(Headers.ORIGIN),
+                            exchange.getRequestHeaders().getFirst(Headers.HOST),
+                            exchange.getRequestScheme(), config.getAllowedOrigins())) {
+                        LOG.warn("Rejected WebSocket upgrade from disallowed origin");
+                        exchange.setStatusCode(403);
+                        exchange.endExchange();
+                        return;
+                    }
                     wsHandler.handleRequest(exchange);
                 } else {
                     httpHandler.handleRequest(exchange);

@@ -1,6 +1,9 @@
 package org.tenonframework.ioc.condition;
 
 import com.googlecode.aviator.AviatorEvaluator;
+import com.googlecode.aviator.AviatorEvaluatorInstance;
+import com.googlecode.aviator.Feature;
+import com.googlecode.aviator.Options;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.core.tool.AnnotationUtils;
@@ -19,6 +22,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Evaluates the conditional annotations that guard component and {@code @Bean} registration.
@@ -29,7 +34,26 @@ public final class ConditionEvaluator {
 
     private static final Log LOG = LogFactory.getLog(ConditionEvaluator.class);
 
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^{}]+)\\}");
+    private static final Pattern INTEGER = Pattern.compile("[+-]?\\d+");
+    private static final Pattern DECIMAL = Pattern.compile("[+-]?\\d+\\.\\d+");
+    private static final int MAX_EXPRESSION_LENGTH = 1024;
+    private static final int MAX_PLACEHOLDERS = 32;
+
+    private static final AviatorEvaluatorInstance EVALUATOR = createEvaluator();
+
     private ConditionEvaluator() {
+    }
+
+    private static AviatorEvaluatorInstance createEvaluator() {
+        AviatorEvaluatorInstance instance = AviatorEvaluator.newInstance();
+        instance.setOption(Options.FEATURE_SET,
+                Feature.asSet(Feature.If, Feature.Fn, Feature.LexicalScope));
+        instance.setOption(Options.ALLOWED_CLASS_SET, Collections.emptySet());
+        instance.setOption(Options.ASSIGNABLE_ALLOWED_CLASS_SET, Collections.emptySet());
+        instance.setOption(Options.EVAL_TIMEOUT_MS, 1000L);
+        instance.setOption(Options.MAX_LOOP_COUNT, 1000);
+        return instance;
     }
 
     /**
@@ -206,24 +230,82 @@ public final class ConditionEvaluator {
         if (expressions == null || expressions.length == 0) {
             return true;
         }
-        Map<String, Object> environment = buildEnvironment(properties);
         for (String expression : expressions) {
-            String resolved = PlaceholderResolver.resolve(expression,
-                    PlaceholderResolver.defaultLookup(flat));
-            if (resolved == null || resolved.trim().isEmpty()) {
+            if (expression == null || expression.length() > MAX_EXPRESSION_LENGTH) {
+                throw new IllegalStateException("Invalid @ConditionalOnExpression");
+            }
+            Map<String, Object> environment = buildEnvironment(properties);
+            String safeExpression = bindPlaceholders(expression, flat, environment);
+            if (safeExpression.trim().isEmpty()) {
                 throw new IllegalStateException("@ConditionalOnExpression must not be empty");
             }
             try {
-                Object value = AviatorEvaluator.execute(resolved, environment);
+                Object value = EVALUATOR.execute(safeExpression, environment);
                 if (!truthy(value)) {
                     return false;
                 }
             } catch (RuntimeException e) {
-                throw new IllegalStateException(
-                        "Failed to evaluate @ConditionalOnExpression: " + resolved, e);
+                throw new IllegalStateException("Failed to evaluate @ConditionalOnExpression", e);
             }
         }
         return true;
+    }
+
+    /**
+     * Replaces configuration placeholders with bound variable names so that configuration values
+     * never become part of the expression source code.
+     * @param expression the declared expression
+     * @param flat the flattened configuration values
+     * @param environment the Aviator environment to populate
+     * @return the expression with placeholders replaced by bound variables
+     */
+    private static String bindPlaceholders(String expression, Map<String, String> flat,
+                                           Map<String, Object> environment) {
+        Matcher matcher = PLACEHOLDER.matcher(expression);
+        StringBuilder result = new StringBuilder(expression.length());
+        int last = 0;
+        int index = 0;
+        while (matcher.find()) {
+            String resolved = PlaceholderResolver.resolve(matcher.group(),
+                    PlaceholderResolver.defaultLookup(flat));
+            if (++index > MAX_PLACEHOLDERS) {
+                throw new IllegalStateException("Too many placeholders in @ConditionalOnExpression");
+            }
+            String variable = "__tenon_prop_" + index + "__";
+            environment.put(variable, coerceScalar(resolved));
+            result.append(expression, last, matcher.start()).append(variable);
+            last = matcher.end();
+        }
+        result.append(expression, last, expression.length());
+        return result.toString();
+    }
+
+    private static Object coerceScalar(String value) {
+        if (value == null) {
+            return "";
+        }
+        String text = value.trim();
+        if ("true".equalsIgnoreCase(text)) {
+            return Boolean.TRUE;
+        }
+        if ("false".equalsIgnoreCase(text)) {
+            return Boolean.FALSE;
+        }
+        if (INTEGER.matcher(text).matches()) {
+            try {
+                return Long.valueOf(text);
+            } catch (NumberFormatException ignored) {
+                return text;
+            }
+        }
+        if (DECIMAL.matcher(text).matches()) {
+            try {
+                return Double.valueOf(text);
+            } catch (NumberFormatException ignored) {
+                return text;
+            }
+        }
+        return text;
     }
 
     /**

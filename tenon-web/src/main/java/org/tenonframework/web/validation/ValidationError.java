@@ -66,15 +66,15 @@ public final class ValidationError {
     }
 
     /**
-     * Converts this error into a JSON-friendly map.
-     * @return a map containing field, message, code and rejectedValue
+     * Converts this error into a JSON-friendly map for external responses. The rejected value is
+     * deliberately excluded so that invalid input containing sensitive data is never echoed.
+     * @return a map containing field, message and code
      */
     public Map<String, Object> toMap() {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("field", field);
         map.put("message", message);
         map.put("code", code);
-        map.put("rejectedValue", rejectedValue);
         return Collections.unmodifiableMap(map);
     }
 }

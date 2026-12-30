@@ -16,7 +16,7 @@ import java.util.Map;
  *   grpc:
  *     enabled: true
  *     server-enabled: true
- *     server-host: 0.0.0.0
+ *     server-host: 127.0.0.1
  *     server-port: 50051
  *     client-target: localhost:50051
  *     advertise-host: ""
@@ -24,6 +24,13 @@ import java.util.Map;
  *     discovery-enabled: true
  *     max-inbound-message-size: 4194304
  *     use-tls: false
+ *     server-cert-chain-file: ""
+ *     server-private-key-file: ""
+ *     server-trust-cert-collection-file: ""
+ *     server-auth-token: ""
+ *     client-cert-chain-file: ""
+ *     client-private-key-file: ""
+ *     client-trust-cert-collection-file: ""
  *     shutdown-timeout-seconds: 5
  *     server-executor: virtual
  *     server-executor-threads: 0
@@ -119,6 +126,36 @@ public final class GrpcConfigLoader {
         Boolean tls = readBoolean(section, "use-tls", "useTls");
         if (tls != null) {
             config.setUseTls(tls);
+        }
+        String serverCert = readString(section, "server-cert-chain-file", "serverCertChainFile");
+        if (serverCert != null) {
+            config.setServerCertChainFile(serverCert);
+        }
+        String serverKey = readString(section, "server-private-key-file", "serverPrivateKeyFile");
+        if (serverKey != null) {
+            config.setServerPrivateKeyFile(serverKey);
+        }
+        String serverTrust = readString(section, "server-trust-cert-collection-file",
+                "serverTrustCertCollectionFile");
+        if (serverTrust != null) {
+            config.setServerTrustCertCollectionFile(serverTrust);
+        }
+        String serverToken = readString(section, "server-auth-token", "serverAuthToken");
+        if (serverToken != null) {
+            config.setServerAuthToken(serverToken);
+        }
+        String clientCert = readString(section, "client-cert-chain-file", "clientCertChainFile");
+        if (clientCert != null) {
+            config.setClientCertChainFile(clientCert);
+        }
+        String clientKey = readString(section, "client-private-key-file", "clientPrivateKeyFile");
+        if (clientKey != null) {
+            config.setClientPrivateKeyFile(clientKey);
+        }
+        String clientTrust = readString(section, "client-trust-cert-collection-file",
+                "clientTrustCertCollectionFile");
+        if (clientTrust != null) {
+            config.setClientTrustCertCollectionFile(clientTrust);
         }
         Integer shutdown = readInt(section, "shutdown-timeout-seconds", "shutdownTimeoutSeconds");
         if (shutdown != null) {

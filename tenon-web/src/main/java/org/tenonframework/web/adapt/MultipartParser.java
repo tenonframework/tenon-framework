@@ -27,6 +27,7 @@ public final class MultipartParser {
 
     private static final byte[] CRLF = {'\r', '\n'};
     private static final byte[] HEADER_END = {'\r', '\n', '\r', '\n'};
+    private static final int MAX_FILE_NAME_LENGTH = 128;
 
     private MultipartParser() {
     }
@@ -135,7 +136,7 @@ public final class MultipartParser {
                 pos = partEnd + delimiter.length;
             }
             return data;
-        } catch (MultipartException e) {
+        } catch (RuntimeException | Error e) {
             data.cleanup();
             throw e;
         }
@@ -217,7 +218,21 @@ public final class MultipartParser {
         String normalized = name.replace('\\', '/');
         int slash = normalized.lastIndexOf('/');
         String base = slash >= 0 ? normalized.substring(slash + 1) : normalized;
-        return base.isEmpty() ? "upload.bin" : base;
+        StringBuilder clean = new StringBuilder(base.length());
+        for (int i = 0; i < base.length() && clean.length() < MAX_FILE_NAME_LENGTH; i++) {
+            char c = base.charAt(i);
+            if (c < 0x20 || c == 0x7F || c == '/' || c == '\\' || c == ':' || c == '"'
+                    || c == '<' || c == '>' || c == '|' || c == '?' || c == '*') {
+                clean.append('_');
+            } else {
+                clean.append(c);
+            }
+        }
+        String result = clean.toString().trim();
+        if (result.isEmpty() || ".".equals(result) || "..".equals(result)) {
+            return "upload.bin";
+        }
+        return result;
     }
 
     /**

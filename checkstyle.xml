@@ -163,7 +163,7 @@
             <property name="illegalPattern" value="true"/>
         </module>
         <!-- Limits nested try blocks to a depth of 3 -->
-        <module name="NestedTryDepth ">
+        <module name="NestedTryDepth">
             <property name="max" value="3"/>
         </module>
         <!-- Checks that clone() calls super.clone() -->

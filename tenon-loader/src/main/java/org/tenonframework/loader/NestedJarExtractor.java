@@ -83,27 +83,35 @@ public final class NestedJarExtractor {
             Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
-                String name = entry.getName();
                 if (entry.isDirectory()) {
                     continue;
                 }
+                String name = entry.getName();
+                if (name.startsWith("/") || name.contains("\\") || name.indexOf('\0') >= 0) {
+                    throw new IOException("Illegal archive entry: " + name);
+                }
                 if (name.startsWith(CLASSES_PREFIX)) {
-                    copyEntry(zip, entry, classesDir.resolve(name.substring(CLASSES_PREFIX.length())));
+                    copyEntry(zip, entry, name.substring(CLASSES_PREFIX.length()), classesDir);
                 } else if (name.startsWith(LIB_PREFIX) && name.endsWith(".jar")) {
-                    copyEntry(zip, entry, libDir.resolve(name.substring(LIB_PREFIX.length())));
+                    copyEntry(zip, entry, name.substring(LIB_PREFIX.length()), libDir);
                 }
             }
         }
     }
 
-    private static void copyEntry(ZipFile zip, ZipEntry entry, Path destination) throws IOException {
-        Path normalized = destination.normalize();
-        if (!normalized.startsWith(destination.getParent().normalize())) {
+    private static void copyEntry(ZipFile zip, ZipEntry entry, String relative, Path baseDir)
+            throws IOException {
+        if (relative.startsWith("/") || relative.contains("\\")) {
             throw new IOException("Illegal archive entry: " + entry.getName());
         }
-        Files.createDirectories(normalized.getParent());
+        Path base = baseDir.normalize();
+        Path target = base.resolve(relative).normalize();
+        if (!target.startsWith(base) || target.equals(base)) {
+            throw new IOException("Illegal archive entry: " + entry.getName());
+        }
+        Files.createDirectories(target.getParent());
         try (InputStream in = zip.getInputStream(entry)) {
-            Files.copy(in, normalized, StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

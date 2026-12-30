@@ -6,7 +6,7 @@ import com.google.inject.Scopes;
 /**
  * Guice module that registers the Shiro interceptor.
  *
- * <p>Only the concrete interceptor is bound, as a singleton.
+ * <p>Only the concrete access filter and interceptor are bound, as singletons.
  * {@link ShiroConfiguration}, {@link org.apache.shiro.realm.Realm},
  * {@link org.apache.shiro.authc.credential.CredentialsMatcher} and
  * {@link org.apache.shiro.mgt.SecurityManager} are deliberately left unbound so that
@@ -29,5 +29,6 @@ public final class ShiroModule extends AbstractModule {
     @Override
     protected void configure() {
         bind(ShiroInterceptor.class).in(Scopes.SINGLETON);
+        bind(ShiroAccessFilter.class).in(Scopes.SINGLETON);
     }
 }

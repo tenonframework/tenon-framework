@@ -5,7 +5,6 @@ import org.aopalliance.intercept.MethodInvocation;
 
 import java.lang.reflect.Method;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -20,7 +19,15 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class AnnotationAdviceInterceptor implements MethodInterceptor {
 
-    private static final Map<CacheKey, CacheEntry> CACHE = new ConcurrentHashMap<>();
+    // Keyed by the target class through ClassValue so unloaded plugin classes and their
+    // methods can be collected instead of being pinned by a static global cache.
+    private static final ClassValue<ConcurrentHashMap<Method, CacheEntry>> CACHE =
+            new ClassValue<>() {
+                @Override
+                protected ConcurrentHashMap<Method, CacheEntry> computeValue(Class<?> type) {
+                    return new ConcurrentHashMap<>();
+                }
+            };
 
     @Override
     public Object invoke(MethodInvocation invocation) throws Throwable {
@@ -45,12 +52,12 @@ public final class AnnotationAdviceInterceptor implements MethodInterceptor {
      */
     private static List<AnnotationAdviceRegistry.AdviceInvocation> resolve(
             Method method, Class<?> targetClass) {
-        CacheKey key = new CacheKey(method, targetClass);
         long version = AnnotationAdviceRegistry.version();
-        CacheEntry entry = CACHE.get(key);
+        ConcurrentHashMap<Method, CacheEntry> entries = CACHE.get(targetClass);
+        CacheEntry entry = entries.get(method);
         if (entry == null || entry.version != version) {
             entry = new CacheEntry(version, AnnotationAdviceRegistry.resolve(method, targetClass));
-            CACHE.put(key, entry);
+            entries.put(method, entry);
         }
         return entry.invocations;
     }
@@ -108,15 +115,6 @@ public final class AnnotationAdviceInterceptor implements MethodInterceptor {
             }
             return chain.get(index).invoke(this);
         }
-    }
-
-    /**
-     * Cache key made of the method and its target class.
-     *
-     * @param method the method
-     * @param targetClass the target class
-     */
-    private record CacheKey(Method method, Class<?> targetClass) {
     }
 
     /**

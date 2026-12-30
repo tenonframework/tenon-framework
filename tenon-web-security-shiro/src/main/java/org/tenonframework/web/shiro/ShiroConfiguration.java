@@ -25,11 +25,20 @@ public final class ShiroConfiguration {
     /** Default native session timeout in milliseconds (30 minutes). */
     public static final long DEFAULT_SESSION_TIMEOUT = 1_800_000L;
 
+    /** Default hash algorithm for YAML-declared credentials. */
+    public static final String DEFAULT_CREDENTIAL_HASH_ALGORITHM = "SHA-256";
+
+    /** Default hash iterations for YAML-declared credentials. */
+    public static final int DEFAULT_CREDENTIAL_HASH_ITERATIONS = 10_000;
+
     private boolean enabled = true;
     private String loginUrl;
     private String unauthorizedUrl;
     private String sessionCookieName = DEFAULT_SESSION_COOKIE;
+    private boolean sessionCookieSecure = true;
     private long sessionTimeout = DEFAULT_SESSION_TIMEOUT;
+    private String credentialHashAlgorithm = DEFAULT_CREDENTIAL_HASH_ALGORITHM;
+    private int credentialHashIterations = DEFAULT_CREDENTIAL_HASH_ITERATIONS;
     private final List<UserDefinition> users = new ArrayList<>();
     private final Map<String, List<String>> roles = new LinkedHashMap<>();
     private final Map<String, List<ShiroChainRule>> filterChains = new LinkedHashMap<>();
@@ -105,6 +114,24 @@ public final class ShiroConfiguration {
         if (sessionCookieName != null && !sessionCookieName.trim().isEmpty()) {
             this.sessionCookieName = sessionCookieName.trim();
         }
+        return this;
+    }
+
+    /**
+     * Returns whether the session cookie carries the {@code Secure} attribute.
+     * @return {@code true} by default; set to {@code false} only for plain HTTP deployments
+     */
+    public boolean isSessionCookieSecure() {
+        return sessionCookieSecure;
+    }
+
+    /**
+     * Sets whether the session cookie carries the {@code Secure} attribute.
+     * @param sessionCookieSecure the secure flag
+     * @return this configuration
+     */
+    public ShiroConfiguration setSessionCookieSecure(boolean sessionCookieSecure) {
+        this.sessionCookieSecure = sessionCookieSecure;
         return this;
     }
 
@@ -304,6 +331,51 @@ public final class ShiroConfiguration {
     }
 
     /**
+     * Returns the hash algorithm used for YAML-declared credentials.
+     * @return the algorithm name
+     */
+    public String getCredentialHashAlgorithm() {
+        return credentialHashAlgorithm;
+    }
+
+    /**
+     * Sets the hash algorithm used for YAML-declared credentials.
+     * @param algorithm one of {@code SHA-256}, {@code SHA-384} or {@code SHA-512}
+     * @return this configuration
+     */
+    public ShiroConfiguration setCredentialHashAlgorithm(String algorithm) {
+        if (algorithm == null || !("SHA-256".equalsIgnoreCase(algorithm.trim())
+                || "SHA-384".equalsIgnoreCase(algorithm.trim())
+                || "SHA-512".equalsIgnoreCase(algorithm.trim()))) {
+            throw new IllegalArgumentException(
+                    "Unsupported credential hash algorithm: " + algorithm);
+        }
+        this.credentialHashAlgorithm = algorithm.trim().toUpperCase(java.util.Locale.ROOT);
+        return this;
+    }
+
+    /**
+     * Returns the hash iteration count used for YAML-declared credentials.
+     * @return the iteration count
+     */
+    public int getCredentialHashIterations() {
+        return credentialHashIterations;
+    }
+
+    /**
+     * Sets the hash iteration count used for YAML-declared credentials.
+     * @param iterations the iteration count, between 1 and 1,000,000
+     * @return this configuration
+     */
+    public ShiroConfiguration setCredentialHashIterations(int iterations) {
+        if (iterations < 1 || iterations > 1_000_000) {
+            throw new IllegalArgumentException("Invalid credential hash iterations: " + iterations);
+        }
+        this.credentialHashIterations = iterations;
+        return this;
+    }
+
+    /**
      * Returns a readable representation of this configuration.
      * @return the result
      */
@@ -311,7 +383,11 @@ public final class ShiroConfiguration {
     public String toString() {
         return "ShiroConfiguration{enabled=" + enabled + ", loginUrl=" + loginUrl
                 + ", unauthorizedUrl=" + unauthorizedUrl + ", sessionCookieName=" + sessionCookieName
-                + ", sessionTimeout=" + sessionTimeout + ", users=" + users.size()
+                + ", sessionCookieSecure=" + sessionCookieSecure
+                + ", sessionTimeout=" + sessionTimeout
+                + ", credentialHashAlgorithm=" + credentialHashAlgorithm
+                + ", credentialHashIterations=" + credentialHashIterations
+                + ", users=" + users.size()
                 + ", roles=" + roles.keySet() + ", filterChains=" + filterChains.keySet() + "}";
     }
 

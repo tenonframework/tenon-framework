@@ -26,36 +26,41 @@ public class DefaultConversionService implements ConversionService {
         if (targetType.isInstance(text)) {
             return targetType.cast(text);
         }
+        if (!canConvert(targetType)) {
+            throw new IllegalArgumentException("No converter for " + targetType.getName());
+        }
         String value = text.trim();
-        if (targetType == String.class) {
-            return targetType.cast(value);
-        }
-        if (targetType == int.class || targetType == Integer.class) {
-            return (T) Integer.valueOf(value);
-        }
-        if (targetType == long.class || targetType == Long.class) {
-            return (T) Long.valueOf(value);
-        }
-        if (targetType == double.class || targetType == Double.class) {
-            return (T) Double.valueOf(value);
-        }
-        if (targetType == boolean.class || targetType == Boolean.class) {
-            return (T) Boolean.valueOf(value);
-        }
-        if (targetType == short.class || targetType == Short.class) {
-            return (T) Short.valueOf(value);
-        }
-        if (targetType == byte.class || targetType == Byte.class) {
-            return (T) Byte.valueOf(value);
-        }
-        if (targetType == float.class || targetType == Float.class) {
-            return (T) Float.valueOf(value);
-        }
-        if (targetType.isEnum()) {
+        try {
+            if (targetType == String.class) {
+                return targetType.cast(value);
+            }
+            if (targetType == int.class || targetType == Integer.class) {
+                return (T) Integer.valueOf(value);
+            }
+            if (targetType == long.class || targetType == Long.class) {
+                return (T) Long.valueOf(value);
+            }
+            if (targetType == double.class || targetType == Double.class) {
+                return (T) Double.valueOf(value);
+            }
+            if (targetType == boolean.class || targetType == Boolean.class) {
+                return (T) Boolean.valueOf(value);
+            }
+            if (targetType == short.class || targetType == Short.class) {
+                return (T) Short.valueOf(value);
+            }
+            if (targetType == byte.class || targetType == Byte.class) {
+                return (T) Byte.valueOf(value);
+            }
+            if (targetType == float.class || targetType == Float.class) {
+                return (T) Float.valueOf(value);
+            }
             return (T) Enum.valueOf((Class<? extends Enum>) targetType, value);
+        } catch (IllegalArgumentException e) {
+            // Preserve the original cause for server-side diagnostics, but keep the raw input
+            // out of the exception message so it cannot be echoed to external callers.
+            throw new IllegalArgumentException("Cannot convert value to " + targetType.getName(), e);
         }
-        throw new IllegalArgumentException(
-                "No converter for " + targetType.getName() + " from String '" + value + "'");
     }
 
     /**

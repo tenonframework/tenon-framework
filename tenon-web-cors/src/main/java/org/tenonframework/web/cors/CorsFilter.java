@@ -52,6 +52,7 @@ public final class CorsFilter implements RequestFilter {
         this.configuration = binding != null
                 ? binding.getProvider().get()
                 : CorsConfigLoader.load();
+        this.configuration.validate();
         LOG.info("CORS filter enabled=" + configuration.isEnabled() + " with " + configuration);
     }
 
@@ -61,6 +62,7 @@ public final class CorsFilter implements RequestFilter {
      */
     public CorsFilter(CorsConfiguration configuration) {
         this.configuration = configuration == null ? new CorsConfiguration() : configuration;
+        this.configuration.validate();
     }
 
     /**
@@ -128,9 +130,17 @@ public final class CorsFilter implements RequestFilter {
      */
     private String resolveAllowOrigin(String origin) {
         Set<String> allowed = configuration.getAllowedOrigins();
+        if (configuration.isAllowCredentials()) {
+            // Credentialed responses must never echo a wildcard-resolved origin.
+            for (String candidate : allowed) {
+                if (candidate.equalsIgnoreCase(origin)) {
+                    return origin;
+                }
+            }
+            return null;
+        }
         if (allowed.contains("*")) {
-            // Browsers reject "*" together with credentials; echo the concrete origin instead.
-            return configuration.isAllowCredentials() ? origin : "*";
+            return "*";
         }
         for (String candidate : allowed) {
             if (candidate.equalsIgnoreCase(origin)) {

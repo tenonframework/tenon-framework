@@ -34,12 +34,16 @@ public final class TransactionAdvice implements AnnotationAdvice<Transactional> 
         TransactionDefinition definition = new TransactionDefinition(
                 annotation.propagation(), annotation.isolation(), annotation.readOnly());
         TransactionStatus status = manager.getTransaction(definition);
+        boolean commitAttempted = false;
         try {
             Object result = invocation.proceed();
+            commitAttempted = true;
             manager.commit(status);
             return result;
         } catch (Throwable t) {
-            manager.rollback(status);
+            if (!commitAttempted) {
+                manager.rollback(status);
+            }
             throw t;
         }
     }

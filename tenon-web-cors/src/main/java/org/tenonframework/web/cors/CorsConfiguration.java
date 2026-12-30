@@ -15,6 +15,9 @@ import java.util.Set;
  * follow the common CORS convention: all origins and headers are allowed, the standard HTTP
  * methods are permitted, credentials are disabled and the preflight cache lasts 1800 seconds.</p>
  *
+ * <p>Enabling {@code allowCredentials} requires an explicit {@code allowedOrigins} allowlist;
+ * wildcard origins are rejected by {@link #validate()} and by {@link CorsFilter} at startup.</p>
+ *
  * @author Tang
  */
 public final class CorsConfiguration {
@@ -84,6 +87,7 @@ public final class CorsConfiguration {
      */
     public CorsConfiguration setAllowedOrigins(Iterable<String> origins) {
         replace(allowedOrigins, origins);
+        validate();
         return this;
     }
 
@@ -183,6 +187,7 @@ public final class CorsConfiguration {
      */
     public CorsConfiguration setAllowCredentials(boolean allowCredentials) {
         this.allowCredentials = allowCredentials;
+        validate();
         return this;
     }
 
@@ -239,6 +244,25 @@ public final class CorsConfiguration {
             pathPatterns.add("/**");
         }
         return this;
+    }
+
+    /**
+     * Rejects configurations that combine credentials with wildcard origins. Echoing an
+     * arbitrary {@code Origin} alongside {@code Access-Control-Allow-Credentials: true} allows
+     * any site to read credentialed responses; credentials require an explicit origin allowlist.
+     * @throws IllegalArgumentException when wildcard origins are combined with credentials
+     */
+    public void validate() {
+        if (!allowCredentials) {
+            return;
+        }
+        for (String origin : allowedOrigins) {
+            if ("*".equals(origin) || origin.endsWith("/*")) {
+                throw new IllegalArgumentException("CORS allow-credentials=true requires explicit"
+                        + " allowed-origins; wildcard '" + origin + "' is not allowed. Configure"
+                        + " allowed-origins before enabling credentials.");
+            }
+        }
     }
 
     /**

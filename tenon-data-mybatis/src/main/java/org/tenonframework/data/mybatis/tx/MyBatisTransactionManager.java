@@ -75,6 +75,40 @@ public final class MyBatisTransactionManager extends AbstractTransactionManager 
     }
 
     /**
+     * Detaches active sessions for {@code NOT_SUPPORTED} so that mapper calls inside the
+     * non-transactional scope do not silently join the suspended outer transaction.
+     * @return the detached sessions keyed by datasource name
+     */
+    @Override
+    protected Object doSuspend() {
+        Map<String, SqlSession> suspended = new LinkedHashMap<>();
+        for (String name : sqlSessionFactories.keySet()) {
+            SqlSession session = SqlSessionContext.current(name);
+            if (session != null) {
+                suspended.put(name, session);
+                SqlSessionContext.clear(name);
+            }
+        }
+        return suspended;
+    }
+
+    /**
+     * Reattaches sessions detached by {@link #doSuspend()}.
+     * @param suspended the detached sessions
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    protected void doResume(Object suspended) {
+        if (!(suspended instanceof Map<?, ?>)) {
+            return;
+        }
+        for (Map.Entry<String, SqlSession> entry
+                : ((Map<String, SqlSession>) suspended).entrySet()) {
+            SqlSessionContext.bind(entry.getKey(), entry.getValue());
+        }
+    }
+
+    /**
      * Commits and closes the active session of each datasource.
      */
     @Override

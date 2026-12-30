@@ -27,7 +27,9 @@ import java.util.Set;
  * leaf in the configuration map can be replaced by an explicit override property, command line
  * argument, system property or environment variable using its dotted path, with dots and dashes
  * normalized to underscores for command line and environment variable names. Explicit override
- * properties have the highest priority, followed by command line values.</p>
+ * properties have the highest priority, followed by command line values. Explicit override
+ * properties are scoped to the current thread or structured scope, so concurrent tests cannot
+ * clear each other's overrides.</p>
  *
  * @author Tang
  */
@@ -51,7 +53,7 @@ public final class PlaceholderResolver {
 
     private static volatile Map<String, String> commandLine = Collections.emptyMap();
     private static volatile Map<String, String> commandLineNormalized = Collections.emptyMap();
-    private static volatile PropertySource overrideSource = PropertySource.EMPTY;
+    private static final ThreadValue<PropertySource> OVERRIDE_SOURCE = ThreadValue.newInstance();
     private static final ThreadValue<Deque<PropertySource>> OVERRIDE_STACK =
             ThreadValue.withInitial(ArrayDeque::new);
 
@@ -79,7 +81,7 @@ public final class PlaceholderResolver {
      * recommended for annotations. A key without a value is treated as {@code true}.
      * @param properties the properties, may be {@code null}
      */
-    public static synchronized void setOverrideProperties(String... properties) {
+    public static void setOverrideProperties(String... properties) {
         setOverrideProperties(parseArguments(properties));
     }
 
@@ -87,7 +89,7 @@ public final class PlaceholderResolver {
      * Registers explicit override properties from a map as the highest-priority property source.
      * @param properties the properties, may be {@code null}
      */
-    public static synchronized void setOverrideProperties(Map<String, String> properties) {
+    public static void setOverrideProperties(Map<String, String> properties) {
         Map<String, String> raw = new LinkedHashMap<>();
         Map<String, String> normalized = new LinkedHashMap<>();
         if (properties != null) {
@@ -109,31 +111,39 @@ public final class PlaceholderResolver {
     /**
      * Restores the override property source that was active before the last registration.
      */
-    public static synchronized void clearOverrideProperties() {
+    public static void clearOverrideProperties() {
         Deque<PropertySource> stack = OVERRIDE_STACK.get();
-        overrideSource = stack.isEmpty() ? PropertySource.EMPTY : stack.pop();
+        PropertySource previous = stack.isEmpty() ? PropertySource.EMPTY : stack.pop();
         if (stack.isEmpty()) {
             OVERRIDE_STACK.remove();
+            OVERRIDE_SOURCE.remove();
+        } else {
+            OVERRIDE_SOURCE.set(previous);
         }
     }
 
     /**
-     * Returns the currently registered explicit override properties.
+     * Returns the currently registered explicit override properties for this scope or thread.
      * @return an unmodifiable map of override values
      */
     public static Map<String, String> getOverrideProperties() {
-        return overrideSource.values;
+        return currentOverride().values;
     }
 
-    private static synchronized void setOverrideProperties(ParsedArguments parsed) {
+    private static void setOverrideProperties(ParsedArguments parsed) {
         pushOverride(new PropertySource(
                 Collections.unmodifiableMap(new LinkedHashMap<>(parsed.values)),
                 Collections.unmodifiableMap(new LinkedHashMap<>(parsed.normalized))));
     }
 
     private static void pushOverride(PropertySource source) {
-        OVERRIDE_STACK.get().push(overrideSource);
-        overrideSource = source;
+        OVERRIDE_STACK.get().push(currentOverride());
+        OVERRIDE_SOURCE.set(source);
+    }
+
+    private static PropertySource currentOverride() {
+        PropertySource source = OVERRIDE_SOURCE.get();
+        return source == null ? PropertySource.EMPTY : source;
     }
 
     /**
@@ -216,7 +226,7 @@ public final class PlaceholderResolver {
         }
         String normalizedKey = normalizeKey(key);
 
-        PropertySource override = overrideSource;
+        PropertySource override = currentOverride();
         String value = override.values.get(key);
         if (value != null) {
             return value;

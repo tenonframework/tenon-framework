@@ -1,7 +1,11 @@
 package org.tenonframework.server.tomcat.websocket;
 
+import jakarta.servlet.ServletException;
 import jakarta.websocket.DeploymentException;
 import jakarta.websocket.server.ServerContainer;
+import org.apache.catalina.connector.Request;
+import org.apache.catalina.connector.Response;
+import org.apache.catalina.valves.ValveBase;
 import org.apache.tomcat.websocket.server.WsSci;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
@@ -10,8 +14,10 @@ import org.tenonframework.server.ServerOptions;
 import org.tenonframework.server.tomcat.TomcatExtensionHandle;
 import org.tenonframework.server.websocket.WebSocketConfig;
 import org.tenonframework.server.websocket.WebSocketEndpointRegistry;
+import org.tenonframework.server.websocket.WebSocketOriginChecker;
 import org.tenonframework.server.websocket.WebSocketSessionRegistry;
 
+import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 
@@ -44,6 +50,22 @@ public final class TomcatWebSocketExtension implements ServerExtension<TomcatExt
             return;
         }
         handle.addServletContainerInitializer(new WsSci());
+        handle.context().getPipeline().addValve(new ValveBase() {
+            @Override
+            public void invoke(Request request, Response response)
+                    throws IOException, ServletException {
+                if (WebSocketOriginChecker.isWebSocketUpgrade(request.getHeader("Upgrade"),
+                        request.getHeader("Connection"))
+                        && !WebSocketOriginChecker.isAllowed(request.getHeader("Origin"),
+                                request.getHeader("Host"), request.getScheme(),
+                                resolved.getAllowedOrigins())) {
+                    LOG.warn("Rejected WebSocket upgrade from disallowed origin");
+                    response.sendError(403, "Forbidden origin");
+                    return;
+                }
+                getNext().invoke(request, response);
+            }
+        });
         config = resolved;
         endpoints = discovered;
     }

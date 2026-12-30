@@ -8,14 +8,15 @@ import io.grpc.ClientInterceptor;
 import io.grpc.ClientInterceptors;
 import io.grpc.ForwardingClientCall;
 import io.grpc.ManagedChannel;
-import io.grpc.ManagedChannelBuilder;
 import io.grpc.MethodDescriptor;
 import io.grpc.Metadata;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
+import io.grpc.netty.NettyChannelBuilder;
 import io.grpc.stub.ClientCalls;
 import io.grpc.stub.MetadataUtils;
 import jakarta.annotation.PreDestroy;
+import org.tenonframework.rpc.grpc.server.GrpcServerSecurity;
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
 import org.tenonframework.rpc.context.RpcContext;
@@ -31,6 +32,7 @@ import org.tenonframework.rpc.registry.ServiceInstance;
 import org.tenonframework.rpc.registry.ServiceRegistry;
 import org.tenonframework.rpc.transport.RpcTransport;
 
+import javax.net.ssl.SSLException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -93,6 +95,10 @@ public final class GrpcTransport implements RpcTransport {
             throw new RpcException("DISABLED", "gRPC transport is disabled", false);
         }
         Metadata metadata = toMetadata(request.headers());
+        String authorization = GrpcServerSecurity.clientAuthorization(config);
+        if (authorization != null) {
+            metadata.put(GrpcServerSecurity.authorizationKey(), authorization);
+        }
         Channel intercepted = ClientInterceptors.intercept(
                 channel(resolveTarget(request.service(), request.group(), request.version())),
                 MetadataUtils.newAttachHeadersInterceptor(metadata));
@@ -188,6 +194,10 @@ public final class GrpcTransport implements RpcTransport {
                                 LOG.warn("Skipping invalid gRPC metadata key: " + entry.getKey());
                             }
                         }
+                        String authorization = GrpcServerSecurity.clientAuthorization(config);
+                        if (authorization != null) {
+                            headers.put(GrpcServerSecurity.authorizationKey(), authorization);
+                        }
                         if (config.isGzipEnabled()) {
                             delegate().setMessageCompression(true);
                         }
@@ -203,14 +213,18 @@ public final class GrpcTransport implements RpcTransport {
     }
 
     private ManagedChannel createChannel(String target) {
-        ManagedChannelBuilder<?> builder = ManagedChannelBuilder.forTarget(target)
+        NettyChannelBuilder builder = NettyChannelBuilder.forTarget(target)
                 .maxInboundMessageSize(config.getMaxInboundMessageSize());
         if (config.isUseTls()) {
-            builder.useTransportSecurity();
+            try {
+                builder.sslContext(GrpcServerSecurity.clientSslContext(config));
+            } catch (SSLException e) {
+                throw new IllegalStateException("Failed to configure gRPC client TLS for " + target, e);
+            }
         } else {
             builder.usePlaintext();
         }
-        LOG.info("Created gRPC channel targeting " + target);
+        LOG.info("Created gRPC channel targeting " + target + " (tls=" + config.isUseTls() + ")");
         return builder.build();
     }
 
