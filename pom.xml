@@ -98,7 +98,8 @@
                 <version>${jackson.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>        </dependencies>
+            </dependency>
+        </dependencies>
     </dependencyManagement>
 
     <build>
