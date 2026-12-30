@@ -437,6 +437,9 @@
                     <tokenAuth>true</tokenAuth>
                 </configuration>
             </plugin>
+            <!-- Sign during install, before the deploy phase: the Central publishing
+                 extension injects its publish goal into deploy and stages artifacts
+                 there, so signatures created in deploy are too late to reach the bundle. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-gpg-plugin</artifactId>
@@ -444,7 +447,7 @@
                 <executions>
                     <execution>
                         <id>sign-artifacts</id>
-                        <phase>deploy</phase>
+                        <phase>install</phase>
                         <goals>
                             <goal>sign</goal>
                         </goals>

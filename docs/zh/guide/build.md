@@ -16,6 +16,8 @@ mvn clean install
 
 模块由 Maven reactor 按依赖顺序自动构建。`examples/` 下的示例会随 reactor 一起编译和测试，但 `tenon-examples` 统一跳过了 `install`、`deploy`、GPG 签名、sources/javadoc jar 与 Central 发布，因此仅框架模块会被安装或发布。
 
+GPG 签名在 `install` 阶段执行、早于 `deploy`：Central 发布插件会在 `deploy` 阶段暂存产物，如果签名也在 `deploy` 才生成，签名文件就不会进入上传的 bundle（Central 会以 "Missing signature" 拒绝部署）。因此发布到 Maven Central 需要可用的 GPG 密钥；本地未配置密钥时可加 `-Dgpg.skip=true`。
+
 ## 常用命令
 
 ```bash

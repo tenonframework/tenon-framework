@@ -15,6 +15,8 @@ Rules:
      only the three upstream BOM imports.
   4. tenon-dependencies manages the 28 Tenon modules (via ${project.version}) plus
      the third-party baseline, and keeps its publishing plugin.
+  5. GPG signing is bound to install (not deploy) in both POMs, so signatures exist
+     before the Central publishing extension stages artifacts in the deploy phase.
 
 Usage: python3 tools/check-dependencies-bom.py
 """
@@ -59,6 +61,16 @@ def is_import(dep):
 
 def signatures(deps):
     return [(text(d, "groupId"), text(d, "artifactId")) for d in deps if not is_import(d)]
+
+
+def signing_phase(root):
+    """Return the phase of the sign-artifacts execution in a POM, or '' if absent."""
+    for plugin in root.findall(".//" + NS + "plugin"):
+        if text(plugin, "artifactId") == "maven-gpg-plugin":
+            for execution in plugin.findall(NS + "executions/" + NS + "execution"):
+                if text(execution, "id") == "sign-artifacts":
+                    return text(execution, "phase")
+    return ""
 
 
 def main():
@@ -110,6 +122,10 @@ def main():
                for x in bom.findall(".//" + NS + "plugin")}
     check("central-publishing-maven-plugin" in plugins,
           "BOM keeps its publishing plugin")
+
+    check(signing_phase(parent) == "install" and signing_phase(bom) == "install",
+          "GPG signing runs in install, before deploy-phase Central staging",
+          "parent=%s bom=%s" % (signing_phase(parent) or "missing", signing_phase(bom) or "missing"))
 
     if errors:
         print("\nFAILED: %s" % ", ".join(errors))

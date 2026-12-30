@@ -16,6 +16,8 @@ mvn clean install
 
 The Maven reactor builds modules in dependency order. Modules under `examples/` are compiled and tested with the reactor, but `tenon-examples` inherits skip flags for `install`, `deploy`, GPG signing, sources/javadoc jars and Central publishing, so only framework artifacts are installed or published.
 
+GPG signing runs in the `install` phase, before `deploy`: the Central publishing extension stages artifacts during `deploy`, so signatures created in `deploy` would never reach the uploaded bundle (Central rejects the deployment with "Missing signature"). Publishing to Maven Central therefore needs a usable GPG key; for local builds without one, add `-Dgpg.skip=true`.
+
 ## Common commands
 
 ```bash
