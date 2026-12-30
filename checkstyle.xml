@@ -57,7 +57,7 @@
         <!-- Checks method names -->
         <module name="MethodName"/>
         <!-- Checks method parameter names -->
-        <module name="ParameterName "/>
+        <module name="ParameterName"/>
         <!-- Checks constant names (uppercase only); default ^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$ -->
         <module name="ConstantName"/>
 
