@@ -21,7 +21,7 @@ class SwaggerUiConfigLoaderTest {
                 "app", Map.of("name", "demo"),
                 "doc", Map.of("swagger", Map.of("path", "/docs/openapi.json"))));
 
-        assertTrue(config.isEnabled());
+        assertFalse(config.isEnabled());
         assertEquals(SwaggerUiConfiguration.DEFAULT_PATH, config.getPath());
         assertEquals("/docs/openapi.json", config.getDocPath());
         assertFalse(config.isDocPathConfigured());

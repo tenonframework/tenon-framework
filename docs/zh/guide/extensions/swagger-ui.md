@@ -4,13 +4,21 @@
 
 ## 启用
 
-只需增加一个依赖，`SwaggerUiModuleProvider` 会自动注册 `SwaggerUiFilter`，并传递引入 `tenon-doc-swagger`（提供 `GET /v3/api-docs`）：
+只需增加一个依赖，`SwaggerUiModuleProvider` 会自动注册 `SwaggerUiFilter`，并传递引入 `tenon-doc-swagger`（提供 `GET /v3/api-docs`）；两个端点均**默认关闭**，需在 `config.yml` 中显式开启：
 
 ```xml
 <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-doc-swagger-ui</artifactId>
 </dependency>
+```
+
+```yaml
+doc:
+  swagger:
+    enabled: true
+  swagger-ui:
+    enabled: true
 ```
 
 启动应用后打开 `http://localhost:8080/swagger-ui/`。UI 默认加载 `/v3/api-docs`，即应用 `doc.swagger.path` 对应的文档地址（未配置时为 `/v3/api-docs`）。无需配置 `web.static`，也无需手写 `index.html`。
@@ -39,7 +47,7 @@ doc:
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `doc.swagger-ui.enabled` | `true` | 是否启用内嵌 UI |
+| `doc.swagger-ui.enabled` | `false` | 显式开启开关：是否启用内嵌 UI |
 | `doc.swagger-ui.path` | `/swagger-ui` | UI 访问路径前缀 |
 | `doc.swagger-ui.doc-path` | `doc.swagger.path` 或 `/v3/api-docs` | UI 加载的 OpenAPI 文档地址 |
 | `doc.swagger-ui.title` | `Swagger UI` | 浏览器页面标题 |

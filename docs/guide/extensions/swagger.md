@@ -4,7 +4,7 @@
 
 ## Setup
 
-Add the module; the `SwaggerModuleProvider` SPI activates the documentation filter automatically:
+Add the module; the `SwaggerModuleProvider` SPI wires the documentation filter, but the endpoint is **disabled by default**. Opt in explicitly in `config.yml`:
 
 ```xml
 <dependency>
@@ -13,7 +13,13 @@ Add the module; the `SwaggerModuleProvider` SPI activates the documentation filt
 </dependency>
 ```
 
-By default the document is served at `GET /v3/api-docs` as `application/vnd.oai.openapi+json;version=3.1.0`. The document is generated once on first access and cached.
+```yaml
+doc:
+  swagger:
+    enabled: true
+```
+
+Once enabled, the document is served at `GET /v3/api-docs` as `application/vnd.oai.openapi+json;version=3.1.0`. The document is generated once on first access and cached.
 
 ## Configuration (`doc.swagger.*`)
 
@@ -56,7 +62,7 @@ doc:
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `doc.swagger.enabled` | `true` | Turns generation on/off |
+| `doc.swagger.enabled` | `false` | Opt-in switch for generation (`enabled: true` to serve the endpoint) |
 | `doc.swagger.path` | `/v3/api-docs` | Endpoint path (GET) |
 | `doc.swagger.format` | `json` | `json` or `yaml` (`yml` also accepted) |
 | `doc.swagger.pretty` | `true` | Pretty-print output |

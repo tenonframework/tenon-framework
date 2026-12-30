@@ -41,7 +41,7 @@ Six new framework modules (`tenon-dependencies`, `tenon-plugin`, `tenon-loader`,
 
 ### OpenAPI 3.1 and embedded Swagger UI
 
-- New `tenon-doc-swagger` / `tenon-doc-swagger-ui` modules auto-wired through `TenonModuleProvider`.
+- New `tenon-doc-swagger` / `tenon-doc-swagger-ui` modules auto-wired through `TenonModuleProvider`. Both endpoints are **off by default** and require `doc.swagger.enabled: true` / `doc.swagger-ui.enabled: true`.
 - `doc.swagger.*` controls the document endpoint (`/v3/api-docs`), json / yaml output, OpenAPI metadata, servers, include / exclude paths, tags and security schemes; `doc.swagger-ui.*` controls the embedded UI path, title, cache and `try-it-out`.
 - OpenAPI 3.1 documents are generated from JAX-RS routes plus Swagger annotations, with POJOs registered into `components.schemas`.
 
@@ -64,7 +64,7 @@ Six new framework modules (`tenon-dependencies`, `tenon-plugin`, `tenon-loader`,
 
 ### Upgrade notes
 
-No breaking changes from `1.0.0`: all new modules are opt-in dependencies and the `plugin` config section is additive (the plugin runtime itself is disabled by default and must be enabled explicitly). `tenon-plugin` and the `Plugin` SPI ship for the first time in this release, so there is no installed-plugin compatibility burden. To produce layered jars, declare `tenon-maven-plugin` explicitly; see [Build and run](/guide/build). For new projects, import `tenon-dependencies` as the platform BOM (see [Quick start](/guide/getting-started)); if your application already has a platform BOM, declare it first in `dependencyManagement`.
+No breaking changes from `1.0.0`: all new modules are opt-in dependencies and the `plugin` config section is additive (the plugin runtime, the OpenAPI document endpoint and the embedded Swagger UI are all disabled by default and must be enabled explicitly). `tenon-plugin` and the `Plugin` SPI ship for the first time in this release, so there is no installed-plugin compatibility burden. To produce layered jars, declare `tenon-maven-plugin` explicitly; see [Build and run](/guide/build). For new projects, import `tenon-dependencies` as the platform BOM (see [Quick start](/guide/getting-started)); if your application already has a platform BOM, declare it first in `dependencyManagement`.
 
 ## 1.0.0
 

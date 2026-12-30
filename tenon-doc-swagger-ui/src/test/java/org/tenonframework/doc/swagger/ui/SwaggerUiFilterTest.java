@@ -29,7 +29,8 @@ class SwaggerUiFilterTest {
     @Test
     void discoversWebJarAndServesIndexAndInitializer() {
         assertTrue(assets.available(), "org.webjars:swagger-ui must be on the test classpath");
-        SwaggerUiFilter filter = new SwaggerUiFilter(new SwaggerUiConfiguration(), assets);
+        SwaggerUiFilter filter = new SwaggerUiFilter(
+                new SwaggerUiConfiguration().setEnabled(true), assets);
 
         assertTrue(filter.matches(request("GET", "/swagger-ui")));
         assertTrue(filter.matches(request("GET", "/swagger-ui/")));
@@ -64,6 +65,7 @@ class SwaggerUiFilterTest {
     @Test
     void honorsCustomPathDocPathAndDisabledFlag() {
         SwaggerUiConfiguration config = new SwaggerUiConfiguration()
+                .setEnabled(true)
                 .setPath("/docs/ui")
                 .setDocPath("/openapi.json")
                 .setTitle("Debug Console")

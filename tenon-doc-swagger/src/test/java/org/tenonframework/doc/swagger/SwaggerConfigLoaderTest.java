@@ -21,7 +21,7 @@ class SwaggerConfigLoaderTest {
     @Test
     void defaultsWhenSectionAbsent() {
         SwaggerConfiguration config = SwaggerConfigLoader.load(Map.of("app", Map.of("name", "demo")));
-        assertTrue(config.isEnabled());
+        assertFalse(config.isEnabled());
         assertEquals("/v3/api-docs", config.getPath());
         assertEquals("json", config.getFormat());
         assertTrue(config.isPretty());

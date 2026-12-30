@@ -4,7 +4,7 @@
 
 ## 启用
 
-加入依赖即可通过 `SwaggerModuleProvider` SPI 自动激活文档过滤器：
+加入依赖后，`SwaggerModuleProvider` SPI 会装配文档过滤器，但端点**默认关闭**，需在 `config.yml` 中显式开启：
 
 ```xml
 <dependency>
@@ -13,7 +13,13 @@
 </dependency>
 ```
 
-默认在 `GET /v3/api-docs` 提供 `application/vnd.oai.openapi+json;version=3.1.0` 格式的文档。文档在首次访问时生成一次并缓存。
+```yaml
+doc:
+  swagger:
+    enabled: true
+```
+
+开启后，在 `GET /v3/api-docs` 提供 `application/vnd.oai.openapi+json;version=3.1.0` 格式的文档。文档在首次访问时生成一次并缓存。
 
 ## 配置（`doc.swagger.*`）
 
@@ -56,7 +62,7 @@ doc:
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `doc.swagger.enabled` | `true` | 是否启用文档生成 |
+| `doc.swagger.enabled` | `false` | 显式开启开关：是否启用文档生成（需 `enabled: true` 才提供端点） |
 | `doc.swagger.path` | `/v3/api-docs` | 文档端点路径（GET） |
 | `doc.swagger.format` | `json` | `json` 或 `yaml`（也接受 `yml`） |
 | `doc.swagger.pretty` | `true` | 是否格式化输出 |

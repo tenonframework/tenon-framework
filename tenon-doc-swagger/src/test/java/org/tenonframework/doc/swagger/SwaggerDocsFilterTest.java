@@ -26,6 +26,7 @@ class SwaggerDocsFilterTest {
     @Test
     void matchesOnlyConfiguredPathAndGetWhenEnabled() {
         SwaggerConfiguration config = new SwaggerConfiguration();
+        config.setEnabled(true);
         SwaggerDocsFilter filter = new SwaggerDocsFilter(null, config, new String[0]);
 
         assertTrue(filter.matches(request("GET", "/v3/api-docs")));
@@ -37,6 +38,7 @@ class SwaggerDocsFilterTest {
     @Test
     void honorsCustomPathAndDisabledFlag() {
         SwaggerConfiguration config = new SwaggerConfiguration();
+        config.setEnabled(true);
         config.setPath("/docs/openapi.json");
         SwaggerDocsFilter filter = new SwaggerDocsFilter(null, config, new String[0]);
         assertTrue(filter.matches(request("GET", "/docs/openapi.json")));

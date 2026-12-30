@@ -129,7 +129,7 @@
 
 | 键 | 默认值 | 说明 |
 | --- | --- | --- |
-| `enabled` | `true` | 是否启用 OpenAPI 3.1 文档生成 |
+| `enabled` | `false` | 显式开启开关：是否启用 OpenAPI 3.1 文档生成（需 `enabled: true` 才提供 `/v3/api-docs`） |
 | `path` | `/v3/api-docs` | 提供文档的 GET 端点 |
 | `format` | `json` | `json` 或 `yaml` |
 | `pretty` | `true` | 是否格式化输出 |
@@ -148,7 +148,7 @@
 
 | 键 | 默认值 | 说明 |
 | --- | --- | --- |
-| `enabled` | `true` | 是否启用内嵌 Swagger UI |
+| `enabled` | `false` | 显式开启开关：是否启用内嵌 Swagger UI |
 | `path` | `/swagger-ui` | UI 访问路径前缀 |
 | `doc-path` | `doc.swagger.path` 或 `/v3/api-docs` | UI 加载的 OpenAPI 文档地址 |
 | `title` | `Swagger UI` | 浏览器页面标题 |

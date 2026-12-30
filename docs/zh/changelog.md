@@ -41,7 +41,7 @@ description: Tenon Framework 版本发布记录，按时间倒序排列。
 
 ### OpenAPI 3.1 与内嵌 Swagger UI
 
-- 新增 `tenon-doc-swagger` / `tenon-doc-swagger-ui` 模块，通过 `TenonModuleProvider` 自动装配。
+- 新增 `tenon-doc-swagger` / `tenon-doc-swagger-ui` 模块，通过 `TenonModuleProvider` 自动装配；两个端点**默认关闭**，需显式配置 `doc.swagger.enabled: true` / `doc.swagger-ui.enabled: true`。
 - `doc.swagger.*` 控制文档端点（`/v3/api-docs`）、json / yaml 输出、OpenAPI 元信息、servers、include / exclude 路径、tags 与 security schemes；`doc.swagger-ui.*` 控制内嵌 UI 路径、标题、缓存与 `try-it-out`。
 - 从 JAX-RS 路由与 Swagger 注解生成 OpenAPI 3.1 文档，复杂 POJO 注册到 `components.schemas`。
 
@@ -64,7 +64,7 @@ description: Tenon Framework 版本发布记录，按时间倒序排列。
 
 ### 升级说明
 
-相对 `1.0.0` 无破坏性变更：新增模块均为可选依赖，`plugin` 配置段是增量配置（插件运行时默认关闭，需显式开启）。`tenon-plugin` 与 `Plugin` SPI 在本版本首次发布，不存在存量插件的兼容负担。需要产出分层 jar 时显式声明 `tenon-maven-plugin`，参见[构建与运行](/zh/guide/build)。新项目建议导入平台 BOM `tenon-dependencies`（参见[快速开始](/zh/guide/getting-started)）；若业务工程已有平台 BOM，请在 `dependencyManagement` 中把它放在前面。
+相对 `1.0.0` 无破坏性变更：新增模块均为可选依赖，`plugin` 配置段是增量配置（插件运行时、OpenAPI 文档端点与内嵌 Swagger UI 均默认关闭，需显式开启）。`tenon-plugin` 与 `Plugin` SPI 在本版本首次发布，不存在存量插件的兼容负担。需要产出分层 jar 时显式声明 `tenon-maven-plugin`，参见[构建与运行](/zh/guide/build)。新项目建议导入平台 BOM `tenon-dependencies`（参见[快速开始](/zh/guide/getting-started)）；若业务工程已有平台 BOM，请在 `dependencyManagement` 中把它放在前面。
 
 ## 1.0.0
 

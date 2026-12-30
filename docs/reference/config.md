@@ -129,7 +129,7 @@ Applied only when the `tomcat` provider is active.
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `enabled` | `true` | Enable OpenAPI 3.1 generation |
+| `enabled` | `false` | Opt-in switch for OpenAPI 3.1 generation (`enabled: true` to serve `/v3/api-docs`) |
 | `path` | `/v3/api-docs` | GET endpoint serving the document |
 | `format` | `json` | `json` or `yaml` |
 | `pretty` | `true` | Pretty-print the document |
@@ -148,7 +148,7 @@ See [OpenAPI 3.1 documentation](/guide/extensions/swagger) for annotations and e
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `enabled` | `true` | Enable embedded Swagger UI |
+| `enabled` | `false` | Opt-in switch for the embedded Swagger UI |
 | `path` | `/swagger-ui` | Path prefix serving the UI |
 | `doc-path` | `doc.swagger.path` or `/v3/api-docs` | OpenAPI document URL loaded by the UI |
 | `title` | `Swagger UI` | Browser page title |

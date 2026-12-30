@@ -1,6 +1,6 @@
 # Extension overview
 
-All optional Tenon capabilities are independent modules that **activate when the dependency is added**, auto-wired through the `TenonModuleProvider` SPI with no Java config class required.
+All optional Tenon capabilities are independent modules **auto-wired through the `TenonModuleProvider` SPI** with no Java config class required. Adding the dependency wires the module; the OpenAPI document endpoint and the embedded Swagger UI additionally require their `enabled` flags to be set explicitly in `config.yml`.
 
 ## How it works
 

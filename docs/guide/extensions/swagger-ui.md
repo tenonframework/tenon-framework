@@ -6,14 +6,23 @@ the `org.webjars:swagger-ui` WebJar, no CDN required) so the OpenAPI 3.1 documen
 
 ## Setup
 
-Add one dependency; `SwaggerUiModuleProvider` registers `SwaggerUiFilter` automatically and pulls
-in `tenon-doc-swagger` (which serves `GET /v3/api-docs`):
+Add one dependency; `SwaggerUiModuleProvider` registers `SwaggerUiFilter` and pulls in
+`tenon-doc-swagger` (which serves `GET /v3/api-docs`). Both endpoints are **disabled by default**,
+so enable them explicitly in `config.yml`:
 
 ```xml
 <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-doc-swagger-ui</artifactId>
 </dependency>
+```
+
+```yaml
+doc:
+  swagger:
+    enabled: true
+  swagger-ui:
+    enabled: true
 ```
 
 Open `http://localhost:8080/swagger-ui/` after starting the application. The UI loads
@@ -47,7 +56,7 @@ doc:
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `doc.swagger-ui.enabled` | `true` | Turns the embedded UI on/off |
+| `doc.swagger-ui.enabled` | `false` | Opt-in switch for the embedded UI |
 | `doc.swagger-ui.path` | `/swagger-ui` | Path prefix serving the UI |
 | `doc.swagger-ui.doc-path` | `doc.swagger.path` or `/v3/api-docs` | OpenAPI document URL loaded by Swagger UI |
 | `doc.swagger-ui.title` | `Swagger UI` | Browser page title |

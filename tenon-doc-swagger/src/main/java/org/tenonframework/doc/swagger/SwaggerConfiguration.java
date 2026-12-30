@@ -7,7 +7,8 @@ import java.util.Map;
 
 /**
  * Configuration for OpenAPI 3.1 document generation, loaded from the {@code doc.swagger}
- * section of {@code config.yml}.
+ * section of {@code config.yml}. The document endpoint is disabled by default; applications
+ * must opt in with {@code doc.swagger.enabled: true}.
  *
  * @author Tang
  */
@@ -22,7 +23,7 @@ public final class SwaggerConfiguration {
     /** Default endpoint path serving the generated document. */
     public static final String DEFAULT_PATH = "/v3/api-docs";
 
-    private boolean enabled = true;
+    private boolean enabled = false;
     private String path = DEFAULT_PATH;
     private String format = "json";
     private boolean pretty = true;

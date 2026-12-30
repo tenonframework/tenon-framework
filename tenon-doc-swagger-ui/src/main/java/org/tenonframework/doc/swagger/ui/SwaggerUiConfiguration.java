@@ -5,8 +5,9 @@ package org.tenonframework.doc.swagger.ui;
  * {@code config.yml}. An instance can also be declared as a {@code @Bean} to override
  * configuration file settings.
  *
- * <p>By default the UI is served at {@code /swagger-ui} and points at
- * {@code doc.swagger.path} (falling back to {@code /v3/api-docs}).</p>
+ * <p>The UI is disabled by default; applications must opt in with
+ * {@code doc.swagger-ui.enabled: true}. When enabled it is served at {@code /swagger-ui}
+ * and points at {@code doc.swagger.path} (falling back to {@code /v3/api-docs}).</p>
  *
  * @author Tang
  */
@@ -19,7 +20,7 @@ public final class SwaggerUiConfiguration {
     /** Default browser cache duration for bundled static assets, in seconds. */
     public static final long DEFAULT_CACHE_SECONDS = 3600L;
 
-    private boolean enabled = true;
+    private boolean enabled = false;
     private String path = DEFAULT_PATH;
     private String docPath;
     private String defaultDocPath;

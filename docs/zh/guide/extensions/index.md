@@ -60,7 +60,7 @@ public class WebBeans {
 ```
 
 ::: tip 默认关闭影响
-Shiro 模块在未配置 `filter-chains` 时拦截器是 no-op，仅加依赖不会改变现有路由。其他模块都有 `enabled` 开关，可在 `config.yml` 里关掉。
+Shiro 模块在未配置 `filter-chains` 时拦截器是 no-op，仅加依赖不会改变现有路由。OpenAPI 文档端点与内嵌 Swagger UI 默认关闭，需在 `config.yml` 中显式 `enabled: true`；其他模块都有 `enabled` 开关，可在 `config.yml` 里关掉。
 :::
 
 ## 两种扩展点
