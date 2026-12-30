@@ -9,8 +9,55 @@ All notable releases are listed here, newest first. Version numbers follow [Sema
 When a new version ships, add a `## <version>` section at the top and link the related guides.
 
 ::: info Version line
-`1.0.0` is the current version line. Capabilities added on the same version line are consolidated into the section below.
+Releases are grouped by version; capabilities added within the same version line are consolidated into that version's section. The `1.0.0` entry corresponds to the `v1.0.0` tag.
 :::
+
+## 1.1.0
+
+**2026-12-30** · target tag `v1.1.0` · first feature release after `1.0.0`.
+
+Five new framework modules (`tenon-plugin`, `tenon-loader`, `tenon-maven-plugin`, `tenon-doc-swagger`, `tenon-doc-swagger-ui`) and three new examples (`example-plugin`, `example-swagger`, `example-maven-plugin`).
+
+### Runtime plugin framework (`tenon-plugin`)
+
+- `org.tenonframework.plugin.Plugin` SPI discovered via `ServiceLoader`, with manifest attributes `Tenon-Plugin-Id`, `Tenon-Plugin-Version` and `Tenon-Plugin-Requires`; API version `1.0`.
+- One `PluginClassLoader` per plugin, parent-first by default with optional `childFirstPackages` child-first prefixes; parent is the host TCCL created by `TenonLauncher`.
+- Full lifecycle (`LOADED → RUNNING → STOPPING → STOPPED → UNLOADED`, `FAILED` on error): in-flight call draining, `beginStop(timeout)`, TCCL switching via `withPlugin`, cleanup hooks, managed thread factories / executors, shutdown hooks and JDBC `TrackedDriver` deregistration, reported by `PluginLeakReport`.
+- New top-level `plugin` config section: `enabled`, `dir`, `auto-start`, `unload-timeout`, `child-first-packages`, overridable with `-Dplugin.dir` / `PLUGIN_DIR`. The legacy nested `tenon.plugin` section is not read.
+- `App` wires `PluginManager` and `DynamicRouteRegistry` into Guice, exposes host services and a controller registrar, and closes the manager on shutdown. Plugin jars stay in a separate `plugins/` directory so they never join the host classpath.
+
+### Dynamic routes and Swagger refresh
+
+- `DynamicRouteRegistry` and `DynamicRoutes` maintain owner-partitioned routes with volatile snapshot rebuilds of the route trie; `Server.registerRoutes` / `unregisterRoutes` drive them.
+- Static routes take priority and route conflicts throw `IllegalStateException`; HEAD falls back to GET.
+- `RequestDispatcher` switches and restores the TCCL around dynamic invocations; `SwaggerDocsFilter` invalidates its cache by `DynamicRouteRegistry.revision()` and merges dynamic routes.
+
+### OpenAPI 3.1 and embedded Swagger UI
+
+- New `tenon-doc-swagger` / `tenon-doc-swagger-ui` modules auto-wired through `TenonModuleProvider`.
+- `doc.swagger.*` controls the document endpoint (`/v3/api-docs`), json / yaml output, OpenAPI metadata, servers, include / exclude paths, tags and security schemes; `doc.swagger-ui.*` controls the embedded UI path, title, cache and `try-it-out`.
+- OpenAPI 3.1 documents are generated from JAX-RS routes plus Swagger annotations, with POJOs registered into `components.schemas`.
+
+### Layered executable jars (`tenon-loader`, `tenon-maven-plugin`)
+
+- `TenonLauncher` and `TenonClassLoader` boot either a layered jar (`BOOT-INF/lib`) or an external `lib/` layout; `repackage` / `layers` goals produce a directory artifact plus Dockerfile, with no `*-all.jar` and jar names based on `${project.build.finalName}`.
+- Plugin support is layout-independent; both layouts end up with the same host classloader as TCCL.
+
+### Examples, tooling and docs
+
+- New `example-swagger` (OpenAPI 3.1 + Swagger UI), `example-maven-plugin` (packaging layouts) and `example-plugin` (runtime plugins, migrated out of `example-maven-plugin`).
+- `tools/generate-template-project.sh`: interactive generator for a minimal Tenon Maven project.
+- Bilingual guides for [runtime plugins](/guide/plugins), [build and packaging](/guide/build), [Swagger](/guide/extensions/swagger) and [Swagger UI](/guide/extensions/swagger-ui); [configuration keys](/reference/config) gains a `plugin` section; getting-started now imports the BOM and declares an explicit container provider; this changelog page and its nav entry are new.
+- `tenon-admin` full-stack example documented in the READMEs and example guide.
+
+### Tests and CI
+
+- `PluginManagerTest`, `DynamicRoutesHttpTest`, `SwaggerDocsFilterTest`, `SwaggerUiFilterTest` and `PluginConfigLoaderTest` cover loading, unloading, GC, reload, JDBC cleanup, child-first loading and dynamic route / docs refresh.
+- The `db3` test datasource now uses H2, so CI no longer needs a MySQL service.
+
+### Upgrade notes
+
+No breaking changes from `1.0.0`: all new modules are opt-in dependencies and the `plugin` config section is additive. `tenon-plugin` and the `Plugin` SPI ship for the first time in this release, so there is no installed-plugin compatibility burden. To produce layered jars, declare `tenon-maven-plugin` explicitly; see [Build and run](/guide/build).
 
 ## 1.0.0
 

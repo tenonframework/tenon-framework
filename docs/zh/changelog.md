@@ -9,8 +9,55 @@ description: Tenon Framework 版本发布记录，按时间倒序排列。
 发布新版本时，在最前面新增一个 `## <版本号>` 小节，并补上相关文档链接。
 
 ::: info 版本线说明
-`1.0.0` 为当前版本线，同一版本线上新增的能力统一归入下面这一节。
+按版本分组记录，同一版本线上新增的能力统一归入对应小节。`1.0.0` 一节以 `v1.0.0` 标签为准。
 :::
+
+## 1.1.0
+
+**2026-12-30** · 目标标签 `v1.1.0` · `1.0.0` 之后首个功能版本。
+
+新增 5 个框架模块（`tenon-plugin`、`tenon-loader`、`tenon-maven-plugin`、`tenon-doc-swagger`、`tenon-doc-swagger-ui`）与 3 个示例工程（`example-plugin`、`example-swagger`、`example-maven-plugin`）。
+
+### 运行时插件框架（`tenon-plugin`）
+
+- `org.tenonframework.plugin.Plugin` SPI 通过 `ServiceLoader` 发现，manifest 属性为 `Tenon-Plugin-Id`、`Tenon-Plugin-Version`、`Tenon-Plugin-Requires`，API 版本 `1.0`。
+- 每个插件独立一个 `PluginClassLoader`，默认 parent-first，可通过 `childFirstPackages` 按包前缀配置 child-first；父加载器取 `TenonLauncher` 创建的宿主 TCCL。
+- 完整生命周期（`LOADED → RUNNING → STOPPING → STOPPED → UNLOADED`，失败进入 `FAILED`）：在途调用排空、`beginStop(timeout)`、`withPlugin` 切换 TCCL、清理钩子、托管线程工厂 / 线程池、ShutdownHook 与 JDBC `TrackedDriver` 注销，并由 `PluginLeakReport` 输出泄漏报告。
+- 新增顶层 `plugin` 配置段：`enabled`、`dir`、`auto-start`、`unload-timeout`、`child-first-packages`，支持 `-Dplugin.dir` / `PLUGIN_DIR` 覆盖；旧的 `tenon.plugin` 嵌套段不再读取。
+- `App` 将 `PluginManager` 与 `DynamicRouteRegistry` 绑定到 Guice，注入宿主服务与 Controller 注册器，停机时关闭 manager。插件 jar 始终放在独立 `plugins/` 目录，不进入宿主 classpath。
+
+### 动态路由与 Swagger 联动
+
+- `DynamicRouteRegistry` 与 `DynamicRoutes` 按 owner 分区维护路由，用 volatile 快照重建路由字典树；由 `Server.registerRoutes` / `unregisterRoutes` 驱动。
+- 静态路由优先，路由冲突抛 `IllegalStateException`；HEAD 回退 GET。
+- `RequestDispatcher` 在动态调用前后切换并恢复 TCCL；`SwaggerDocsFilter` 依据 `DynamicRouteRegistry.revision()` 失效缓存并合并动态路由。
+
+### OpenAPI 3.1 与内嵌 Swagger UI
+
+- 新增 `tenon-doc-swagger` / `tenon-doc-swagger-ui` 模块，通过 `TenonModuleProvider` 自动装配。
+- `doc.swagger.*` 控制文档端点（`/v3/api-docs`）、json / yaml 输出、OpenAPI 元信息、servers、include / exclude 路径、tags 与 security schemes；`doc.swagger-ui.*` 控制内嵌 UI 路径、标题、缓存与 `try-it-out`。
+- 从 JAX-RS 路由与 Swagger 注解生成 OpenAPI 3.1 文档，复杂 POJO 注册到 `components.schemas`。
+
+### 分层可执行 jar（`tenon-loader`、`tenon-maven-plugin`）
+
+- `TenonLauncher` 与 `TenonClassLoader` 支持 layered jar（`BOOT-INF/lib`）和 external `lib/` 两种布局；`repackage` / `layers` goal 产出目录产物与 Dockerfile，不生成 `*-all.jar`，jar 名基于 `${project.build.finalName}`。
+- 插件能力与打包布局正交，两种布局最终都以同一个宿主类加载器作为 TCCL。
+
+### 示例、工具与文档
+
+- 新增 `example-swagger`（OpenAPI 3.1 + Swagger UI）、`example-maven-plugin`（打包布局）与 `example-plugin`（运行时插件，从 `example-maven-plugin` 独立迁出）。
+- `tools/generate-template-project.sh`：交互式生成最小 Tenon Maven 工程骨架。
+- 双语新增[运行时插件](/zh/guide/plugins)、[构建与运行](/zh/guide/build)、[Swagger](/zh/guide/extensions/swagger)、[内嵌 Swagger UI](/zh/guide/extensions/swagger-ui)指南；[配置项速查](/zh/reference/config)新增 `plugin` 段；快速开始改为导入 BOM 并显式声明容器 provider；文档站新增发版日志页与导航入口。
+- `tenon-admin` 全栈示例补充到两份 README 与示例导览。
+
+### 测试与 CI
+
+- `PluginManagerTest`、`DynamicRoutesHttpTest`、`SwaggerDocsFilterTest`、`SwaggerUiFilterTest`、`PluginConfigLoaderTest` 覆盖加载、卸载、GC、reload、JDBC 清理、child-first 加载与动态路由 / 文档刷新。
+- 测试数据源 `db3` 改用 H2，CI 不再依赖 MySQL 服务。
+
+### 升级说明
+
+相对 `1.0.0` 无破坏性变更：新增模块均为可选依赖，`plugin` 配置段是增量配置。`tenon-plugin` 与 `Plugin` SPI 在本版本首次发布，不存在存量插件的兼容负担。需要产出分层 jar 时显式声明 `tenon-maven-plugin`，参见[构建与运行](/zh/guide/build)。
 
 ## 1.0.0
 
