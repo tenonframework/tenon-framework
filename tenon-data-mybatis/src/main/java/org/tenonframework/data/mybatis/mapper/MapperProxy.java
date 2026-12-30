@@ -13,6 +13,7 @@ import java.lang.reflect.Method;
  * from that datasource's transactional session when present, otherwise opens a short-lived
  * auto-commit session for the call.
  *
+ * @param <T> the mapper interface type
  * @author Tang
  */
 public final class MapperProxy<T> implements InvocationHandler {

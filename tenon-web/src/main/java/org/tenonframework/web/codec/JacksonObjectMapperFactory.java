@@ -202,6 +202,8 @@ public final class JacksonObjectMapperFactory {
 
     /**
      * Writes java.time values as epoch milliseconds in the configured time zone.
+     *
+     * @param <T> the value type
      */
     private static final class EpochMillisSerializer<T> extends StdSerializer<T> {
 

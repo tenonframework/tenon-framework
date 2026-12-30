@@ -1,0 +1,174 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+        "-//Puppy Crawl//DTD Check Configuration 1.3//EN"
+        "http://www.puppycrawl.com/dtds/configuration_1_3.dtd">
+
+<module name="Checker">
+
+    <!-- The launcher CLI prints usage text on purpose; skip the println ban for that tool class. -->
+    <module name="BeforeExecutionExclusionFileFilter">
+        <property name="fileNamePattern" value="LayerExtractor\.java$"/>
+    </module>
+
+    <!-- A file must not exceed 4000 lines. -->
+    <module name="FileLength">
+        <property name="max" value="4000"/>
+    </module>
+
+    <!-- Length checks -->
+    <!-- A line must not exceed 250 characters. -->
+    <module name="LineLength">
+        <property name="max" value="250"/>
+    </module>
+
+    <!-- One syntax tree per Java file -->
+    <module name="TreeWalker">
+        <!-- Import checks -->
+        <!-- Checks for imports from illegal packages -->
+        <module name="IllegalImport"/>
+        <!-- Checks for redundant imports -->
+        <module name="RedundantImport"/>
+        <!-- Checks for unused imports: unused, duplicate, java.lang, or same-package imports -->
+        <module name="UnusedImports"/>
+
+        <!-- Javadoc checks -->
+        <!-- Checks Javadoc comments on types -->
+        <module name="JavadocType">
+            <property name="allowUnknownTags" value="true"/>
+            <message key="javadoc.missing" value="Class comment: missing Javadoc."/>
+        </module>
+
+        <!-- Naming checks -->
+        <!-- Checks local final variable names, including catch parameters -->
+        <module name="LocalFinalVariableName"/>
+        <!-- Checks local non-final variable names, including catch parameters -->
+        <module name="LocalVariableName"/>
+        <!-- Checks package names (lowercase letters only); default ^[a-z]+(\.[a-zA-Z_][a-zA-Z_0-9_]*)*$ -->
+        <module name="PackageName">
+            <property name="format" value="^[a-z]+(\.[a-z][a-z0-9]*)*$"/>
+            <message key="name.invalidPattern" value="Package name ''{0}'' must match pattern ''{1}''."/>
+        </module>
+        <module name="TypeName">
+            <property name="severity" value="warning"/>
+            <message key="name.invalidPattern" value="Name ''{0}'' must match pattern ''{1}''."/>
+        </module>
+        <!-- Checks non-static field names -->
+        <module name="MemberName"/>
+        <!-- Checks method names -->
+        <module name="MethodName"/>
+        <!-- Checks method parameter names -->
+        <module name="ParameterName "/>
+        <!-- Checks constant names (uppercase only); default ^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$ -->
+        <module name="ConstantName"/>
+
+        <!-- Declaration checks -->
+        <!-- Checks the style of array type declarations -->
+        <module name="ArrayTypeStyle"/>
+        <!-- Checks that long literals use an uppercase "L" -->
+        <module name="UpperEll"/>
+        <!-- A method must not exceed 200 lines -->
+        <module name="MethodLength">
+            <property name="tokens" value="METHOD_DEF"/>
+            <property name="max" value="200"/>
+        </module>
+        <!-- A method must not have more than 10 parameters; overridden methods are ignored -->
+        <module name="ParameterNumber">
+            <property name="max" value="10"/>
+            <property name="ignoreOverriddenMethods" value="true"/>
+            <property name="tokens" value="METHOD_DEF"/>
+        </module>
+
+        <!-- Whitespace checks -->
+        <!-- Checks padding between a method name and its opening parenthesis "(" -->
+        <module name="MethodParamPad"/>
+        <!-- Checks that no whitespace surrounds the parentheses of a type cast -->
+        <module name="TypecastParenPad"/>
+        <!-- Checks that no whitespace follows certain tokens -->
+        <module name="NoWhitespaceAfter"/>
+        <!-- Checks that no whitespace precedes certain tokens -->
+        <module name="NoWhitespaceBefore"/>
+        <!-- Checks padding inside parentheses -->
+        <module name="ParenPad"/>
+        <!-- Checks that separators are followed by whitespace -->
+        <module name="WhitespaceAfter"/>
+        <!-- Checks that operators and separators are surrounded by whitespace -->
+        <module name="WhitespaceAround"/>
+
+        <!-- Modifier checks -->
+        <!-- Checks that modifier order follows the Java Language Specification: public, protected, private, abstract, static, final, transient, volatile, synchronized, native, strictfp -->
+        <module name="ModifierOrder"/>
+        <!-- Checks for redundant modifiers in interfaces and annotations, e.g. public on interface methods -->
+        <module name="RedundantModifier"/>
+
+        <!-- Block checks -->
+        <!-- Checks for nested blocks -->
+        <module name="AvoidNestedBlocks"/>
+        <!-- Checks for empty blocks -->
+        <module name="EmptyBlock"/>
+        <!-- Checks the placement of left curly braces -->
+        <module name="LeftCurly"/>
+        <!-- Checks that blocks use braces -->
+        <module name="NeedBraces"/>
+        <!-- Checks the placement of right curly braces -->
+        <module name="RightCurly"/>
+
+        <!-- Coding checks -->
+        <!-- Checks for empty statements -->
+        <module name="EmptyStatement"/>
+        <!-- Checks that hashCode is overridden whenever equals is -->
+        <module name="EqualsHashCode"/>
+        <!-- Checks that local variables or parameters do not hide fields -->
+        <module name="HiddenField">
+            <property name="tokens" value="VARIABLE_DEF"/>
+        </module>
+        <!-- Checks for assignments inside sub-expressions -->
+        <module name="InnerAssignment"/>
+        <!-- Checks that switch statements have a default branch -->
+        <module name="MissingSwitchDefault"/>
+        <!-- Checks for overly complex boolean expressions -->
+        <module name="SimplifyBooleanExpression"/>
+        <!-- Checks for overly complex boolean return statements -->
+        <module name="SimplifyBooleanReturn"/>
+
+        <!-- Class design checks -->
+        <!-- Checks that classes with only private constructors are declared final -->
+        <module name="FinalClass"/>
+        <!-- Checks that interfaces only define types -->
+        <module name="InterfaceIsType"/>
+        <!-- Checks the visibility of class members. Only static final members may be public,
+             unless allowed by the protectedAllowed and packageAllowed properties. -->
+        <module name="VisibilityModifier">
+            <property name="packageAllowed" value="true"/>
+            <property name="protectedAllowed" value="true"/>
+        </module>
+
+        <!-- Syntax and miscellaneous checks -->
+        <!-- Checks that strings are not compared with != or == -->
+        <module name="StringLiteralEquality"/>
+        <!-- Limits nested for loops to a depth of 2 -->
+        <module name="NestedForDepth">
+            <property name="max" value="2"/>
+        </module>
+        <!-- Limits nested if statements to a depth of 3 -->
+        <module name="NestedIfDepth">
+            <property name="max" value="3"/>
+        </module>
+        <!-- Checks for uncommented main methods, excluding classes whose names end in Application or Test -->
+        <module name="UncommentedMain">
+            <property name="excludedClasses" value=".*(Application|Test|Launcher|App|Main)$"/>
+        </module>
+        <!-- Forbids System.out.println -->
+        <module name="Regexp">
+            <property name="format" value="System\.out\.println"/>
+            <property name="illegalPattern" value="true"/>
+        </module>
+        <!-- Limits nested try blocks to a depth of 3 -->
+        <module name="NestedTryDepth ">
+            <property name="max" value="3"/>
+        </module>
+        <!-- Checks that clone() calls super.clone() -->
+        <module name="SuperClone"/>
+        <!-- Checks that finalize() calls super.finalize() -->
+        <module name="SuperFinalize"/>
+    </module>
+</module>

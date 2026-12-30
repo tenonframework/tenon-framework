@@ -2,7 +2,6 @@ package org.tenonframework.context;
 
 import org.tenonframework.core.log.Log;
 import org.tenonframework.core.log.LogFactory;
-import org.tenonframework.ioc.bind.BeanFactory;
 import org.tenonframework.ioc.bind.GuiceBeanFactory;
 import org.tenonframework.context.env.Environment;
 import org.tenonframework.context.env.StandardEnvironment;

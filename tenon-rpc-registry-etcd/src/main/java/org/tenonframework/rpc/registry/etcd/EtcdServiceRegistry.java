@@ -1,6 +1,7 @@
 package org.tenonframework.rpc.registry.etcd;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.inject.Inject;
 import io.etcd.jetcd.ByteSequence;
@@ -339,30 +340,31 @@ public final class EtcdServiceRegistry implements ServiceRegistry, AutoCloseable
      *
      * @author Tang
      */
+    @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
     public static final class InstanceRecord {
         /**
          * Remote service name.
          */
-        public String service;
+        private String service;
         /**
          * Advertised host.
          */
-        public String host;
+        private String host;
         /**
          * Advertised port.
          */
-        public int port;
+        private int port;
         /**
          * Optional service group.
          */
-        public String group;
+        private String group;
         /**
          * Optional service version.
          */
-        public String version;
+        private String version;
         /**
          * Optional instance metadata.
          */
-        public Map<String, String> metadata = new LinkedHashMap<>();
+        private Map<String, String> metadata = new LinkedHashMap<>();
     }
 }
