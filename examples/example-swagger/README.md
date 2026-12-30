@@ -36,10 +36,10 @@ From the repository root:
 
 ```bash
 mvn clean package
-java -jar examples/example-swagger/target/example-swagger-1.0.0.jar
+java -jar examples/example-swagger/target/example-swagger-1.1.0.jar
 # Optional: override the port or switch the document format
-java -jar examples/example-swagger/target/example-swagger-1.0.0.jar --app.port=9090
-java -jar examples/example-swagger/target/example-swagger-1.0.0.jar --doc.swagger.format=yaml
+java -jar examples/example-swagger/target/example-swagger-1.1.0.jar --app.port=9090
+java -jar examples/example-swagger/target/example-swagger-1.1.0.jar --doc.swagger.format=yaml
 ```
 
 Or run `com.example.swagger.Main` directly from an IDE. The executable jar is produced by

@@ -11,7 +11,7 @@ DURATION="${3:-6}"
 WARMUP="${4:-2}"
 SCENARIO="${5:-gradient}"
 
-TENON_JAR="$ROOT_DIR/examples/example-mvc/target/example-mvc-1.0.0.jar"
+TENON_JAR="$ROOT_DIR/examples/example-mvc/target/example-mvc-1.1.0.jar"
 SB4_JAR="$BENCH_DIR/springboot4/target/springboot4-bench.jar"
 
 resolve_java() {

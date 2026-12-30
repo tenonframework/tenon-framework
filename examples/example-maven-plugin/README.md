@@ -6,8 +6,8 @@ inspect the active layout at runtime.
 
 | Layout | Build switch | Output |
 | --- | --- | --- |
-| `external` (default in this example) | none | `target/tenon-external/example-maven-plugin-1.0.0.jar` + `lib/` |
-| `layered` | `-Dtenon.layout=layered` | `target/example-maven-plugin-1.0.0.jar` + `target/tenon-layers/` |
+| `external` (default in this example) | none | `target/tenon-external/example-maven-plugin-1.1.0.jar` + `lib/` |
+| `layered` | `-Dtenon.layout=layered` | `target/example-maven-plugin-1.1.0.jar` + `target/tenon-layers/` |
 
 ## Requirements
 
@@ -31,11 +31,11 @@ src/main/resources/
 
 ```bash
 mvn clean package -pl examples/example-maven-plugin -am -DskipTests -Dtenon.layout=layered
-java -jar examples/example-maven-plugin/target/example-maven-plugin-1.0.0.jar
+java -jar examples/example-maven-plugin/target/example-maven-plugin-1.1.0.jar
 ```
 
-`repackage` replaces `target/example-maven-plugin-1.0.0.jar` with the executable jar; the thin
-jar is kept as `target/example-maven-plugin-1.0.0.jar.original` and attached under the `original`
+`repackage` replaces `target/example-maven-plugin-1.1.0.jar` with the executable jar; the thin
+jar is kept as `target/example-maven-plugin-1.1.0.jar.original` and attached under the `original`
 classifier. It also writes Docker layer directories and a Dockerfile:
 
 ```text
@@ -51,7 +51,7 @@ target/tenon-layers/
 The Dockerfile copies each layer in order so unchanged layers stay cached:
 
 ```bash
-docker build -t example-maven-plugin:1.0.0 examples/example-maven-plugin/target/tenon-layers
+docker build -t example-maven-plugin:1.1.0 examples/example-maven-plugin/target/tenon-layers
 ```
 
 You can also regenerate only the layers from an existing jar with `mvn tenon:layers`.
@@ -68,14 +68,14 @@ mvn clean package -pl examples/example-maven-plugin -am -DskipTests \
 ```text
 target/tenon-external/
 ├── Dockerfile
-├── example-maven-plugin-1.0.0.jar   # small executable jar, no dependencies inside
+├── example-maven-plugin-1.1.0.jar   # small executable jar, no dependencies inside
 └── lib/                             # every dependency jar
 ```
 
 Startup is unchanged and works from any working directory:
 
 ```bash
-java -jar examples/example-maven-plugin/target/tenon-external/example-maven-plugin-1.0.0.jar
+java -jar examples/example-maven-plugin/target/tenon-external/example-maven-plugin-1.1.0.jar
 ```
 
 The jar's manifest declares `Tenon-Layout: external` and `Tenon-Lib: lib`; `TenonLauncher`
@@ -85,7 +85,7 @@ with `-Dtenon.lib=/opt/app/lib` or the `TENON_LIB` environment variable. Set
 The external `Dockerfile` copies `lib/` before the jar to maximize layer caching:
 
 ```bash
-docker build -t example-maven-plugin:1.0.0 examples/example-maven-plugin/target/tenon-external
+docker build -t example-maven-plugin:1.1.0 examples/example-maven-plugin/target/tenon-external
 ```
 
 Build the layered layout with `-Dtenon.layout=layered` and a clean build; `repackage` refuses to

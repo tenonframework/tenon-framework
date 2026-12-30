@@ -5,8 +5,8 @@
 
 | 布局 | 构建开关 | 产物 |
 | --- | --- | --- |
-| `external`（本示例默认） | 无 | `target/tenon-external/example-maven-plugin-1.0.0.jar` + `lib/` |
-| `layered` | `-Dtenon.layout=layered` | `target/example-maven-plugin-1.0.0.jar` + `target/tenon-layers/` |
+| `external`（本示例默认） | 无 | `target/tenon-external/example-maven-plugin-1.1.0.jar` + `lib/` |
+| `layered` | `-Dtenon.layout=layered` | `target/example-maven-plugin-1.1.0.jar` + `target/tenon-layers/` |
 
 ## 环境要求
 
@@ -32,11 +32,11 @@ src/main/resources/
 
 ```bash
 mvn clean package -pl examples/example-maven-plugin -am -DskipTests -Dtenon.layout=layered
-java -jar examples/example-maven-plugin/target/example-maven-plugin-1.0.0.jar
+java -jar examples/example-maven-plugin/target/example-maven-plugin-1.1.0.jar
 ```
 
-`repackage` 会把 `target/example-maven-plugin-1.0.0.jar` 替换为可执行 jar，瘦 jar 保留为
-`target/example-maven-plugin-1.0.0.jar.original`，并以 `original` classifier 附加。同时生成
+`repackage` 会把 `target/example-maven-plugin-1.1.0.jar` 替换为可执行 jar，瘦 jar 保留为
+`target/example-maven-plugin-1.1.0.jar.original`，并以 `original` classifier 附加。同时生成
 Docker 分层目录与 Dockerfile：
 
 ```text
@@ -52,7 +52,7 @@ target/tenon-layers/
 Dockerfile 按从稳定到易变的顺序拷贝各层，未变化的层可以复用缓存：
 
 ```bash
-docker build -t example-maven-plugin:1.0.0 examples/example-maven-plugin/target/tenon-layers
+docker build -t example-maven-plugin:1.1.0 examples/example-maven-plugin/target/tenon-layers
 ```
 
 也可以对已有的可执行 jar 单独重新生成分层目录：`mvn tenon:layers`。
@@ -69,14 +69,14 @@ mvn clean package -pl examples/example-maven-plugin -am -DskipTests \
 ```text
 target/tenon-external/
 ├── Dockerfile
-├── example-maven-plugin-1.0.0.jar   # 不含依赖的可执行 jar
+├── example-maven-plugin-1.1.0.jar   # 不含依赖的可执行 jar
 └── lib/                             # 全部依赖 jar
 ```
 
 启动方式不变，且不依赖当前工作目录：
 
 ```bash
-java -jar examples/example-maven-plugin/target/tenon-external/example-maven-plugin-1.0.0.jar
+java -jar examples/example-maven-plugin/target/tenon-external/example-maven-plugin-1.1.0.jar
 ```
 
 jar 的 manifest 声明 `Tenon-Layout: external` 与 `Tenon-Lib: lib`；`TenonLauncher` 按 jar 所在
@@ -85,7 +85,7 @@ jar 的 manifest 声明 `Tenon-Layout: external` 与 `Tenon-Lib: lib`；`TenonLa
 `Dockerfile` 先拷贝 `lib/` 再拷贝 jar，以最大化层缓存：
 
 ```bash
-docker build -t example-maven-plugin:1.0.0 examples/example-maven-plugin/target/tenon-external
+docker build -t example-maven-plugin:1.1.0 examples/example-maven-plugin/target/tenon-external
 ```
 
 切回 layered 布局需加 `-Dtenon.layout=layered` 并执行 clean 构建；非 clean 构建中 `repackage` 不会混合两种布局。

@@ -63,7 +63,7 @@ mvn clean package -pl examples/example-plugin -am -DskipTests
 ./examples/example-plugin/plugins/build.sh 1.1.0    # new version for the reload demo
 
 # 3) Start the application (the default plugins directory is empty from the repo root)
-java -jar examples/example-plugin/target/example-plugin-1.0.0.jar
+java -jar examples/example-plugin/target/example-plugin-1.1.0.jar
 ```
 
 In another terminal, load, invoke, unload and reload **while the server is running**:
@@ -98,7 +98,7 @@ To auto-load at startup, put the jar in `plugins/` or point the runtime at a dir
 ```bash
 mkdir -p /tmp/tenon-plugins && cp examples/example-plugin/target/greeter-plugin.jar /tmp/tenon-plugins/
 java -Dplugin.dir=/tmp/tenon-plugins \
-  -jar examples/example-plugin/target/example-plugin-1.0.0.jar
+  -jar examples/example-plugin/target/example-plugin-1.1.0.jar
 curl http://localhost:8088/api/plugins      # greeter is already running
 ```
 

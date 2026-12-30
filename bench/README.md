@@ -69,7 +69,7 @@ Using the load generator directly:
 ```bash
 go build -o /tmp/loadtest bench/loadtest.go
 java -Xms1g -Xmx1g -Dconfig.path=bench/configs/fixed/config.yml \
-  -jar examples/example-mvc/target/example-mvc-1.0.0.jar
+  -jar examples/example-mvc/target/example-mvc-1.1.0.jar
 /tmp/loadtest -c 64 -d 8 -warmup 2 -url http://127.0.0.1:18080/users/1
 /tmp/loadtest -c 64 -d 8 -warmup 2 -method POST \
   -H "Content-Type: application/json" \

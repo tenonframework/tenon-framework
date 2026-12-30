@@ -28,9 +28,9 @@ src/main/resources/
 ```bash
 mvn clean package
 # 终端 1：启动服务端
-java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0.jar
+java -jar examples/example-grpc-server/target/example-grpc-server-1.1.0.jar
 # 终端 2：启动 HTTP 网关（默认 8082 端口）
-java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0.jar
+java -jar examples/example-grpc-client/target/example-grpc-client-1.1.0.jar
 # 终端 3：调用 HTTP 接口
 curl 'http://localhost:8082/greeter?name=Tenon'
 curl -H 'X-Trace-Id: demo-trace-01' 'http://localhost:8082/greeter?name=Tenon'
@@ -47,7 +47,7 @@ curl -H 'X-Trace-Id: demo-trace-01' 'http://localhost:8082/greeter?name=Tenon'
 指定其它 etcd 地址或 HTTP 端口：
 
 ```bash
-java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0.jar \
+java -jar examples/example-grpc-client/target/example-grpc-client-1.1.0.jar \
   --app.port=8084 --rpc.etcd.endpoints=http://127.0.0.1:2379
 ```
 

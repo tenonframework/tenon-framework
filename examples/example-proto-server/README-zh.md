@@ -26,7 +26,7 @@ src/main/resources/
 
 ```bash
 mvn clean package
-java -jar examples/example-proto-server/target/example-proto-server-1.0.0.jar
+java -jar examples/example-proto-server/target/example-proto-server-1.1.0.jar
 ```
 
 查看 etcd 中注册的 protobuf 服务：

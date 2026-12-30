@@ -23,7 +23,7 @@ Tenon 以多模块 Maven 工程形式提供。先以 BOM 方式导入 `tenon-par
 
 ```xml
 <properties>
-  <tenon.version>1.0.0</tenon.version>
+  <tenon.version>1.1.0</tenon.version>
 </properties>
 
 <dependencyManagement>

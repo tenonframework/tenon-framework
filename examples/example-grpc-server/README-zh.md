@@ -36,13 +36,13 @@ src/main/resources/
 
 ```bash
 mvn clean package
-java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0.jar
+java -jar examples/example-grpc-server/target/example-grpc-server-1.1.0.jar
 ```
 
 启动第二个实例以观察多实例轮询发现：
 
 ```bash
-java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0.jar \
+java -jar examples/example-grpc-server/target/example-grpc-server-1.1.0.jar \
   --app.port=8083 --rpc.grpc.server-port=50052
 ```
 

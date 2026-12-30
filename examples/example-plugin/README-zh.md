@@ -59,7 +59,7 @@ mvn clean package -pl examples/example-plugin -am -DskipTests
 ./examples/example-plugin/plugins/build.sh 1.1.0    # 构建用于重载演示的新版本
 
 # 3) 启动应用（在仓库根目录执行时，默认 plugins 目录为空，便于手动体验运行期加载）
-java -jar examples/example-plugin/target/example-plugin-1.0.0.jar
+java -jar examples/example-plugin/target/example-plugin-1.1.0.jar
 ```
 
 在另一个终端里，**服务运行期间**加载、调用、卸载并重载插件：
@@ -97,7 +97,7 @@ curl -X POST "http://localhost:8088/api/plugins/greeter/reload"
 ```bash
 mkdir -p /tmp/tenon-plugins && cp examples/example-plugin/target/greeter-plugin.jar /tmp/tenon-plugins/
 java -Dplugin.dir=/tmp/tenon-plugins \
-  -jar examples/example-plugin/target/example-plugin-1.0.0.jar
+  -jar examples/example-plugin/target/example-plugin-1.1.0.jar
 curl http://localhost:8088/api/plugins      # 启动时已加载 greeter
 ```
 

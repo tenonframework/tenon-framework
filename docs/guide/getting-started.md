@@ -23,7 +23,7 @@ Tenon is distributed as a multi-module Maven project. Import `tenon-parent` as a
 
 ```xml
 <properties>
-  <tenon.version>1.0.0</tenon.version>
+  <tenon.version>1.1.0</tenon.version>
 </properties>
 
 <dependencyManagement>

@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.tenonframework</groupId>
         <artifactId>tenon-examples</artifactId>
-        <version>1.0.0</version>
+        <version>1.1.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
     <artifactId>example-test-case</artifactId>
@@ -18,13 +18,13 @@
         <dependency>
             <groupId>org.tenonframework</groupId>
             <artifactId>example-mvc</artifactId>
-            <version>1.0.0</version>
+            <version>1.1.0</version>
             <classifier>original</classifier>
         </dependency>
         <dependency>
             <groupId>org.tenonframework</groupId>
             <artifactId>example-data-mybatis</artifactId>
-            <version>1.0.0</version>
+            <version>1.1.0</version>
             <classifier>original</classifier>
         </dependency>
         <dependency>
@@ -42,7 +42,7 @@
         <dependency>
             <groupId>org.tenonframework</groupId>
             <artifactId>example-proto-api</artifactId>
-            <version>1.0.0</version>
+            <version>1.1.0</version>
         </dependency>
         <dependency>
             <groupId>org.tenonframework</groupId>

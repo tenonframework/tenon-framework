@@ -3,7 +3,7 @@
 # Usage: ./tools/generate-template-project.sh
 set -euo pipefail
 
-TENON_VERSION="1.0.0"
+TENON_VERSION="1.1.0"
 DEFAULT_VERSION="1.0.0-SNAPSHOT"
 
 GROUP_ID_PATTERN='^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)*$'

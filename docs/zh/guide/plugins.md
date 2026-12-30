@@ -172,7 +172,7 @@ LOADED → RUNNING → STOPPING → STOPPED → UNLOADED
 ```bash
 mvn clean package -pl examples/example-plugin -am -DskipTests
 ./examples/example-plugin/plugins/build.sh          # 生成 target/greeter-plugin.jar
-java -jar examples/example-plugin/target/example-plugin-1.0.0.jar
+java -jar examples/example-plugin/target/example-plugin-1.1.0.jar
 
 curl -X POST "http://localhost:8088/api/plugins/load?jar=$PWD/examples/example-plugin/target/greeter-plugin.jar"
 curl "http://localhost:8088/api/plugins/greeter/greet?name=Tenon"  # 通过宿主接口调用
@@ -188,7 +188,7 @@ curl -i "http://localhost:8088/api/plugin/greeter/greet"           # 卸载后 4
 示例默认 `layered`，但插件运行时对两种布局完全一致：`TenonLauncher` 都会把同一个宿主
 `TenonClassLoader` 设为 TCCL，`App` 再以它作为每个 `PluginClassLoader` 的父加载器。加上
 `-Dtenon.layout=external` 重新打包可把依赖放到 `target/tenon-external/lib`，此时启动命令改为
-`java -jar examples/example-plugin/target/tenon-external/example-plugin-1.0.0.jar`。
+`java -jar examples/example-plugin/target/tenon-external/example-plugin-1.1.0.jar`。
 
 `plugins/build.sh` 编译插件只需要 API jar，因此会自动识别当前布局（external 的 `lib/`，或从
 可执行 jar 中解压 `BOOT-INF/lib`），也可用 `PLUGIN_LIB=/path/to/jars` 覆盖。**切勿把插件 jar

@@ -156,16 +156,16 @@ Default accounts: `root / 123456` (all permissions) and `admin / 123456`. See th
 
 ```bash
 mvn clean package
-java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0.jar
+java -jar examples/example-mvc/target/example-mvc-1.1.0.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.1.0.jar
 # With a local etcd running on 127.0.0.1:2379:
-java -jar examples/example-grpc-server/target/example-grpc-server-1.0.0.jar
-java -jar examples/example-grpc-client/target/example-grpc-client-1.0.0.jar
+java -jar examples/example-grpc-server/target/example-grpc-server-1.1.0.jar
+java -jar examples/example-grpc-client/target/example-grpc-client-1.1.0.jar
 curl 'http://localhost:8082/greeter?name=Tenon' -H 'X-Trace-Id: demo-trace-01'
-java -jar examples/example-proto-server/target/example-proto-server-1.0.0.jar
-java -jar examples/example-proto-client/target/example-proto-client-1.0.0.jar
+java -jar examples/example-proto-server/target/example-proto-server-1.1.0.jar
+java -jar examples/example-proto-client/target/example-proto-client-1.1.0.jar
 curl 'http://localhost:8084/proto-greeter?name=Tenon' -H 'X-Trace-Id: proto-trace-01'
-java -jar examples/example-swagger/target/example-swagger-1.0.0.jar
+java -jar examples/example-swagger/target/example-swagger-1.1.0.jar
 curl http://localhost:8086/v3/api-docs
 # Open http://localhost:8086/swagger-ui/ for interactive "Try it out" debugging
 ```

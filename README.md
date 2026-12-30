@@ -46,7 +46,7 @@ Add one dependency (the rest is transitive):
 <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-app</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 
@@ -138,8 +138,8 @@ mvn clean install
 Modules are built in dependency order. For runnable examples, `mvn package` uses `tenon-maven-plugin` to replace the primary artifact with a self-contained executable jar (the original thin jar is attached as `*-original.jar`); nested dependency jars keep their own `META-INF/services` descriptors, and `target/tenon-layers/` plus a Dockerfile are generated for layered Docker builds. Setting `<layout>external</layout>` instead writes the executable jar plus a sibling `lib/` directory that `TenonLauncher` loads dynamically at startup.
 
 ```bash
-java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0.jar
+java -jar examples/example-mvc/target/example-mvc-1.1.0.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.1.0.jar
 ```
 
 Documentation site (VitePress 1.6.4):

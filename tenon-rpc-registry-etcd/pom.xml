@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.tenonframework</groupId>
         <artifactId>tenon-parent</artifactId>
-        <version>1.0.0</version>
+        <version>1.1.0</version>
     </parent>
     <artifactId>tenon-rpc-registry-etcd</artifactId>
     <name>Tenon RPC etcd Registry</name>

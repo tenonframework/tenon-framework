@@ -37,8 +37,8 @@ JAVA_HOME=/path/to/jdk25 mvn clean package
 `mvn package` uses **tenon-maven-plugin** (`repackage` goal) to replace the primary artifact of runnable examples with a self-contained executable jar. See [`examples/example-maven-plugin`](https://github.com/tenonframework/tenon-framework/blob/main/examples/example-maven-plugin/README.md) for a runnable demonstration of every option below. The original thin jar is kept as `target/*.jar.original` and attached under the `original` classifier for downstream modules that need its classes. The default `<layout>layered</layout>` embeds dependencies; `<layout>external</layout>` keeps them in a sibling `lib/` directory instead:
 
 ```bash
-java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0.jar
+java -jar examples/example-mvc/target/example-mvc-1.1.0.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.1.0.jar
 ```
 
 Dependency jars are nested under `BOOT-INF/lib/` and loaded by `tenon-loader`, so each jar keeps its own `META-INF/services` descriptors. Guice AOP, the MyBatis `TenonModuleProvider` and other SPI providers work without descriptor merging. The server binds `app.port` from `config.yml`.
@@ -123,20 +123,20 @@ The executable jar uses `${project.build.finalName}.jar`; set `<build><finalName
 
 ```text
 target/tenon-external/
-├── example-swagger-1.0.0.jar
+├── example-swagger-1.1.0.jar
 └── lib/
     ├── a.jar
     └── b.jar
 ```
 
-Startup is unchanged: `java -jar target/tenon-external/example-swagger-1.0.0.jar`. The manifest declares `Tenon-Layout: external` and `Tenon-Lib: lib`. `TenonLauncher` resolves the library directory relative to the jar location rather than the working directory, loads jars listed in `BOOT-INF/classpath.idx` in order, and then appends any additional jars found in `lib/` sorted by file name. Dependencies can therefore be replaced or added without repackaging the jar. Override the location with `-Dtenon.lib=/opt/app/lib` or `TENON_LIB`; the build cleans `lib/` before copying so removed dependencies do not linger.
+Startup is unchanged: `java -jar target/tenon-external/example-swagger-1.1.0.jar`. The manifest declares `Tenon-Layout: external` and `Tenon-Lib: lib`. `TenonLauncher` resolves the library directory relative to the jar location rather than the working directory, loads jars listed in `BOOT-INF/classpath.idx` in order, and then appends any additional jars found in `lib/` sorted by file name. Dependencies can therefore be replaced or added without repackaging the jar. Override the location with `-Dtenon.lib=/opt/app/lib` or `TENON_LIB`; the build cleans `lib/` before copying so removed dependencies do not linger.
 
 At runtime, application code can add a jar with `TenonLauncher.loadLibrary(Path)`. Only classes and resources not loaded before become visible; already loaded classes, Guice bindings and startup SPI modules are not reloaded, so restart after real dependency upgrades. With `<generateDockerfile>true</generateDockerfile>` the plugin writes a Dockerfile that copies `lib/` before the jar for better layer caching:
 
 ```dockerfile
 COPY lib/ /app/lib/
-COPY example-swagger-1.0.0.jar /app/example-swagger-1.0.0.jar
-ENTRYPOINT ["java", "-jar", "/app/example-swagger-1.0.0.jar"]
+COPY example-swagger-1.1.0.jar /app/example-swagger-1.1.0.jar
+ENTRYPOINT ["java", "-jar", "/app/example-swagger-1.1.0.jar"]
 ```
 
 ## Packaging options compared

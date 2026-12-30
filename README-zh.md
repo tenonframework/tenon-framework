@@ -46,7 +46,7 @@ Tenon 是基于 **Guice 7**、**Undertow / Tomcat** 与 **Jakarta RESTful Web Se
 <dependency>
     <groupId>org.tenonframework</groupId>
     <artifactId>tenon-app</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 
@@ -137,8 +137,8 @@ mvn clean install
 模块按依赖顺序构建。可运行示例在 `mvn package` 时由 `tenon-maven-plugin` 将主构件替换为自包含可执行 jar（原始瘦 jar 以 `*-original.jar` 附加）；依赖 jar 嵌套保留各自的 `META-INF/services`，同时生成 `target/tenon-layers/` 分层目录与 Dockerfile 供 Docker 分层构建。配置 `<layout>external</layout>` 则生成可执行 jar 与同级 `lib/` 目录，由 `TenonLauncher` 在启动时动态加载。
 
 ```bash
-java -jar examples/example-mvc/target/example-mvc-1.0.0.jar
-java -jar examples/example-data-mybatis/target/example-data-mybatis-1.0.0.jar
+java -jar examples/example-mvc/target/example-mvc-1.1.0.jar
+java -jar examples/example-data-mybatis/target/example-data-mybatis-1.1.0.jar
 ```
 
 文档站（VitePress 1.6.4）：

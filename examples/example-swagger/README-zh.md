@@ -35,10 +35,10 @@ src/main/resources/
 
 ```bash
 mvn clean package
-java -jar examples/example-swagger/target/example-swagger-1.0.0.jar
+java -jar examples/example-swagger/target/example-swagger-1.1.0.jar
 # 可选：覆盖端口或切换文档格式
-java -jar examples/example-swagger/target/example-swagger-1.0.0.jar --app.port=9090
-java -jar examples/example-swagger/target/example-swagger-1.0.0.jar --doc.swagger.format=yaml
+java -jar examples/example-swagger/target/example-swagger-1.1.0.jar --app.port=9090
+java -jar examples/example-swagger/target/example-swagger-1.1.0.jar --doc.swagger.format=yaml
 ```
 
 也可以直接在 IDE 中运行 `com.example.swagger.Main`。可执行 jar 由 `tenon-maven-plugin`

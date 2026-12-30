@@ -172,7 +172,7 @@ Route snapshots are published to `DynamicRouteRegistry` with a monotonically inc
 ```bash
 mvn clean package -pl examples/example-plugin -am -DskipTests
 ./examples/example-plugin/plugins/build.sh          # builds target/greeter-plugin.jar
-java -jar examples/example-plugin/target/example-plugin-1.0.0.jar
+java -jar examples/example-plugin/target/example-plugin-1.1.0.jar
 
 curl -X POST "http://localhost:8088/api/plugins/load?jar=$PWD/examples/example-plugin/target/greeter-plugin.jar"
 curl "http://localhost:8088/api/plugins/greeter/greet?name=Tenon"  # invoked via host API
@@ -189,7 +189,7 @@ The example defaults to `layered`, but the plugin runtime works with either layo
 installs the same host `TenonClassLoader` as TCCL in both cases, and `App` uses it as the parent of
 every `PluginClassLoader`. Rebuild with `-Dtenon.layout=external` to keep dependencies in
 `target/tenon-external/lib` and start
-`java -jar examples/example-plugin/target/tenon-external/example-plugin-1.0.0.jar` instead.
+`java -jar examples/example-plugin/target/tenon-external/example-plugin-1.1.0.jar` instead.
 
 `plugins/build.sh` only needs the API jars at compile time, so it detects the active layout
 automatically (external `lib/`, or `BOOT-INF/lib` extracted from the executable jar); set
